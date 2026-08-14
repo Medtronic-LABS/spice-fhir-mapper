@@ -63,6 +63,14 @@ app:
   auth-token-time-limit-in-minutes: ${AUTH_TOKEN_TIME_LIMIT_IN_MINUTES:240}
   tb-confirmation-lab-test-id: ${TB_CONFIRMATION_LAB_TEST_ID}
   viral-test-interval: ${VIRAL_TEST_INTERVAL:6}
+  # Follow-up list FHIR query strategy. When true, SCREENED/REFERRED use ServiceRequest-first
+  # and OVERDUE/MISSED_VISIT/LTF use Appointment-first (RelatedPerson via chained/_include).
+  # searchText path always remains RelatedPerson-first. Default false preserves legacy behavior.
+  followup:
+    optimized-query-enabled: ${FOLLOWUP_OPTIMIZED_QUERY_ENABLED:true}
+    # When true with optimized-query-enabled, also runs the legacy collector and logs memberId
+    # set size / symmetric-diff counts (no PII). Doubles FHIR load — use only for validation.
+    compare-optimized-query: ${FOLLOWUP_COMPARE_OPTIMIZED_QUERY:false}
   jobUserPassword: ${JOB_USER_PASSWORD}
   jobUserName: ${JOB_USER_NAME}
   # SearchParameter bootstrap retries while fhirserver/auth-service finish starting

@@ -32,7 +32,7 @@ public class PatientFilterRequestDTO {
 
     private String riskStatus;
 
-    /** Filter by controlled / uncontrolled from latest NCD medical review. */
+    /** Filter by controlled / uncontrolled from latest BP/BG reading (any user, any visit type). */
     private String patientType;
 
     /** Filter Tele Support follow-up list by days since last call, e.g. "EQ_10", "GT_10", "LT_10". */

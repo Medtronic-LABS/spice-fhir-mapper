@@ -728,6 +728,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
     public static final String EMPTY_STRING = "";
+    public static final String JSON_EQUALS = " json=";
     public static final String UNDER_SCORE = "_";
     public static final String NUMBER_OF_LIVING_CHILDREN = "numberOfLivingChildren";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";
@@ -882,6 +883,28 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
     public static final String IDENTIFIER_QUERY = "&identifier=%s";
     public static final String SERVICE_REQUEST_STATUS_REQUISITION_QUERY = "&requisition=%s|%s";
+    /**
+     * Optimized SCREENED/REFERRED primary search: ServiceRequest first, RelatedPerson via chained
+     * performer filters and {@code _include}. Geography / registration filters apply to the
+     * RelatedPerson performer, not to ServiceRequest identifiers.
+     */
+    public static final String FOLLOW_UP_SERVICE_REQUEST_FIRST_PARAMS =
+            "ServiceRequest?_count=%s&_sort=-_lastUpdated&performer:RelatedPerson.active=true"
+                    + "&_include=ServiceRequest:performer";
+    public static final String PERFORMER_RELATED_PERSON_IDENTIFIER =
+            "&performer:RelatedPerson.identifier=%s";
+    public static final String PERFORMER_RELATED_PERSON_IDENTIFIER_NOT =
+            "&performer:RelatedPerson.identifier:not=%s|%s";
+    /**
+     * Optimized OVERDUE/MISSED_VISIT/LTF primary search: Appointment first, RelatedPerson via
+     * chained actor filters and {@code _include}. Filters to medical-review appointments only
+     * (the type the legacy path consumes for {@code nextMedicalReviewDate}).
+     */
+    public static final String FOLLOW_UP_APPOINTMENT_FIRST_PARAMS =
+            "Appointment?_count=%s&_sort=-_lastUpdated&identifier=%s|%s"
+                    + "&actor:RelatedPerson.active=true&_include=Appointment:actor";
+    public static final String ACTOR_RELATED_PERSON_IDENTIFIER =
+            "&actor:RelatedPerson.identifier=%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     public static final String GET_HOUSEHOLD_MEMBER_PARAMS = "RelatedPerson?identifier=%s|%s&_sort=-_id";
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";

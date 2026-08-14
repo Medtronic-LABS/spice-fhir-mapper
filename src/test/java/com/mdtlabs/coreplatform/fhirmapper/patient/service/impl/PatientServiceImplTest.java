@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -224,6 +225,8 @@ class PatientServiceImplTest {
         ReflectionTestUtils.setField(patientService, "patientVisitService", patientVisitService);
         ReflectionTestUtils.setField(patientService, "encounterConverter", encounterConverter);
         ReflectionTestUtils.setField(patientService, "conditionConverter", conditionConverter);
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", false);
+        ReflectionTestUtils.setField(patientService, "followUpCompareOptimizedQuery", false);
     }
 
     @Test
@@ -5753,9 +5756,9 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_patientType_excludesReadingOlderThanThreeMonths() {
-        // MISSED_VISIT (90-365 days since last review) — a bucket where, by definition, the
-        // patient's latest reading is typically also outside patientType's 3-month recency window.
+    void getFollowUpListByUnionIds_patientType_classifiesUncontrolledWithoutRecencyGate() {
+        // MISSED_VISIT members may have last readings older than 3 months — patientType must still
+        // classify from that latest reading with no recency gate.
         PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
         PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
         patientFilter.setPatientType(Constants.PATIENT_TYPE_UNCONTROLLED);
@@ -5774,7 +5777,6 @@ class PatientServiceImplTest {
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null, monthsAgo(6)));
 
-        // Otherwise-Uncontrolled BP, but the reading is 6 months old — outside the 3-month window.
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(buildBpObservation("enc-1", 150, 95));
 
@@ -5799,8 +5801,56 @@ class PatientServiceImplTest {
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
-        Assertions.assertEquals(0L, response.getTotalCount());
-        Assertions.assertTrue(response.getData().isEmpty());
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_patientType_classifiesControlledWithoutRecencyGate() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.MISSED_VISIT);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setPatientType(Constants.PATIENT_TYPE_CONTROLLED);
+        request.setPatientFilter(patientFilter);
+
+        RelatedPerson member = buildRegisteredFollowUpRelatedPerson("1", "ControlledStale", "p1");
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(1);
+        relatedPersonBundle.addEntry().setResource(member);
+
+        Appointment appointment = buildFollowUpAppointment("appt-1", "1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, Date.from(Instant.now().minus(100, ChronoUnit.DAYS)));
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(buildNcdMedicalReviewEncounter("enc-1", "1", null, monthsAgo(6)));
+
+        Bundle observationBundle = new Bundle();
+        observationBundle.addEntry().setResource(buildBpObservation("enc-1", 130, 80));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation")) {
+                return observationBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference("RelatedPerson/1")).thenReturn("1");
+        when(fhirUtils.getIdFromReference("Encounter/enc-1")).thenReturn("enc-1");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_CONTROLLED, response.getData().get(0).getPatientType());
     }
 
     @Test
@@ -6129,9 +6179,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals("1", response.getData().get(0).getMemberId());
         Assertions.assertTrue(response.getData().get(0).getUncontrolledFromLatestReading());
-        // The 100-day-old reading is outside the 3-month recency window, so the displayed
-        // patientType is null even though the ungated Red Risk compound path still matched.
-        Assertions.assertNull(response.getData().get(0).getPatientType());
+        Assertions.assertEquals(Constants.PATIENT_TYPE_UNCONTROLLED, response.getData().get(0).getPatientType());
         Assertions.assertEquals(2, response.getData().get(0).getNcdMedicalReviewCount());
     }
 
@@ -7079,7 +7127,7 @@ class PatientServiceImplTest {
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
         request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.TRUE));
 
-        mockScreenedSortFixture(request, List.of(
+        mockScreenedSortFixture(List.of(
                 Map.entry("member-40d", 40), Map.entry("member-30d", 30),
                 Map.entry("member-20d", 20), Map.entry("member-10d", 10)));
 
@@ -7094,7 +7142,7 @@ class PatientServiceImplTest {
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
         request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.FALSE));
 
-        mockScreenedSortFixture(request, List.of(
+        mockScreenedSortFixture(List.of(
                 Map.entry("member-40d", 40), Map.entry("member-30d", 30),
                 Map.entry("member-20d", 20), Map.entry("member-10d", 10)));
 
@@ -7155,7 +7203,7 @@ class PatientServiceImplTest {
         patientSort.setCVDRisk(true);
         request.setPatientSort(patientSort);
 
-        mockScreenedSortFixture(request, List.of(Map.entry("b-member", 10), Map.entry("a-member", 20)));
+        mockScreenedSortFixture(List.of(Map.entry("b-member", 10), Map.entry("a-member", 20)));
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
@@ -7338,7 +7386,7 @@ class PatientServiceImplTest {
 
     /** Builds a single-page SCREENED fixture where each member's ServiceRequest.authoredOn is
      *  {@code daysAgo} in the past (all past the 5-day grace period), and wires the default mocks. */
-    private void mockScreenedSortFixture(PatientRequestDTO request, List<Map.Entry<String, Integer>> membersDaysAgo) {
+    private void mockScreenedSortFixture(List<Map.Entry<String, Integer>> membersDaysAgo) {
         Bundle relatedPersonBundle = new Bundle();
         Bundle serviceRequestBundle = new Bundle();
         for (Map.Entry<String, Integer> entry : membersDaysAgo) {
@@ -7425,6 +7473,340 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(expectedMemberIdsInOrder.length, response.getData().size());
         assertMemberOrder(response, expectedMemberIdsInOrder);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedScreened_usesServiceRequestFirstQuery() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("ServiceRequest")
+                && url.contains("performer:RelatedPerson.active=true")
+                && url.contains("_include=ServiceRequest:performer")
+                && url.contains("performer:RelatedPerson.identifier=")
+                && url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "41")
+                && url.contains("performer:RelatedPerson.identifier:not="
+                        + FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL + Constants.VERTICAL_BAR
+                        + Constants.STRING_TRUE)
+                && !url.contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)));
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedOverdue_usesAppointmentFirstQuery() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("Appointment")
+                && url.contains("actor:RelatedPerson.active=true")
+                && url.contains("_include=Appointment:actor")
+                && url.contains(FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                        + Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE)
+                && url.contains(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL + Constants.VERTICAL_BAR + "14")
+                && url.contains(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL + Constants.VERTICAL_BAR
+                        + Constants.STRING_TRUE)));
+        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedDisabled_keepsRelatedPersonFirst() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", false);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequest(argThat(url ->
+                url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedWithSearchText_keepsRelatedPersonFirst() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setSearchText("Tia");
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequest(argThat(url ->
+                url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedScreened_returnsEligibleMemberAndSkipsPerformerBatch() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(6, ChronoUnit.DAYS)));
+
+        Bundle primaryBundle = new Bundle();
+        primaryBundle.addEntry().setResource(serviceRequest);
+        primaryBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")) {
+                return primaryBundle;
+            }
+            if (url.startsWith("ServiceRequest") && url.contains("performer=RelatedPerson/")) {
+                Assertions.fail("Optimized SCREENED path must not re-fetch ServiceRequest by performer ids");
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
+        Assertions.assertEquals("498807", response.getData().get(0).getServiceRequestId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedScreened_excludesWithinGracePeriod() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(3, ChronoUnit.DAYS)));
+
+        Bundle primaryBundle = new Bundle();
+        primaryBundle.addEntry().setResource(serviceRequest);
+        primaryBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")) {
+                return primaryBundle;
+            }
+            return new Bundle();
+        });
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(0L, response.getTotalCount());
+        Assertions.assertTrue(response.getData().isEmpty());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedScreened_dedupesMultipleServiceRequests() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        ServiceRequest older = buildFollowUpServiceRequest("sr-old", "498764", "enc-old", "14",
+                FhirConstants.SCREENED, "Older");
+        older.setAuthoredOn(Date.from(Instant.now().minus(20, ChronoUnit.DAYS)));
+        ServiceRequest newer = buildFollowUpServiceRequest("sr-new", "498764", "enc-new", "14",
+                FhirConstants.SCREENED, "Newer");
+        newer.setAuthoredOn(Date.from(Instant.now().minus(10, ChronoUnit.DAYS)));
+
+        Bundle primaryBundle = new Bundle();
+        primaryBundle.addEntry().setResource(older);
+        primaryBundle.addEntry().setResource(newer);
+        primaryBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")) {
+                return primaryBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals("sr-new", response.getData().get(0).getServiceRequestId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedOverdue_returnsEligibleMemberAndKeepsEncounter() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("mem-1", "Ada", "p-1");
+        Appointment appointment = buildFollowUpAppointment("appt-1", "mem-1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, daysAgo(5));
+        Encounter encounter = buildNcdMedicalReviewEncounter("ncd-1", "mem-1",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(30));
+
+        Bundle appointmentBundle = new Bundle();
+        appointmentBundle.addEntry().setResource(appointment);
+        appointmentBundle.addEntry().setResource(relatedPerson);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Appointment") && url.contains("actor:RelatedPerson")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Appointment") && url.contains("actor=RelatedPerson/")) {
+                Assertions.fail("Optimized tele-support path must not re-fetch Appointment by actor ids");
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        FollowUpListDTO followUp = response.getData().get(0);
+        Assertions.assertEquals("mem-1", followUp.getMemberId());
+        Assertions.assertEquals("ncd-1", followUp.getEncounterId());
+        Assertions.assertNotNull(followUp.getNextMedicalReviewDate());
+        Assertions.assertNotNull(followUp.getLastReviewDate());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedVsLegacy_sameMemberIdsForScreened() {
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = buildFollowUpRelatedPerson("498764", "Tia", "0550008870029");
+        ServiceRequest serviceRequest = buildFollowUpServiceRequest("498807", "498764", "498779", "14",
+                FhirConstants.SCREENED, "Screened reason");
+        serviceRequest.setAuthoredOn(Date.from(Instant.now().minus(6, ChronoUnit.DAYS)));
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+        Bundle serviceRequestBundle = new Bundle();
+        serviceRequestBundle.addEntry().setResource(serviceRequest);
+        Bundle optimizedBundle = new Bundle();
+        optimizedBundle.addEntry().setResource(serviceRequest);
+        optimizedBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")) {
+                return optimizedBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", false);
+        Set<String> legacyIds = patientService.getFollowUpListByUnionIds(request).getData().stream()
+                .map(FollowUpListDTO::getMemberId)
+                .collect(Collectors.toSet());
+
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        Set<String> optimizedIds = patientService.getFollowUpListByUnionIds(request).getData().stream()
+                .map(FollowUpListDTO::getMemberId)
+                .collect(Collectors.toSet());
+
+        Assertions.assertEquals(legacyIds, optimizedIds);
+        Assertions.assertEquals(Set.of("498764"), optimizedIds);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedVsLegacy_sameMemberIdsForOverdue() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        RelatedPerson relatedPerson = buildRegisteredFollowUpRelatedPerson("mem-1", "Ada", "p-1");
+        Appointment appointment = buildFollowUpAppointment("appt-1", "mem-1",
+                Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, daysAgo(5));
+        Encounter encounter = buildNcdMedicalReviewEncounter("ncd-1", "mem-1",
+                Constants.PATIENT_STATUS_CONTROLLED, daysAgo(30));
+
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.addEntry().setResource(relatedPerson);
+        Bundle appointmentByActorBundle = new Bundle();
+        appointmentByActorBundle.addEntry().setResource(appointment);
+        Bundle appointmentFirstBundle = new Bundle();
+        appointmentFirstBundle.addEntry().setResource(appointment);
+        appointmentFirstBundle.addEntry().setResource(relatedPerson);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment") && url.contains("actor:RelatedPerson")) {
+                return appointmentFirstBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentByActorBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", false);
+        Set<String> legacyIds = patientService.getFollowUpListByUnionIds(request).getData().stream()
+                .map(FollowUpListDTO::getMemberId)
+                .collect(Collectors.toSet());
+
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        Set<String> optimizedIds = patientService.getFollowUpListByUnionIds(request).getData().stream()
+                .map(FollowUpListDTO::getMemberId)
+                .collect(Collectors.toSet());
+
+        Assertions.assertEquals(legacyIds, optimizedIds);
+        Assertions.assertEquals(Set.of("mem-1"), optimizedIds);
     }
 
     private PatientRequestDTO buildFollowUpListRequest(List<Long> unionIds, String followUpType) {

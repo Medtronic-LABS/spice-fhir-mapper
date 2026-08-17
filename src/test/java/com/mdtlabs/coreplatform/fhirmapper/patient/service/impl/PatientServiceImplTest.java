@@ -5071,6 +5071,121 @@ class PatientServiceImplTest {
         Assertions.assertEquals(1, response.getData().size());
         Assertions.assertNotNull(response.getData().get(0).getNextMedicalReviewDate());
         Assertions.assertNotNull(response.getData().get(0).getLastReviewDate());
+        Assertions.assertEquals(Constants.REFERRED_SITE_UHC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_marksCcWhenPrescribedFacilityUpdateIsAfterLastReview() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        stubOverdueFollowUpListFhir(bundleOf(
+                buildPrescribedFacilityUpdateRequest("sr-cc", "498764", daysAgo(5))), "498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(Constants.REFERRED_SITE_CC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_staysUhcWhenPrescribedFacilityUpdateIsBeforeLastReview() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        stubOverdueFollowUpListFhir(bundleOf(
+                buildPrescribedFacilityUpdateRequest("sr-uhc", "498764", daysAgo(40))), "498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(Constants.REFERRED_SITE_UHC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_ignoresNonPrescribedFacilityServiceRequest() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        ServiceRequest otherRequest = buildFollowUpServiceRequest("sr-other", "498764", "enc-other", "14",
+                Constants.REFERRED, "High BP");
+        otherRequest.setAuthoredOn(daysAgo(5));
+        stubOverdueFollowUpListFhir(bundleOf(otherRequest), "498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(Constants.REFERRED_SITE_UHC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_usesEarliestPrescribedFacilityUpdate() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        // Earliest update is before last review (30d); a later one after last review must not flip to CC.
+        stubOverdueFollowUpListFhir(bundleOf(
+                buildPrescribedFacilityUpdateRequest("sr-later", "498764", daysAgo(5)),
+                buildPrescribedFacilityUpdateRequest("sr-earliest", "498764", daysAgo(40))), "498764");
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals(Constants.REFERRED_SITE_UHC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_filtersByReferredSiteUhc() {
+        PatientRequestDTO request = buildOverdueReferredSiteFilterRequest(Constants.REFERRED_SITE_UHC);
+        stubOverdueUhcAndCcMembers();
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("uhc-member", response.getData().get(0).getMemberId());
+        Assertions.assertEquals(Constants.REFERRED_SITE_UHC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_filtersByReferredSiteCc() {
+        PatientRequestDTO request = buildOverdueReferredSiteFilterRequest(Constants.REFERRED_SITE_CC);
+        stubOverdueUhcAndCcMembers();
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1L, response.getTotalCount());
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("cc-member", response.getData().get(0).getMemberId());
+        Assertions.assertEquals(Constants.REFERRED_SITE_CC, response.getData().get(0).getReferredSite());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_filtersByReferredSiteUhcFullNameAlias() {
+        PatientRequestDTO request = buildOverdueReferredSiteFilterRequest(Constants.UPAZILA_HEALTH_COMPLEX);
+        stubOverdueUhcAndCcMembers();
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("uhc-member", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_filtersByReferredSiteCcFullNameAlias() {
+        PatientRequestDTO request = buildOverdueReferredSiteFilterRequest(Constants.COMMUNITY_CLINIC);
+        stubOverdueUhcAndCcMembers();
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(1, response.getData().size());
+        Assertions.assertEquals("cc-member", response.getData().get(0).getMemberId());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_overdueFollowUpType_blankReferredSiteKeepsUhcAndCcMembers() {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        stubOverdueUhcAndCcMembers();
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(2L, response.getTotalCount());
+        Set<String> memberIds = response.getData().stream()
+                .map(FollowUpListDTO::getMemberId)
+                .collect(Collectors.toSet());
+        Assertions.assertEquals(Set.of("uhc-member", "cc-member"), memberIds);
     }
 
     @Test
@@ -8015,6 +8130,82 @@ class PatientServiceImplTest {
                     .setValue(Constants.NCD);
         }
         return serviceRequest;
+    }
+
+    private PatientRequestDTO buildOverdueReferredSiteFilterRequest(String referredSite) {
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        request.setReferredSite(referredSite);
+        request.setIsSearchUserOrgPatient(true);
+        PatientFilterRequestDTO patientFilter = new PatientFilterRequestDTO();
+        patientFilter.setDefaultPcFilter(true);
+        request.setPatientFilter(patientFilter);
+        PatientSortRequestDTO patientSort = new PatientSortRequestDTO();
+        patientSort.setCVDRisk(true);
+        request.setPatientSort(patientSort);
+        return request;
+    }
+
+    private ServiceRequest buildPrescribedFacilityUpdateRequest(String serviceRequestId, String memberId,
+            Date authoredOn) {
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setId(serviceRequestId);
+        serviceRequest.setAuthoredOn(authoredOn);
+        serviceRequest.getCode().setText(Constants.PRESCRIBED_FACILITY_UPDATE);
+        serviceRequest.addPerformer().setReference("RelatedPerson/" + memberId);
+        return serviceRequest;
+    }
+
+    private Bundle bundleOf(Resource... resources) {
+        Bundle bundle = new Bundle();
+        for (Resource resource : resources) {
+            bundle.addEntry().setResource(resource);
+        }
+        return bundle;
+    }
+
+    /**
+     * Two overdue members: UHC (no facility reassignment) and CC (prescribed-facility update
+     * authored after lastReviewDate).
+     */
+    private void stubOverdueUhcAndCcMembers() {
+        stubOverdueFollowUpListFhir(bundleOf(
+                buildPrescribedFacilityUpdateRequest("sr-cc", "cc-member", daysAgo(5))),
+                "uhc-member", "cc-member");
+    }
+
+    private void stubOverdueFollowUpListFhir(Bundle serviceRequestBundle, String... memberIds) {
+        Bundle relatedPersonBundle = new Bundle();
+        relatedPersonBundle.setTotal(memberIds.length);
+        Bundle appointmentBundle = new Bundle();
+        Bundle encounterBundle = new Bundle();
+        Date nextVisit = Date.from(Instant.now().minus(5, ChronoUnit.DAYS));
+        for (String memberId : memberIds) {
+            relatedPersonBundle.addEntry().setResource(
+                    buildRegisteredFollowUpRelatedPerson(memberId, "Member-" + memberId, "p-" + memberId));
+            appointmentBundle.addEntry().setResource(buildFollowUpAppointment("appt-" + memberId, memberId,
+                    Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, nextVisit));
+            encounterBundle.addEntry().setResource(
+                    buildNcdMedicalReviewEncounter("enc-" + memberId, memberId, null));
+            when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
+            when(fhirUtils.getIdFromReference("Encounter/enc-" + memberId)).thenReturn("enc-" + memberId);
+        }
+        Bundle prescribedFacilityBundle = Objects.nonNull(serviceRequestBundle) ? serviceRequestBundle : new Bundle();
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return relatedPersonBundle;
+            }
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return prescribedFacilityBundle;
+            }
+            return new Bundle();
+        });
     }
 }
 

@@ -236,8 +236,7 @@ public class PatientServiceImpl implements PatientService {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
-    @Autowired
-    private FhirMapper fhirMapper;
+    private final FhirMapper fhirMapper;
 
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
@@ -250,8 +249,9 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirContext fhirContext;
 
-    public PatientServiceImpl(FhirContext fhirContext) {
+    public PatientServiceImpl(FhirContext fhirContext, FhirMapper fhirMapper) {
         this.fhirContext = fhirContext;
+        this.fhirMapper = fhirMapper;
     }
 
     @Autowired
@@ -1987,7 +1987,7 @@ public class PatientServiceImpl implements PatientService {
                     Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
             );
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
+        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(transcationBundle));
         patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
         return enrollmentResponseDTO;
@@ -2383,39 +2383,54 @@ public class PatientServiceImpl implements PatientService {
         Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
         Map<String, String> tbStatus = new HashMap<>();
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
-        investigatedBundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
-                boolean identifierExists = checkTBInvestigationRecovered(diagnosticReport);
-                if (!identifierExists) {
-                    if (Objects.nonNull(diagnosticReport.getResult()) && !diagnosticReport.getResult().isEmpty()) {
-                        diagnosticReport.getResult().stream().forEach(id -> {
-                            String observationId = fhirUtils.getIdFromReference(id.getReference());
-                            investigatedBundle.getEntry().forEach(investigationEntry -> {
-                                if (investigationEntry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
-                                    if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase()) && checkUpdated.get().equals(Boolean.FALSE)) {
-                                        boolean isPositive = observation.getValueStringType().getValue().contains(Constants.POSITIVE);
-                                        if (Boolean.TRUE.equals(isPositive)) {
-                                            checkUpdated.set(Boolean.TRUE);
-                                            tbStatus.put(Constants.STATUS, Constants.YES);
-                                        } else {
-                                            tbStatus.put(Constants.STATUS, Constants.NO);
-                                        }
-                                    } else if (checkUpdated.get().equals(Boolean.FALSE)) {
-                                        tbStatus.put(Constants.STATUS, Constants.NO);
-                                    }
-                                }
-                            });
-                        });
-                    } else {
-                        tbStatus.put(Constants.STATUS, Constants.NO);
-                    }
-                }
+        investigatedBundle.getEntry().forEach(entry ->
+                collectTbStatusFromBundleEntry(entry, investigatedBundle, tbStatus, checkUpdated));
+        return tbStatus.getOrDefault(Constants.STATUS, Constants.NO);
+    }
+
+    private void collectTbStatusFromBundleEntry(Bundle.BundleEntryComponent entry, Bundle investigatedBundle,
+            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
+        if (!(entry.getResource() instanceof DiagnosticReport diagnosticReport)
+                || checkTBInvestigationRecovered(diagnosticReport)) {
+            return;
+        }
+        collectTbStatusFromDiagnosticReport(diagnosticReport, investigatedBundle, tbStatus, checkUpdated);
+    }
+
+    private void collectTbStatusFromDiagnosticReport(DiagnosticReport diagnosticReport, Bundle investigatedBundle,
+            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
+        if (Objects.isNull(diagnosticReport.getResult()) || diagnosticReport.getResult().isEmpty()) {
+            tbStatus.put(Constants.STATUS, Constants.NO);
+            return;
+        }
+        diagnosticReport.getResult().forEach(resultReference ->
+                collectTbStatusFromResultReference(resultReference, investigatedBundle, tbStatus, checkUpdated));
+    }
+
+    private void collectTbStatusFromResultReference(Reference resultReference, Bundle investigatedBundle,
+            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
+        String observationId = fhirUtils.getIdFromReference(resultReference.getReference());
+        investigatedBundle.getEntry().forEach(investigationEntry ->
+                applyTbStatusFromObservation(investigationEntry, observationId, tbStatus, checkUpdated));
+    }
+
+    private void applyTbStatusFromObservation(Bundle.BundleEntryComponent investigationEntry, String observationId,
+            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
+        if (!(investigationEntry.getResource() instanceof Observation observation)
+                || !observation.getIdPart().equals(observationId)) {
+            return;
+        }
+        if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())
+                && checkUpdated.get().equals(Boolean.FALSE)) {
+            if (Boolean.TRUE.equals(observation.getValueStringType().getValue().contains(Constants.POSITIVE))) {
+                checkUpdated.set(Boolean.TRUE);
+                tbStatus.put(Constants.STATUS, Constants.YES);
+            } else {
+                tbStatus.put(Constants.STATUS, Constants.NO);
             }
-        });
-        if (tbStatus.isEmpty()) {
+        } else if (checkUpdated.get().equals(Boolean.FALSE)) {
             tbStatus.put(Constants.STATUS, Constants.NO);
         }
-        return tbStatus.get(Constants.STATUS);
     }
 
     /**
@@ -3906,7 +3921,7 @@ public class PatientServiceImpl implements PatientService {
                 relatedPerson,
                 bundle,
                 requestDTO.getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+        restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
     }
 
@@ -4137,19 +4152,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Check on Treatment referral Ticket exists or not for update
-     * Patient status
-     *
-     * @param memberId member Id
-     * @return Exists or not
-     */
-    private boolean checkOnTreatmentStatus(String memberId) {
-        Bundle bundle = restApiUtil.getBatchRequest(
-                String.format(Constants.GET_ACTIVE_STATUS_SERVICE_REQUEST, memberId, Constants.ON_HOLD, FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL, StringUtil.concatString(Constants.ICCM, Constants.COMMA, Constants.RMNCH, Constants.COMMA, Constants.CHILDHOOD_VISIT)));
-        return bundle.getTotal() > Constants.ZERO;
-    }
-
-    /**
      * Update previous service request for medical review tickets
      *
      * @param memberId      - Member ID
@@ -4341,27 +4343,6 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Get patient details by patient reference
-     * @param identifiers identifiers
-     * @param patientStatus patient status
-     */
-    private void setPatientOverallStatus(List<Identifier> identifiers, String patientStatus) {
-        if (!identifiers.stream().anyMatch(
-                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL))) {
-            identifiers.add(new Identifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
-                    .setValue(patientStatus));
-        } else {
-            if (identifiers != null && patientStatus != null) {
-                for (Identifier identifier : identifiers) {
-                    if (FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL.equals(identifier.getSystem())) {
-                        identifier.setValue(patientStatus);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
      * {@inheritDoc}
      */
     public Map<String, Object> searchPatients(PatientRequestDTO requestDTO) {
@@ -4512,45 +4493,6 @@ public class PatientServiceImpl implements PatientService {
      * @param requestDTO the PatientRequestDTO containing search parameters
      * @return the constructed search URL as a String
      */
-    private String constructPatientSearchURL(PatientRequestDTO requestDTO) {
-        String url = StringUtil.concatString(ResourceType.Patient.toString(), Constants.QUESTION_MARK,
-                String.format(Constants.ID_WHERE, requestDTO.getId()));
-        if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
-            url = StringUtil.concatString(url, Constants.AND,
-                    Constants.FILTER_PARAM, Constants.SP_NATIONAL_ID,
-                    Constants.EMPTY_SPACE, Constants.CO,
-                    Constants.EMPTY_SPACE, Constants.SEARCH_TEXT_FILL_UP);
-            if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
-                Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
-                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                        Constants.OR, Constants.EMPTY_SPACE,
-                        Constants.SP_PHONE, Constants.EMPTY_SPACE,
-                        Constants.CO, Constants.EMPTY_SPACE,
-                        Constants.SEARCH_TEXT_FILL_UP);
-                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                        Constants.OR, Constants.EMPTY_SPACE,
-                        Constants.SP_VIRTUAL_ID, Constants.EMPTY_SPACE,
-                        Constants.CO, Constants.EMPTY_SPACE,
-                        Constants.SEARCH_TEXT_FILL_UP);
-            } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
-                Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
-                url = StringUtil.concatString(url, Constants.EMPTY_SPACE,
-                        Constants.OR, Constants.EMPTY_SPACE,
-                        RelatedPerson.SP_NAME, Constants.EMPTY_SPACE,
-                        Constants.CO, Constants.EMPTY_SPACE,
-                        Constants.SEARCH_TEXT_FILL_UP);
-            }
-            url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());
-        }
-        return url;
-    }
-
-    /**
-     * Constructs a search URL based on the given PatientRequestDTO.
-     *
-     * @param requestDTO the PatientRequestDTO containing search parameters
-     * @return the constructed search URL as a String
-     */
     private String constructSearchURL(PatientRequestDTO requestDTO) {
         requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
         String url = StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.QUESTION_MARK,
@@ -4656,64 +4598,6 @@ public class PatientServiceImpl implements PatientService {
                 break;
         }
         return StringUtil.concatString(url, Constants.EQUAL_SYMBOL, Constants.SEARCH_TEXT_FILL_UP);
-    }
-
-    /**
-     * <p>
-     * Replaces search parameters in the given URL with their corresponding values.
-     * </p>
-     *
-     * @param url The URL containing search parameters to be replaced.
-     * @return The URL with search parameters replaced.
-     */
-    private String replaceSearchParams(String url) {
-        return url.replace(StringUtil.concatString(Constants.AND, Patient.SP_IDENTIFIER),
-                        StringUtil.concatString(Constants.AND,RelatedPerson.SP_PATIENT, Constants.PERIOD,
-                                Patient.SP_IDENTIFIER))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_VIRTUAL_ID),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT, Constants.PERIOD,
-                                Constants.SP_VIRTUAL_ID))
-                .replace(StringUtil.concatString(Constants.AND, RelatedPerson.SP_NAME),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT, Constants.PERIOD,
-                                RelatedPerson.SP_NAME))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_PHONE),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD, Constants.SP_PHONE))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_NAME_NATIONAL_ID_VIRTUAL_ID_PHONE))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NAME_NATIONAL_ID),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_NAME_NATIONAL_ID))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_NATIONAL_ID),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_NATIONAL_ID))
-                .replace(StringUtil.concatString(Constants.AND, Patient.SP_ORGANIZATION),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Patient.SP_ORGANIZATION))
-                .replace(StringUtil.concatString(Constants.AND, Constants.SP_LIST_PATIENT_REGISTRATION),
-                        StringUtil.concatString(Constants.AND, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_LIST_PATIENT_REGISTRATION))
-                .replace(StringUtil.concatString(Constants.QUESTION_MARK, Patient.SP_ACTIVE),
-                        StringUtil.concatString(Constants.QUESTION_MARK, RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Patient.SP_ACTIVE))
-                .replace(Constants.SP_RISK_LEVEL,
-                        StringUtil.concatString(RelatedPerson.SP_PATIENT,
-                                Constants.PERIOD,
-                                Constants.SP_RISK_LEVEL))
-                .replace(StringUtil.concatString(Constants.EMPTY_SPACE, Constants.CO, Constants.EMPTY_SPACE),
-                        StringUtil.concatString(Constants.EMPTY_SPACE, SearchComparator.EQ.toCode(),
-                                Constants.EMPTY_SPACE));
     }
 
     /**
@@ -5704,7 +5588,7 @@ public class PatientServiceImpl implements PatientService {
             fhirUtils.setBundle(StringUtil.concatString(FhirConstants.PATIENT, Constants.FORWARD_SLASH, patientFhirId),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, patientFhirId), Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+        restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(bundle));
     }
 
@@ -8108,8 +7992,6 @@ public class PatientServiceImpl implements PatientService {
      */
     private Map<String, FollowUpListDTO> collectEligibleFollowUps(PatientRequestDTO patientRequestDTO,
             boolean isTeleSupportFollowUp, int limit, int skip, boolean sortRequested, boolean useOptimized) {
-        Map<String, FollowUpListDTO> eligibleByMemberId = new LinkedHashMap<>();
-        Set<String> seenMemberIds = new HashSet<>();
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
         int neededEligible = skip + limit;
         FollowUpPrimaryMode primaryMode = resolveFollowUpPrimaryMode(patientRequestDTO, useOptimized);
@@ -8120,20 +8002,36 @@ public class PatientServiceImpl implements PatientService {
 
         // Name / id search already narrows the FHIR set; one larger page is enough (RelatedPerson-first).
         if (StringUtils.isNotBlank(patientRequestDTO.getSearchText())) {
-            int searchFetchSize = Math.max(pageSize, neededEligible);
-            Bundle searchBundle = fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp,
-                    searchFetchSize, Constants.ZERO);
-            Map<String, FollowUpListDTO> batch =
-                    mapRelatedPersonsToFollowUpList(searchBundle, fhirContext);
-            if (Objects.nonNull(metrics)) {
-                metrics.candidateCount += batch.size();
-                metrics.pageCount++;
-            }
-            enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp,
-                    FollowUpPrimaryMode.RELATED_PERSON);
-            return batch;
+            return collectSearchTextEligibleFollowUps(patientRequestDTO, isTeleSupportFollowUp, pageSize,
+                    neededEligible, metrics);
         }
 
+        return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, pageSize, neededEligible,
+                primaryMode, sortRequested);
+    }
+
+    private Map<String, FollowUpListDTO> collectSearchTextEligibleFollowUps(PatientRequestDTO patientRequestDTO,
+            boolean isTeleSupportFollowUp, int pageSize, int neededEligible, FollowUpQueryMetrics metrics) {
+        int searchFetchSize = Math.max(pageSize, neededEligible);
+        Bundle searchBundle = fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp,
+                searchFetchSize, Constants.ZERO);
+        Map<String, FollowUpListDTO> batch =
+                mapRelatedPersonsToFollowUpList(searchBundle, fhirContext);
+        if (Objects.nonNull(metrics)) {
+            metrics.candidateCount += batch.size();
+            metrics.pageCount++;
+        }
+        enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp,
+                FollowUpPrimaryMode.RELATED_PERSON);
+        return batch;
+    }
+
+    private Map<String, FollowUpListDTO> scanEligibleFollowUpPages(PatientRequestDTO patientRequestDTO,
+            boolean isTeleSupportFollowUp, int pageSize, int neededEligible, FollowUpPrimaryMode primaryMode,
+            boolean sortRequested) {
+        Map<String, FollowUpListDTO> eligibleByMemberId = new LinkedHashMap<>();
+        Set<String> seenMemberIds = new HashSet<>();
+        FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         int page = 0;
         long scanStartMs = System.currentTimeMillis();
         Bundle pageBundle = fetchFollowUpPrimaryPage(patientRequestDTO, isTeleSupportFollowUp, pageSize,
@@ -8154,39 +8052,48 @@ public class PatientServiceImpl implements PatientService {
                 seenMemberIds.addAll(batch.keySet());
                 enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp, primaryMode);
                 eligibleByMemberId.putAll(batch);
-                if (!sortRequested && eligibleByMemberId.size() >= neededEligible) {
-                    continueScanning = false;
-                } else if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
-                    Logger.logError(StringUtil.concatString(
-                            "[getFollowUpListByUnionIds] Backfill scan hit the safety cap of ",
-                            String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_PAGES),
-                            " pages before finding enough eligible follow-ups (found ",
-                            String.valueOf(eligibleByMemberId.size()), ", needed ",
-                            String.valueOf(neededEligible),
-                            ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
-                            " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
-                            " siteId=", patientRequestDTO.getSiteId()));
-                    continueScanning = false;
-                } else if (System.currentTimeMillis() - scanStartMs
-                        >= Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS) {
-                    Logger.logError(StringUtil.concatString(
-                            "[getFollowUpListByUnionIds] Backfill scan hit the safety time cap of ",
-                            String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS),
-                            "ms after ", String.valueOf(page),
-                            " pages before finding enough eligible follow-ups (found ",
-                            String.valueOf(eligibleByMemberId.size()), ", needed ",
-                            String.valueOf(neededEligible),
-                            ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
-                            " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
-                            " siteId=", patientRequestDTO.getSiteId()));
-                    continueScanning = false;
-                } else {
+                continueScanning = shouldContinueFollowUpScan(patientRequestDTO, sortRequested, eligibleByMemberId,
+                        neededEligible, page, scanStartMs);
+                if (continueScanning) {
                     pageBundle = followUpFhirNext(pageBundle);
                     continueScanning = Objects.nonNull(pageBundle);
                 }
             }
         }
         return eligibleByMemberId;
+    }
+
+    private boolean shouldContinueFollowUpScan(PatientRequestDTO patientRequestDTO, boolean sortRequested,
+            Map<String, FollowUpListDTO> eligibleByMemberId, int neededEligible, int page, long scanStartMs) {
+        if (!sortRequested && eligibleByMemberId.size() >= neededEligible) {
+            return false;
+        }
+        if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
+            Logger.logError(StringUtil.concatString(
+                    "[getFollowUpListByUnionIds] Backfill scan hit the safety cap of ",
+                    String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_PAGES),
+                    " pages before finding enough eligible follow-ups (found ",
+                    String.valueOf(eligibleByMemberId.size()), ", needed ",
+                    String.valueOf(neededEligible),
+                    ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
+                    " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
+                    " siteId=", patientRequestDTO.getSiteId()));
+            return false;
+        }
+        if (System.currentTimeMillis() - scanStartMs >= Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS) {
+            Logger.logError(StringUtil.concatString(
+                    "[getFollowUpListByUnionIds] Backfill scan hit the safety time cap of ",
+                    String.valueOf(Constants.FOLLOW_UP_BACKFILL_MAX_DURATION_MS),
+                    "ms after ", String.valueOf(page),
+                    " pages before finding enough eligible follow-ups (found ",
+                    String.valueOf(eligibleByMemberId.size()), ", needed ",
+                    String.valueOf(neededEligible),
+                    ") - response is incomplete. followUpType=", patientRequestDTO.getFollowUpType(),
+                    " unionId=", String.valueOf(patientRequestDTO.getUnionId()),
+                    " siteId=", patientRequestDTO.getSiteId()));
+            return false;
+        }
+        return true;
     }
 
     private FollowUpPrimaryMode resolveFollowUpPrimaryMode(PatientRequestDTO patientRequestDTO,
@@ -8660,6 +8567,8 @@ public class PatientServiceImpl implements PatientService {
         if (isAppointmentBasedFollowUpType(followUpType)) {
             // Resolves lastReviewDate, which the tele-support eligibility filter below buckets on.
             enrichFollowUpListWithLatestNcdMedicalReviewEncounter(followUpByMemberId);
+            // referredSite (CC/UHC) depends on lastReviewDate resolved above.
+            enrichFollowUpListWithPrescribedFacilityReferral(followUpByMemberId);
         }
         applyFollowUpTypeEligibilityFilter(followUpByMemberId, followUpType);
         enrichFollowUpListWithPatients(followUpByMemberId);
@@ -9795,6 +9704,78 @@ public class PatientServiceImpl implements PatientService {
         return encounter.getIdentifier().stream()
                 .anyMatch(identifier -> FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem())
                         && encounterType.equalsIgnoreCase(identifier.getValue()));
+    }
+
+    /**
+     * OVERDUE / MISSED_VISIT / LTF: referredSite defaults to UHC, and becomes CC only when the
+     * member's earliest "Prescribed Facility Update" ServiceRequest (created via
+     * medical-review/update-prescribed-facility) was authored after their last medical review
+     * encounter ({@code lastReviewDate}) — i.e. they were reassigned to a facility after going
+     * overdue.
+     */
+    private void enrichFollowUpListWithPrescribedFacilityReferral(Map<String, FollowUpListDTO> followUpByMemberId) {
+        followUpByMemberId.values().forEach(followUp -> followUp.setReferredSite(Constants.REFERRED_SITE_UHC));
+        List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
+        int chunkSize = 25;
+        Map<String, ServiceRequest> firstPrescribedFacilityRequestByMember = new HashMap<>();
+        for (int index = 0; index < memberIds.size(); index += chunkSize) {
+            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
+            String performers = chunk.stream()
+                    .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                            Constants.FORWARD_SLASH, memberId))
+                    .collect(Collectors.joining(Constants.COMMA));
+            String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
+            Logger.logInfo(StringUtil.concatString(
+                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ", serviceRequestUrl));
+            Bundle serviceRequestBundle = followUpFhirGet(serviceRequestUrl);
+            if (Objects.isNull(serviceRequestBundle.getEntry())) {
+                continue;
+            }
+            serviceRequestBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(ServiceRequest.class::isInstance)
+                    .map(ServiceRequest.class::cast)
+                    .filter(this::isPrescribedFacilityUpdateRequest)
+                    .forEach(serviceRequest -> {
+                        String memberId = extractMemberIdFromServiceRequest(serviceRequest);
+                        if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
+                            return;
+                        }
+                        ServiceRequest existing = firstPrescribedFacilityRequestByMember.get(memberId);
+                        if (Objects.isNull(existing) || isEarlierServiceRequest(serviceRequest, existing)) {
+                            firstPrescribedFacilityRequestByMember.put(memberId, serviceRequest);
+                        }
+                    });
+        }
+        firstPrescribedFacilityRequestByMember.forEach((memberId, serviceRequest) ->
+                markCcIfAfterLastReviewDate(serviceRequest, followUpByMemberId.get(memberId)));
+    }
+
+    private boolean isPrescribedFacilityUpdateRequest(ServiceRequest serviceRequest) {
+        return serviceRequest.hasCode() && serviceRequest.getCode().hasText()
+                && Constants.PRESCRIBED_FACILITY_UPDATE.equalsIgnoreCase(serviceRequest.getCode().getText());
+    }
+
+    private boolean isEarlierServiceRequest(ServiceRequest candidate, ServiceRequest current) {
+        Date candidateDate = candidate.getAuthoredOn();
+        Date currentDate = current.getAuthoredOn();
+        if (Objects.isNull(candidateDate)) {
+            return false;
+        }
+        if (Objects.isNull(currentDate)) {
+            return true;
+        }
+        return candidateDate.before(currentDate);
+    }
+
+    private void markCcIfAfterLastReviewDate(ServiceRequest serviceRequest, FollowUpListDTO followUp) {
+        if (Objects.isNull(followUp) || Objects.isNull(followUp.getLastReviewDate())
+                || Objects.isNull(serviceRequest.getAuthoredOn())) {
+            return;
+        }
+        if (serviceRequest.getAuthoredOn().after(followUp.getLastReviewDate())) {
+            followUp.setReferredSite(Constants.REFERRED_SITE_CC);
+        }
     }
 
     /**

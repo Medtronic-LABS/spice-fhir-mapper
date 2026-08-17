@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -452,48 +451,6 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 fhirResponse.get(Constants.FHIR_RESOURCE_PATIENT).getFirst() :
                 fhirUtils.getIdFromReference(prescriptionRequestDTO.getEncounter().getPatientReference()));
         return response;
-    }
-
-    /**
-     * Updates all HIV-related prescriptions in the provided PrescriptionRequestDTO by adding
-     * reasons for change and regimen line information. It modifies existing prescriptions
-     * marked with the HIV category and adds additional prescriptions if they are not part
-     * of the provided prescription request.
-     *
-     * @param prescriptionRequestDTO The DTO containing prescriptions to be updated.
-     * @param patientReference The unique identifier for the patient.
-     * @param memberReference The unique identifier for the member.
-     * @return The updated PrescriptionRequestDTO with reasons for change and regimen line
-     *         added to HIV-related prescriptions.
-     */
-    private PrescriptionRequestDTO addReasonsForChangeInAllHIVMedicines(PrescriptionRequestDTO prescriptionRequestDTO,
-                                                                       String patientReference,
-                                                                       String memberReference) {
-        Integer regimenLine = prescriptionRequestDTO.getRegimenLine();
-        String reasonsForChange = prescriptionRequestDTO.getReasonsForChange();
-        Set<String> prescriptionIds = new HashSet<>();
-        prescriptionRequestDTO.getPrescriptions().forEach(prescriptionDTO -> {
-            if (Constants.HIV.equalsIgnoreCase(prescriptionDTO.getCategoryName())
-                    && Objects.nonNull(prescriptionDTO.getPrescriptionId())) {
-                prescriptionIds.add(prescriptionDTO.getPrescriptionId());
-                prescriptionDTO.setReasonsForChange(reasonsForChange);
-                prescriptionDTO.setRegimenLine(regimenLine);
-            }
-        });
-
-        RequestDTO requestDTO = new RequestDTO();
-        requestDTO.setIsActive(Boolean.TRUE);
-        requestDTO.setCategory(Constants.HIV.toUpperCase());
-        requestDTO.setPatientReference(patientReference);
-        requestDTO.setMemberReference(memberReference);
-        for (PrescriptionDTO prescriptionDTO: getPrescriptions(requestDTO)) {
-            if (!prescriptionIds.contains(prescriptionDTO.getPrescriptionId())) {
-                prescriptionDTO.setReasonsForChange(reasonsForChange);
-                prescriptionDTO.setRegimenLine(regimenLine);
-                prescriptionRequestDTO.getPrescriptions().add(prescriptionDTO);
-            }
-        }
-        return prescriptionRequestDTO;
     }
 
     /**
@@ -968,47 +925,6 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         });
         if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
-        }
-    }
-
-    /**
-     * Updates the regimen line for non-removed medicines based on the provided prescription request list
-     * and prescription ID map. Updates the medication request and manages prescription details in the bundle.
-     *
-     * @param prescriptionRequestList List of {@link PrescriptionRequestDTO} containing prescription details.
-     *                                This list is used to derive regimen line and reasons for change.
-     * @param prescriptionIdMap       Map containing prescription IDs as keys and their corresponding
-     *                                {@link PrescriptionRequestDTO} as values to be processed.
-     * @param bundle                  The {@link Bundle} object used to group and manage resources related
-     *                                to the patient's medication and prescription details.
-     */
-    private void updateRegimenLineForNonRemovedMedicines(List<PrescriptionRequestDTO> prescriptionRequestList,
-                                                         Map<String, PrescriptionRequestDTO> prescriptionIdMap,
-                                                         Bundle bundle) {
-        if (!prescriptionRequestList.isEmpty()
-                && Objects.nonNull(prescriptionRequestList.getFirst().getReasonsForChange())
-                && Objects.nonNull(prescriptionRequestList.getFirst().getRegimenLine())) {
-            prescriptionIdMap.keySet().forEach(id -> {
-                PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
-                prescriptionDTO.setPrescriptionId(id);
-                prescriptionRequestList.getFirst().getPrescriptions().add(prescriptionDTO);
-
-            });
-            PrescriptionRequestDTO prescriptionRequestDTO =
-                    addReasonsForChangeInAllHIVMedicines(prescriptionRequestList.getFirst(),
-                            prescriptionRequestList.getFirst().getEncounter().getPatientReference(),
-                            prescriptionRequestList.getFirst().getEncounter().getMemberId());
-            Map<String, PrescriptionDTO> toUpdateRegimenLine = new HashMap<>();
-            for (PrescriptionDTO prescriptionDTO: prescriptionRequestDTO.getPrescriptions()) {
-                if (!prescriptionIdMap.containsKey(prescriptionDTO.getPrescriptionId())) {
-                    toUpdateRegimenLine.put(prescriptionDTO.getPrescriptionId(), prescriptionDTO);
-                }
-            }
-            updateMedicationRequest(toUpdateRegimenLine,
-                    StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
-                            prescriptionRequestList.getFirst().getEncounter().getPatientReference()),
-                    prescriptionRequestList.getFirst().getEncounter(), bundle);
-
         }
     }
 

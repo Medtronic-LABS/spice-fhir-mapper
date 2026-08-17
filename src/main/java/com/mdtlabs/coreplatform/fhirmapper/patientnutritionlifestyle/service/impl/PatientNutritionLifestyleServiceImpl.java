@@ -235,7 +235,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
 
             }
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
+        restApiUtil.postBatchRequest(fhirServerUrl,
                 restApiUtil.constructRequestEntity(postBundle));
         return patientNutritionLifestyle;
     }

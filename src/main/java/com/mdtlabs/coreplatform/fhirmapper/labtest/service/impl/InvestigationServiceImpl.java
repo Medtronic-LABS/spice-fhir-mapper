@@ -26,6 +26,7 @@ import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -657,19 +658,41 @@ public class InvestigationServiceImpl implements InvestigationService {
         labTestResult.setPerformedBy(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference()));
         labTestResult.setPerformedName(getPractitionerName(labTestResult.getPerformedBy()));
         labTestResult.setTestedOn(observation.getIssued());
-        labTestResult.setValue((observation.hasValueQuantity() ? String.valueOf(observation.getValueQuantity().getValue())
-                : (observation.hasValueBooleanType() ? String.valueOf(observation.getValueBooleanType().getValue())
-                : (observation.hasValueIntegerType() ? String.valueOf(observation.getValueIntegerType().getValue())
-                : (observation.hasValueCodeableConcept() ? String.valueOf(observation.getValueCodeableConcept().getCoding().getFirst().getCode())
-                : (observation.hasValueDateTimeType() ? String.valueOf(observation.getValueDateTimeType().getValue())
-                : (observation.hasValueStringType() ? String.valueOf(observation.getValueStringType().getValue())
-                : null)))))));
+        labTestResult.setValue(extractObservationValue(observation));
         labTestResult.setUnit(observation.hasValueQuantity() ? observation.getValueQuantity().getUnit() : null);
         CodeableConcept code = observation.getCode();
         if (Objects.nonNull(code) && code.hasCoding()) {
             labTestResult.setCodeDetails(new Code(code.getCoding().get(0).getCode(), code.getCoding().get(0).getSystem()));
         }
         return labTestResult;
+    }
+
+    /**
+     * Extracts the observation value as a string from the first supported FHIR value type.
+     *
+     * @param observation FHIR observation
+     * @return stringified value, or {@code null} when none of the supported types are present
+     */
+    private String extractObservationValue(Observation observation) {
+        if (observation.hasValueQuantity()) {
+            return String.valueOf(observation.getValueQuantity().getValue());
+        }
+        if (observation.hasValueBooleanType()) {
+            return String.valueOf(observation.getValueBooleanType().getValue());
+        }
+        if (observation.hasValueIntegerType()) {
+            return String.valueOf(observation.getValueIntegerType().getValue());
+        }
+        if (observation.hasValueCodeableConcept()) {
+            return String.valueOf(observation.getValueCodeableConcept().getCoding().getFirst().getCode());
+        }
+        if (observation.hasValueDateTimeType()) {
+            return String.valueOf(observation.getValueDateTimeType().getValue());
+        }
+        if (observation.hasValueStringType()) {
+            return String.valueOf(observation.getValueStringType().getValue());
+        }
+        return null;
     }
 
     /**
@@ -851,7 +874,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<String> investigationIds = investigationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
-                .map(resource -> resource.getIdPart())
+                .map(Resource::getIdPart)
                 .collect(Collectors.toList());
         labTestHistoryDTO.setInvestigations(getInvestigationHistoryByInvestigatedIds(investigationIds, requestDTO.getEncounterId()));
 
@@ -931,7 +954,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<String> investigatedIds = investigatedBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
-                .map(resource -> resource.getIdPart())
+                .map(Resource::getIdPart)
                 .collect(Collectors.toList());
         return getInvestigationHistoryByInvestigatedIds(investigatedIds, encounterId);
     }

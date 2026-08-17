@@ -854,13 +854,11 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)
                 .map(resource -> (Observation) resource)
-                .forEach(observation -> {
-                    observation.getPerformer().stream()
+                .forEach(observation -> observation.getPerformer().stream()
                             .filter(performer -> performer.getReference()
                                     .startsWith(String.valueOf(ResourceType.RelatedPerson)))
                             .forEach(performer -> memberIds.add(fhirUtils
-                                    .getIdFromReference(observation.getPerformer().getFirst().getReference())));
-                });
+                                    .getIdFromReference(observation.getPerformer().getFirst().getReference()))));
         return memberIds.stream().toList();
     }
 

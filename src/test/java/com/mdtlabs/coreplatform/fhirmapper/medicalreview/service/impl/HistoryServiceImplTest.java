@@ -14,6 +14,7 @@ import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +38,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewHistoryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewHistoryDTO;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
@@ -83,12 +85,14 @@ class HistoryServiceImplTest {
         when(bundle.getEntry()).thenReturn(components);
         when(component.getResource()).thenReturn(encounter);
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD,
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
+                Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED))).thenReturn(bundle);
         when(encounter.getIdPart()).thenReturn(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE);
         when(encounter.getPeriod()).thenReturn(period);
         when(period.getStart()).thenReturn(new Date());
         when(medicalReviewService.getEncounterIdsByVisit(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE)).thenReturn(List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE));
-        when(restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE))))).thenReturn(observationBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE))))).thenReturn(observationBundle);
         when(observationBundle.getEntry()).thenReturn(observationComponents);
         when(observationComponent.getResource()).thenReturn(observation);
         when(observation.getCode()).thenReturn(codeableConcept);
@@ -128,14 +132,18 @@ class HistoryServiceImplTest {
         when(bundle.getEntry()).thenReturn(components);
         when(component.getResource()).thenReturn(encounter);
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, String.join(Constants.COMMA, List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE))))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER,
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
+                Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, String.join(Constants.COMMA,
+                List.of(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH,
+                        com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE)))))).thenReturn(bundle);
         when(encounter.getIdPart()).thenReturn(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE);
         when(encounter.getPeriod()).thenReturn(period);
         when(period.getStart()).thenReturn(new Date());
         when(encounter.getPartOf()).thenReturn(reference);
         when(medicalReviewService.getEncounterIdsByVisit(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE)).thenReturn(List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE));
-        when(restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS,  String.join(Constants.COMMA,List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE)),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS,  String.join(Constants.COMMA,List.of(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_ONE)),
                 Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT))).thenReturn(observationBundle);
         when(observationBundle.getEntry()).thenReturn(observationComponents);
         when(observationComponent.getResource()).thenReturn(observation);

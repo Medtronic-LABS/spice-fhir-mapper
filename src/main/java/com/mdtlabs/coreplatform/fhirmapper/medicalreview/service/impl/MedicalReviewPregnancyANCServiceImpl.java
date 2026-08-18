@@ -34,6 +34,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.MedicalReviewPregnancyANCService;
@@ -49,12 +50,12 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregnancyANCService {
 
+    private final FhirBundlePoster fhirBundlePoster;
+
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final FhirUtils fhirUtils;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     private final RestApiUtil restApiUtil;
 
@@ -69,11 +70,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     private final InvestigationService investigationService;
 
-    public MedicalReviewPregnancyANCServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils,
-                                                RestApiUtil restApiUtil, PatientService patientService,
-                                                PrescriptionRequestService prescriptionService,
-                                                CqlApiInterface cqlApiInterface,
+    public MedicalReviewPregnancyANCServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
+                                                FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
+                                                PrescriptionRequestService prescriptionService, CqlApiInterface cqlApiInterface,
                                                 InvestigationService investigationService) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -108,8 +109,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         }
 
         fhirAssessmentMapper.createValueObservation(observationDto, bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -296,8 +296,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 observation, bundle, medicalReviewDTO.getEncounter().getProvenance());
         medicalReviewDTO.getEncounter().setPatientReference(
                 fhirUtils.getIdFromResourceUrl(medicalReviewDTO.getEncounter().getPatientReference()));
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -318,7 +317,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                 medicalReviewDTO.getVisitNumber() == Constants.ONE) {
             cqlApiInterface.evaluateByEncounterId(responseMap.get(Constants.KEY_ENCOUNTER_ID),
                     CommonUtil.getAuthToken(),
-                    CommonUtil.getClient());
+                    CommonUtil.getClient(),
+                    fhirBundlePoster.resolveDistrictCode(bundle));
         }
         return responseMap;
     }
@@ -486,7 +486,8 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
      */
     public MedicalReviewPregnancySummaryDetailsDTO getLatestEncounter(RequestDTO request) {
         String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, request.getPatientReference());
+                Constants.PREGNANCY_ANC_MEDICAL_REVIEW, StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                        Constants.FORWARD_SLASH, request.getPatientReference()));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {

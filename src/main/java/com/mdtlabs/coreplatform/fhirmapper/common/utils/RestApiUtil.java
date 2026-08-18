@@ -31,7 +31,9 @@ import org.springframework.web.client.RestTemplate;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
@@ -56,9 +58,6 @@ public class RestApiUtil {
     @Autowired
     private RestTemplate restTemplate;
 
-    @Autowired
-    private FhirUtils fhirUtils;
-
     private final FhirContext fhirContext;
 
     private final FhirClientProperties fhirClientProperties;
@@ -66,11 +65,59 @@ public class RestApiUtil {
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 
+    @Value("${app.fhir-partition-mode-enabled:false}")
+    private boolean partitionModeEnabled;
+
+    /** HAPI's literal tenant name for cross-partition search (RequestTenantPartitionInterceptor). */
+    private static final String ALL_PARTITIONS_TENANT_NAME = "_ALL";
+
     private static final Logger log = LoggerFactory.getLogger(RestApiUtil.class);
 
     public RestApiUtil(FhirContext fhirContext, FhirClientProperties fhirClientProperties) {
         this.fhirContext = fhirContext;
         this.fhirClientProperties = fhirClientProperties;
+    }
+
+    /**
+     * <p>
+     * Base URL for reads. Under partition mode, HAPI's {@code UrlBaseTenantIdentificationStrategy}
+     * requires a tenant segment on every request, including reads - an unscoped request does not
+     * fail safely, it silently consumes the next path segment (e.g. "Patient") as an unregistered
+     * tenant name. {@code _ALL} is HAPI's literal for cross-partition search
+     * ({@code RequestTenantPartitionInterceptor}), matching the UHIS-1882 decision that reads stay
+     * unscoped/cross-partition at launch (no per-district resolution needed for a read).
+     * </p>
+     * <p>
+     * <b>Never use this for writes.</b> A write to {@code _ALL} is silently accepted by HAPI and
+     * lands in the shared/default partition instead of erroring - verified against a live
+     * partitioned server during UHIS-1883 rollout testing. Writes must keep going through
+     * {@link FhirBundlePoster}, which resolves a real district and never touches this constant.
+     * </p>
+     */
+    public String getReadBaseUrl() {
+        if (!partitionModeEnabled) {
+            return fhirServerUrl;
+        }
+        String base = fhirServerUrl.endsWith(Constants.FORWARD_SLASH) ? fhirServerUrl : fhirServerUrl + Constants.FORWARD_SLASH;
+        return StringUtil.concatString(base, ALL_PARTITIONS_TENANT_NAME, Constants.FORWARD_SLASH);
+    }
+
+    /**
+     * <p>
+     * Base URL for a read the caller has already resolved a single district for (UHIS-1885),
+     * e.g. because it reads the same organization a nearby write already targeted. Pruning to
+     * one partition instead of {@code _ALL} is strictly an optimization here - falls back to the
+     * unscoped {@link #getReadBaseUrl()} (still correct, just cross-partition) whenever
+     * {@code districtCode} is null/blank, so callers that couldn't resolve a district never need
+     * a null-check of their own.
+     * </p>
+     */
+    public String getReadBaseUrl(String districtCode) {
+        if (!partitionModeEnabled || StringUtils.isBlank(districtCode)) {
+            return getReadBaseUrl();
+        }
+        String base = fhirServerUrl.endsWith(Constants.FORWARD_SLASH) ? fhirServerUrl : fhirServerUrl + Constants.FORWARD_SLASH;
+        return StringUtil.concatString(base, districtCode, Constants.FORWARD_SLASH);
     }
 
     /**
@@ -146,8 +193,45 @@ public class RestApiUtil {
      * @return A {@link Bundle} object containing the response from the FHIR server.
      */
     public Bundle getBatchRequest(String url) {
-        String requestUri = StringUtil.concatString(fhirServerUrl, url.trim());
+        String requestUri = StringUtil.concatString(getReadBaseUrl(), url.trim());
         return fetchBundle(requestUri);
+    }
+
+    /**
+     * Same as {@link #getBatchRequest(String)}, but scoped to {@code districtCode} when the
+     * caller already knows which district's data it's reading (UHIS-1885) - see
+     * {@link #getReadBaseUrl(String)}.
+     */
+    public Bundle getBatchRequest(String url, String districtCode) {
+        String requestUri = StringUtil.concatString(getReadBaseUrl(districtCode), url.trim());
+        return fetchBundle(requestUri);
+    }
+
+    /**
+     * <p>
+     * Convenience over {@link #getBatchRequest(String, String)} for call sites whose read should
+     * be scoped to whichever single district the *current request's user* belongs to (UHIS-1885) -
+     * e.g. a per-user sync/list/detail endpoint. {@code districtCode} is resolved once at login
+     * (see auth-service's {@code AuthenticationSuccess}) and carried ambiently via
+     * {@link UserContextHolder}, so callers don't need their own resolver. Falls back to
+     * {@link #getReadBaseUrl()} (cross-partition, still correct) whenever the user has no context,
+     * or their villages span more than one district - same safe default as an unresolved
+     * {@link #getBatchRequest(String, String)} call.
+     * </p>
+     * <p>
+     * <b>Do not use this for endpoints that must stay cross-district regardless of who's calling</b>
+     * (system-wide/admin console CRUD, search, or any dashboard whose counts span users other than
+     * the caller) - those should keep calling {@link #getBatchRequest(String)} unchanged. Applying
+     * this ambient scoping there would silently narrow results to the calling user's own district
+     * instead of the system-wide view those endpoints are meant to return. A per-user dashboard
+     * that's always scoped to the caller's own practitioner id (e.g. {@code participant=Practitioner/{self}})
+     * is a self-lookup like any other and should use this method.
+     * </p>
+     */
+    public Bundle getBatchRequestForCurrentUser(String url) {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        String districtCode = Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
+        return getBatchRequest(url, districtCode);
     }
 
     /**
@@ -292,7 +376,7 @@ public class RestApiUtil {
             HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
             // Use the exchange method to send the GET request with headers
-            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(getReadBaseUrl(), "Encounter/", id), HttpMethod.GET, entity, String.class);
 
             // Return the body of the response
             // Parse the JSON string
@@ -313,7 +397,7 @@ public class RestApiUtil {
             HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
             // Use the exchange method to send the GET request with headers
-            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(fhirServerUrl, "Observation/", id), HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(getReadBaseUrl(), "Observation/", id), HttpMethod.GET, entity, String.class);
 
             // Return the body of the response
             // Parse the JSON string
@@ -333,7 +417,7 @@ public class RestApiUtil {
         return withFhirClientPermit("getBundle", () -> {
             HttpEntity<Bundle> entity = constructRequestEntity(requestBundle);
             ResponseEntity<String> response = restTemplate.exchange(
-                    fhirServerUrl,
+                    getReadBaseUrl(),
                     HttpMethod.POST,
                     entity,
                     String.class

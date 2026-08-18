@@ -11,6 +11,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,7 +23,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.Assert.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +35,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
@@ -59,6 +60,9 @@ public class MentalHealthServiceImplTest {
 
     @Mock
     RestApiUtil restApiUtil;
+
+    @Mock
+    FhirBundlePoster fhirBundlePoster;
 
     @Mock
     EncounterConverter encounterConverter;
@@ -115,7 +119,6 @@ public class MentalHealthServiceImplTest {
                 .getRequest()
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
-        ReflectionTestUtils.setField(mentalHealthService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         Bundle relatedBundle = TestDataProvider.getRelatedPersonBundle();
         relatedBundle.addEntry()
                         .setResource(relatedPerson);
@@ -134,6 +137,8 @@ public class MentalHealthServiceImplTest {
         when(vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO,bundle)).thenReturn(observation);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+                response);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 response);
 
         mentalHealthService.createMentalHealth(request);

@@ -26,6 +26,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +44,9 @@ class PatientTransferServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Test
     void validatePatientTransferAndIdNull() {

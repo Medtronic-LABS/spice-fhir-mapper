@@ -7,6 +7,7 @@ import java.util.Map;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
 import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -34,6 +34,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 
 /**
  * <p>
@@ -54,6 +55,9 @@ class UserServiceImplTest {
     @Mock
     RestApiUtil restApiUtil;
 
+    @Mock
+    FhirBundlePoster fhirBundlePoster;
+
     @InjectMocks
     UserServiceImpl userService;
 
@@ -68,7 +72,6 @@ class UserServiceImplTest {
                 TestConstants.TWO_THREE_FOUR_FIVE));
         TestDataProvider.init();
         TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(userService, TestConstants.FHIR_SERVER_URL, TestConstants.URL);
         IGenericClient client = mock(IGenericClient.class, new ReturnsDeepStubs());
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
@@ -80,6 +83,8 @@ class UserServiceImplTest {
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirIdResponse);
         HealthFacilityRequestDTO response = userService.createOrganization(healthFacilityRequestDTO);
@@ -112,7 +117,6 @@ class UserServiceImplTest {
                 userRequestDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(userService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
@@ -120,6 +124,8 @@ class UserServiceImplTest {
         doNothing().when(fhirUtils).setBundle("", Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -148,7 +154,6 @@ class UserServiceImplTest {
                 healthFacilityRequestDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(userService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, healthFacilityRequestDTO.getFhirId()))).thenReturn(bundle);
@@ -156,6 +161,8 @@ class UserServiceImplTest {
         doNothing().when(fhirUtils).setBundle("", Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, organization, bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -203,13 +210,14 @@ class UserServiceImplTest {
                 practitioner);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(userService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
         doNothing().when(fhirUtils).setBundle("", Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -239,7 +247,6 @@ class UserServiceImplTest {
                 healthFacilityRequestDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(userService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, TestConstants.TWO_STR))).thenReturn(bundle);
@@ -247,6 +254,8 @@ class UserServiceImplTest {
         doNothing().when(fhirUtils).setBundle("", Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, organization, bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -266,13 +275,14 @@ class UserServiceImplTest {
                 bundle);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(userService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS,
                 String.join(Constants.COMMA, TestConstants.TWO_STR)))).thenReturn(bundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then

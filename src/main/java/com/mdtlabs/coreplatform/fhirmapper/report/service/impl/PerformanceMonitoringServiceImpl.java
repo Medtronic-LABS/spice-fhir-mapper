@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.report.service.impl;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,7 +22,6 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -45,9 +45,6 @@ import com.mdtlabs.coreplatform.fhirmapper.report.service.PerformanceMonitoringS
 @Service
 public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringService {
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
-
     @Autowired
     private FhirUtils fhirUtils;
 
@@ -67,21 +64,36 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
         List<String> villageIdentifiers = request.getVillageIds().stream()
                 .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String practitionerReferences = buildPractitionerReferences(request.getFhirIds());
         requestByUrl(
-                String.format(Constants.PERFORMANCE_QUERY_ENCOUNTER, String.join(Constants.COMMA, request.getFhirIds()),
+                String.format(Constants.PERFORMANCE_QUERY_ENCOUNTER, practitionerReferences,
                         String.join(Constants.COMMA, villageIdentifiers)), Constants.ASSESSMENT, reports,
                 request.getFromDate(), request.getToDate());
         requestByUrl(String.format(Constants.PERFORMANCE_QUERY_HOUSEHOLD_MEMBER,
-                        String.join(Constants.COMMA, request.getFhirIds()), String.join(Constants.COMMA, villageIdentifiers)),
+                        practitionerReferences, String.join(Constants.COMMA, villageIdentifiers)),
                 Constants.HOUSEHOLD_MEMBER, reports, request.getFromDate(), request.getToDate());
         requestByUrl(
-                String.format(Constants.PERFORMANCE_QUERY_GROUP, String.join(Constants.COMMA, request.getFhirIds()),
+                String.format(Constants.PERFORMANCE_QUERY_GROUP, practitionerReferences,
                         String.join(Constants.COMMA, villageIdentifiers)), Constants.HOUSEHOLD, reports,
                 request.getFromDate(), request.getToDate());
         requestByUrl(String.format(Constants.PERFORMANCE_QUERY_SERVICE_REQUEST,
-                        String.join(Constants.COMMA, request.getFhirIds()), String.join(Constants.COMMA, request.getVillageIds())),
+                        practitionerReferences, String.join(Constants.COMMA, request.getVillageIds())),
                 Constants.PATIENT_STATUS, reports, request.getFromDate(), request.getToDate());
         return reports;
+    }
+
+    /**
+     * Builds a comma-separated list of typed Practitioner references (e.g. {@code Practitioner/123}) from a
+     * collection of bare practitioner/user fhir ids, as required by reference-type search parameters
+     * (e.g. {@code agent=}) on a partitioned FHIR server.
+     *
+     * @param fhirIds {@link Collection} - Collection of bare practitioner/user fhir ids
+     * @return a {@link String} of comma-separated {@code Practitioner/<id>} references
+     */
+    private String buildPractitionerReferences(Collection<String> fhirIds) {
+        return fhirIds.stream()
+                .map(Constants.USER_PRACTIONER::concat)
+                .collect(Collectors.joining(Constants.COMMA));
     }
 
     /**
@@ -320,29 +332,6 @@ public class PerformanceMonitoringServiceImpl implements PerformanceMonitoringSe
                         identifier -> identifier.getValue() != null ? identifier.getValue() : Constants.EMPTY_STRING
                         // Handle null values for values
                 ));
-    }
-
-    /**
-     * Extracts the related person reference from a ServiceRequest.
-     *
-     * @param serviceRequest the ServiceRequest object
-     * @return the related person reference, or null if not found
-     */
-    private String extractRelatedPersonReference(ServiceRequest serviceRequest) {
-        return serviceRequest.getPerformer().stream().map(Reference::getReference)
-                .filter(reference -> reference.contains(String.valueOf(ResourceType.RelatedPerson))).findFirst()
-                .orElse(null);
-    }
-
-    /**
-     * Extracts the related person reference from a Encounter.
-     *
-     * @param encounter the ServiceRequest object
-     * @return the related person reference, or null if not found
-     */
-    private String extractRelatedPersonReferenceFromEncounter(Encounter encounter) {
-        return encounter.getParticipant().stream().map(participant -> participant.getIndividual().getReference())
-                .filter(reference -> reference.contains(ResourceType.RelatedPerson.toString())).findFirst().orElse("");
     }
 
     /**

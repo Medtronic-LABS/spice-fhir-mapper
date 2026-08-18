@@ -31,6 +31,7 @@ import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
@@ -52,6 +53,8 @@ public class SearchParamBootstrap {
     private final RestApiUtil restApiUtil;
 
     private final FhirUtils fhirUtils;
+
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final FhirContext fhirContext = FhirContext.forR4();
 
@@ -224,11 +227,7 @@ public class SearchParamBootstrap {
                 .setMethod(Bundle.HTTPVerb.POST)
                 .setUrl("SearchParameter");
 
-        String url = fhirUtils.getFhirBaseUrl();
-
-
-        HttpEntity<Object> requestEntity = restApiUtil.constructRequestEntity(bundle);
-        ResponseEntity<FhirResponseDTO> response = restApiUtil.postBatchRequest(url, requestEntity);
+        ResponseEntity<FhirResponseDTO> response = fhirBundlePoster.post(bundle);
         if (Objects.nonNull(response)) {
             Logger.logInfo("Successfully created SearchParameter: " + code);
             return sp.getBase().stream().map(CodeType::getCode).toList().getFirst();

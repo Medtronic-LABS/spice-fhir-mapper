@@ -81,6 +81,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 
 import org.mockito.ArgumentCaptor;
 
@@ -130,6 +131,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDT
 import com.mdtlabs.coreplatform.fhirmapper.common.enums.FollowUpType;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
@@ -157,6 +159,9 @@ class PatientServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private PatientConverter patientConverter;
@@ -210,6 +215,7 @@ class PatientServiceImplTest {
     void setUp() {
         ReflectionTestUtils.setField(patientService, "fhirContext", FhirContext.forR4());
         ReflectionTestUtils.setField(patientService, "restApiUtil", restApiUtil);
+        ReflectionTestUtils.setField(patientService, "fhirBundlePoster", fhirBundlePoster);
         ReflectionTestUtils.setField(patientService, "patientConverter", patientConverter);
         ReflectionTestUtils.setField(patientService, "householdService", householdService);
         ReflectionTestUtils.setField(patientService, "fhirMapper", fhirMapper);
@@ -332,7 +338,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
         when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
         when(householdService.getHouseholdList(householdRequestDTO)).thenReturn(List.of(householdDTO));
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference())).thenReturn(TestConstants.TWO_STR);
 
         //then
@@ -364,7 +370,8 @@ class PatientServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(patientBundle);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
+        when(fhirAssessmentMapper.getPatientBasicDetails(anyString(), any())).thenReturn(emptyBundle);
         when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
         when(householdService.getHouseholdList(any(RequestDTO.class))).thenReturn(List.of(householdDTO));
         when(fhirAssessmentMapper.extractStatus(anyString(), any())).thenReturn(Constants.REFERRED);
@@ -373,6 +380,7 @@ class PatientServiceImplTest {
             dto.setPatientId(TestConstants.PATIENT_ID);
             dto.setName(TestConstants.NAME);
             dto.setBirthDate(new Date());
+            dto.setAge(TestConstants.ONE);
             dto.setPhoneNumber(TestConstants.ONE_STR);
             dto.setPhoneNumberCategory("PERSONAL");
             dto.setGender(Constants.FEMALE);
@@ -409,7 +417,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(encounter);
         bundle.addEntry().setResource(serviceRequest);
         bundle.addEntry().setResource(observation);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         Boolean response = ReflectionTestUtils.invokeMethod(patientService, "shallShowEMTCT", new Date(), "member-1");
         Assertions.assertEquals(Boolean.TRUE, response);
@@ -432,7 +440,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(tbImr);
         bundle.addEntry().setResource(presumptive);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-1");
 
         //when
@@ -459,7 +467,7 @@ class PatientServiceImplTest {
         art.setSubject(new Reference("Patient/pat-1"));
         bundle.addEntry().setResource(flow);
         bundle.addEntry().setResource(art);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-1");
 
         //when
@@ -532,7 +540,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(breastFeed);
         bundle.addEntry().setResource(bmi);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn("pat-2");
         when(fhirUtils.getText(anyString())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -563,11 +571,13 @@ class PatientServiceImplTest {
         tbImr.setSubject(new Reference("Patient/p-1"));
         vitals.addEntry().setResource(tbImr);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(vitals);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(vitals);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(vitals);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn("p-1");
         doNothing().when(spyService).updatePatientTbVitals(anyString(), any(), any(Bundle.class), anyString());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(mock(HttpEntity.class));
         when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(new ResponseEntity<>(HttpStatus.OK));
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(new ResponseEntity<>(HttpStatus.OK));
 
         spyService.updatePatientTbStatus(followUpDTO);
         verify(spyService).updatePatientTbVitals(anyString(), any(), any(Bundle.class), anyString());
@@ -580,7 +590,7 @@ class PatientServiceImplTest {
         ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.TRUE);
         ResponseEntity<Map<String, Object>> response = new ResponseEntity<>(Map.of("risk", "high"), HttpStatus.OK);
         when(cqlApiInterface.getAncResultByPatientId(anyString(), any(), any())).thenReturn(response);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         PregnancyDetailsDTO dto = patientService.getPatientPregnancyDetails("id-1", "member-1", "patient-1");
         Assertions.assertNotNull(dto.getSmartAncContactDetails());
@@ -590,8 +600,7 @@ class PatientServiceImplTest {
     @Test
     void updatePatientTbVitals() {
         //given
-        ReflectionTestUtils.setField(patientService, "fhirServerUrl", "http://fhir-server/");
-        ReflectionTestUtils.setField(patientService, "tbConfirmationLabTestId", "tb-confirm");
+                ReflectionTestUtils.setField(patientService, "tbConfirmationLabTestId", "tb-confirm");
         Bundle txn = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         Bundle investigationBundle = new Bundle();
@@ -600,16 +609,19 @@ class PatientServiceImplTest {
         report.setStatus(DiagnosticReport.DiagnosticReportStatus.REGISTERED);
         investigationBundle.addEntry().setResource(report);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(investigationBundle);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(investigationBundle);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(investigationBundle);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(mock(HttpEntity.class));
         when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(new ResponseEntity<>(HttpStatus.OK));
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(new ResponseEntity<>(HttpStatus.OK));
 
         //when
         patientService.updatePatientTbVitals(TestConstants.STRING_THREE, provenanceDTO, txn, "Patient/pat-1");
 
         //then
         verify(fhirAssessmentMapper, atLeastOnce()).updateVitalObservationsStatus(any(), any(), any(), any());
-        verify(restApiUtil, atLeastOnce()).postBatchRequest(anyString(), any());
+        verify(fhirBundlePoster, atLeastOnce()).post(any(Bundle.class));
     }
 
     @Test
@@ -629,8 +641,8 @@ class PatientServiceImplTest {
         observation.setValue(new IntegerType(TestConstants.TEN));
         observation.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
         bundle.addEntry().setResource(observation);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains("encounter=")))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.contains("encounter=")))).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
         //when
@@ -664,8 +676,8 @@ class PatientServiceImplTest {
         delivery.setValue(new DateTimeType(new Date()));
         delivery.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
         observationBundle.addEntry().setResource(delivery);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(encounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains("encounter="))))
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(encounterBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.contains("encounter="))))
                 .thenReturn(observationBundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
@@ -975,7 +987,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
         //then
@@ -1072,7 +1084,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromHistoryUrl(serviceRequest.getId())).thenReturn(TestConstants.TWO_STR);
         doNothing().when(fhirUtils).setBundle(TestConstants.URL, TestConstants.URL, Bundle.HTTPVerb.PUT, serviceRequest, bundle, requestDTO.getProvenance());
 
@@ -1084,8 +1096,7 @@ class PatientServiceImplTest {
     //@Test
     void createReferralTicket() {
         //given
-        ReflectionTestUtils.setField(patientService, "fhirServerUrl" , "fhirServerUrl");
-        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+                ProvenanceDTO provenanceDTO = new ProvenanceDTO();
         provenanceDTO.setUserId(TestConstants.TWO_STR);
         provenanceDTO.setOrganizationId(TestConstants.TWO_STR);
 
@@ -1121,6 +1132,7 @@ class PatientServiceImplTest {
         doNothing().when(fhirUtils).setBundle("", "", Bundle.HTTPVerb.POST, serviceRequest, bundle, referralDetailsDTO.getProvenance());
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(any());
         when(restApiUtil.postBatchRequest("fhirServerUrl", any())).thenReturn(any());
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(any());
 
         //then
         ReferralDetailsDTO response = patientService.createReferralTicket(referralDetailsDTO, bundle, true, false, Boolean.TRUE);
@@ -1403,12 +1415,12 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, patient)).thenReturn(patient);
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, relatedPerson)).thenReturn(relatedPerson);
-        when(householdService.getRelatedPersonByPatientId(TestConstants.TWO_STR)).thenReturn(relatedPerson);
+        when(householdService.getRelatedPersonByPatientId(eq(TestConstants.TWO_STR), any())).thenReturn(relatedPerson);
         doNothing().when(fhirUtils).setBundleUsingId(relatedPerson.getId(), TestConstants.FHIR_SERVER_URL, Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
 
         //then
         patientService.updatePatientStatus(new Bundle(), Boolean.TRUE, provenanceDTO, TestConstants.TWO_STR, Boolean.TRUE, null);
-        verify(householdService).getRelatedPersonByPatientId(TestConstants.TWO_STR);
+        verify(householdService).getRelatedPersonByPatientId(eq(TestConstants.TWO_STR), any());
     }
 
     @Test
@@ -1432,13 +1444,13 @@ class PatientServiceImplTest {
 
         //when
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, patient)).thenReturn(patient);
-        when(householdService.getRelatedPersonByPatientId(TestConstants.TWO_STR)).thenReturn(relatedPerson);
+        when(householdService.getRelatedPersonByPatientId(eq(TestConstants.TWO_STR), any())).thenReturn(relatedPerson);
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, relatedPerson)).thenReturn(relatedPerson);
         doNothing().when(fhirUtils).setBundleUsingId(relatedPerson.getId(), TestConstants.FHIR_SERVER_URL, Bundle.HTTPVerb.PUT, relatedPerson, bundle, provenanceDTO);
 
         //then
         patientService.updatePatientStatus(bundle, Boolean.TRUE, provenanceDTO, TestConstants.TWO_STR, Boolean.TRUE, null);
-        verify(householdService).getRelatedPersonByPatientId(TestConstants.TWO_STR);
+        verify(householdService).getRelatedPersonByPatientId(eq(TestConstants.TWO_STR), any());
     }
 
     @Test
@@ -1476,6 +1488,7 @@ class PatientServiceImplTest {
         //when
         when(householdService.getHouseholdMemberByPatientId(TestConstants.TWO_STR)).thenReturn(householdMemberDTO);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
         when(fhirUtils.getIdFromResourceUrl(TestConstants.TWO_STR)).thenReturn(TestConstants.TWO_STR);
         when(fhirUtils.createCodeableConcept("otherNotes")).thenReturn(codeableConcept);
 
@@ -1484,6 +1497,7 @@ class PatientServiceImplTest {
         when(fhirUtils.getFhirBaseUrl()).thenReturn(TestConstants.URL);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(any());
         when(restApiUtil.postBatchRequest(TestConstants.URL, any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         //then
         patientService.createDiagnosis(diagnosisDTO);
     }
@@ -1620,7 +1634,7 @@ class PatientServiceImplTest {
         relatedPersonBundle.setEntry(new ArrayList<>(List.of(relatedPersonEntry)));
         // when — call order: patient lookup, coverage lookup (updateCoverage),
         // regular-smoker observation lookup (updateRegularSmokerObservation), relatedPerson lookup
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(patientBundle, new Bundle(), new Bundle(),
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(patientBundle, new Bundle(), new Bundle(),
                 relatedPersonBundle);
         when(commonConverter.createRegularSmokerObservation(any(), any())).thenReturn(new Observation());
         // then
@@ -1635,7 +1649,7 @@ class PatientServiceImplTest {
 
         Assertions.assertThrows(DataNotFoundException.class,
                 () -> patientService.updatePatient(enrollmentRequestDTO));
-        verify(restApiUtil, never()).postBatchRequest(anyString(), any());
+        verify(fhirBundlePoster, never()).post(any(Bundle.class));
     }
 
 
@@ -1669,15 +1683,15 @@ class PatientServiceImplTest {
         Bundle pregnancyBundle = new Bundle();
         pregnancyBundle.setEntry(new ArrayList<>());
         Bundle relatedPersonBundle = getBundle(new RelatedPerson());
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
 
         // When
         Boolean result = patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
 
         // Then
         assertFalse(result, "Expected result to be false when no pregnancy observation is found");
-        verify(restApiUtil, never()).postBatchRequest(anyString(), any());  // No batch request sent
+        verify(fhirBundlePoster, never()).post(any(Bundle.class));  // No batch request sent
     }
 
     @Test
@@ -1699,10 +1713,10 @@ class PatientServiceImplTest {
         Bundle relatedPersonBundle = getBundle(new RelatedPerson());
         Bundle pregnancyBundle = getBundle(new Observation());
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(relatedPersonBundle);
 
         when(restApiUtil.getPatientById(anyString())).thenReturn(new Patient());
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/123&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
         when(pregnancyConverter.updatePregnancyObservation(any(), any())).thenReturn(new Observation());
         Boolean status = patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
         assertNotNull(status);
@@ -1752,8 +1766,8 @@ class PatientServiceImplTest {
         Bundle patientBundle = new Bundle();
         patientBundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(TestDataProvider.getPatient()));
 
-        when(restApiUtil.getBatchRequest("Patient?_id=2")).thenReturn(patientBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=1234")).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequest("Patient?_id=2", null)).thenReturn(patientBundle);
+        when(restApiUtil.getBatchRequest("RelatedPerson?_id=1234", null)).thenReturn(relatedPersonBundle);
 
         patientService.deletePatientByPatientId(requestDTO);
         assertFalse(relatedPerson.getActive());
@@ -1795,7 +1809,7 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest("RelatedPerson?active=true&_id=2&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link")).thenReturn(bundle);
         when((restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/2&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject"))).thenReturn(vitalResponsBundle);
         when(searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO , requestDTO.getType())).thenReturn(patientDetailsDTO);
-        when(restApiUtil.getBatchRequest("Condition?subject=Patient/2&verification-status:code=confirmed&_count=9999")).thenReturn(vitalResponsBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/2&verification-status:code=confirmed&_count=9999")).thenReturn(vitalResponsBundle);
         when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(bundle);
 
         PatientDetailsDTO response = patientService.searchPatientDetails(requestDTO);
@@ -1811,6 +1825,25 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void testGetPatientDiagnosisDetails_isFromDetailsFalse_nullDiagnosisTypeDoesNotThrow() {
+        RequestDTO request = new RequestDTO();
+        request.setPatientReference(TestConstants.PATIENT_ID);
+        request.setDiagnosisType(null);
+
+        String expectedUrl = String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER,
+                TestConstants.PATIENT_ID, Constants.COMMA_OTHER);
+
+        Bundle mockBundle = mock(Bundle.class);
+        when(restApiUtil.getBatchRequestForCurrentUser(expectedUrl)).thenReturn(mockBundle);
+        when(mockBundle.getEntry()).thenReturn(Collections.emptyList());
+
+        ConfirmDiagnosisDTO result = patientService.getPatientDiagnosisDetails(request, false);
+
+        assertNotNull(result);
+        verify(restApiUtil).getBatchRequestForCurrentUser(expectedUrl);
+    }
+
+    @Test
     void testGetPatientDiagnosisDetails_isFromDetailsTrue() {
         RequestDTO request = new RequestDTO();
         request.setPatientReference(TestConstants.PATIENT_ID);
@@ -1820,13 +1853,13 @@ class PatientServiceImplTest {
         String url = String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, patientReference);
 
         Bundle mockBundle = mock(Bundle.class);
-        when(restApiUtil.getBatchRequest(url)).thenReturn(mockBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(mockBundle);
         when(mockBundle.getEntry()).thenReturn(Collections.emptyList()); // Ensure the entry list is empty
 
         ConfirmDiagnosisDTO result = patientService.getPatientDiagnosisDetails(request, true);
 
         assertNotNull(result);
-        verify(restApiUtil).getBatchRequest(url);
+        verify(restApiUtil).getBatchRequestForCurrentUser(url);
         verify(fhirAssessmentMapper, never()).mapToDiagnosis(any()); // Ensure mapToDiagnosis is not called when bundle entry is empty
     }
 
@@ -1846,7 +1879,7 @@ class PatientServiceImplTest {
         fhirUtils.setBundle(TestConstants.URL,TestConstants.URL, Bundle.HTTPVerb.POST, relatedPerson, bundle, provenanceDTO);
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
         when(patientConverter.createPatientFromRelatedPerson(relatedPerson)).thenReturn(patient);
-        when(restApiUtil.getBatchRequest(StringUtil.concatString(ResourceType.RelatedPerson.name(),
+        when(restApiUtil.getBatchRequestForCurrentUser(StringUtil.concatString(ResourceType.RelatedPerson.name(),
                 Constants.QUESTION_MARK, RelatedPerson.SP_RES_ID, Constants.EQUAL_SYMBOL,
                 memberReference))).thenReturn(bundle);
         patientService.createPatientByMemberReference(memberReference, provenanceDTO, bundle);
@@ -1876,8 +1909,8 @@ class PatientServiceImplTest {
         //when
         when(restApiUtil.getPatientById(StringUtil.concatString(any(), FhirConstants.PATIENT,
                 Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()))).thenReturn(patient);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(relatedPersonBundle);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null")).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(pregnancyBundle);
         when(pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO)).thenReturn(pregnancyObservation);
         patientService.updatePregnancyANCRisk(pregnancyDetailsDTO);
     }
@@ -1946,8 +1979,8 @@ class PatientServiceImplTest {
         String url = "Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/2&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject";
 
         //when
-        when(restApiUtil.getBatchRequest("Condition?identifier=Pregnancy&asserter=RelatedPerson/2")).thenReturn(conditionBundle);
-        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?identifier=Pregnancy&asserter=RelatedPerson/2")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(bundle);
         PregnancyDetailsDTO result = patientService.getPregnancyDetails(requestDTO);
         Assertions.assertNotNull(result);
     }
@@ -1962,11 +1995,11 @@ class PatientServiceImplTest {
         transactionBundle.addEntry().setResource(coverage);
 
         //when
-        when(restApiUtil.getBatchRequest("Coverage?patient=2")).thenReturn(transactionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Coverage?patient=Patient/2")).thenReturn(transactionBundle);
 
         //then
         patientService.updateCoverage(patient, enrollmentRequestDTO, transactionBundle);
-        verify(restApiUtil, atLeastOnce()).getBatchRequest("Coverage?patient=2");
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser("Coverage?patient=Patient/2");
     }
 
     @Test
@@ -1977,11 +2010,11 @@ class PatientServiceImplTest {
         Bundle transactionBundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest("Coverage?patient=2")).thenReturn(transactionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Coverage?patient=Patient/2")).thenReturn(transactionBundle);
 
         //then
         patientService.updateCoverage(patient, enrollmentRequestDTO, transactionBundle);
-        verify(restApiUtil, atLeastOnce()).getBatchRequest("Coverage?patient=2");
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser("Coverage?patient=Patient/2");
     }
 
    // @Test
@@ -2009,7 +2042,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(serviceRequest);
 
         //when
-        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(bundle);
         when(fhirAssessmentMapper.setReferralTicket(any(), any(), any(), any())).thenReturn(TestDataProvider.getReferralTicketDTO());
 
         //then
@@ -2063,7 +2096,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(condition);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapToDiagnosis(condition, isMedicalReviewSummary, request.getType())).thenReturn(new DiagnosisDTO.DiseaseDTO());
 
         //then
@@ -2084,6 +2117,7 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(result);
         Assertions.assertTrue(result.isEmpty());
         verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -2103,7 +2137,7 @@ class PatientServiceImplTest {
         diseaseDTO.setType(TestConstants.ONE_STR);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapToDiagnosis(condition, Boolean.TRUE, Constants.TB)).thenReturn(diseaseDTO);
         List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, Boolean.TRUE, Boolean.TRUE);
 
@@ -2137,7 +2171,7 @@ class PatientServiceImplTest {
         secondDisease.setType(TestConstants.TWO_STR);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapToDiagnosis(firstCondition, Boolean.TRUE, Constants.TB)).thenReturn(firstDisease);
         when(fhirAssessmentMapper.mapToDiagnosis(secondCondition, Boolean.TRUE, Constants.TB)).thenReturn(secondDisease);
         List<DiagnosisDTO.DiseaseDTO> result = patientService.getPatientDiagnosis(request, Boolean.TRUE, Boolean.FALSE);
@@ -2258,7 +2292,7 @@ class PatientServiceImplTest {
         when(householdService.getHouseholdMemberByVillagesWithPatientVitals(request.getVillageIds(), request.getLastSyncTime(),
                 request.getCurrentSyncTime(), List.of(Constants.ID), request.getSkip(), request.getLimit())).
                 thenReturn(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.TWO_STR);
 
         //then
@@ -2276,7 +2310,7 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(observation);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         //then
         PregnancyInfo result = patientService.getPatientVitals(requestDTO);
@@ -2334,7 +2368,7 @@ class PatientServiceImplTest {
         Bundle observationBundle = new Bundle();
         observationBundle.addEntry().setResource(pncObservation);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("Encounter?")) {
                 return encounterBundle;
@@ -2404,7 +2438,7 @@ class PatientServiceImplTest {
         batchBundle.addEntry().setResource(obs1);
         batchBundle.addEntry().setResource(obs2);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("Observation?encounter=") && url.contains("Encounter/e1") && url.contains("Encounter/e2")) {
                 return batchBundle;
@@ -2478,7 +2512,7 @@ class PatientServiceImplTest {
             int slash = ref.lastIndexOf('/');
             return slash >= 0 ? ref.substring(slash + 1) : ref;
         });
-        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0);
             if (url.startsWith("Encounter?") && url.contains("RelatedPerson/mem-1") && url.contains("RelatedPerson/mem-2")) {
                 return batchedEncounterBundle;
@@ -2498,13 +2532,13 @@ class PatientServiceImplTest {
         Assertions.assertEquals("{\"fever\":true}", piMember2.getPncIllness());
 
         // Exactly ONE batched encounter search for both members (no per-member loop).
-        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?")
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?")
                 && url.contains("RelatedPerson/mem-1") && url.contains("RelatedPerson/mem-2")));
         // No per-member encounter searches.
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?")
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?")
                 && url.contains("RelatedPerson/mem-1") && !url.contains("RelatedPerson/mem-2")));
         // Observation lookup only for encounters NOT already in the cache.
-        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url != null && url.startsWith("Observation?encounter=")
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Observation?encounter=")
                 && url.contains("Encounter/pnc-enc-2") && !url.contains("Encounter/pnc-enc-1")));
     }
 
@@ -2518,7 +2552,8 @@ class PatientServiceImplTest {
         ProvenanceDTO provenance = TestDataProvider.getProvenance();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(any(), any())).thenReturn(new Bundle());
 
         //then
         patientService.handlePatientDeath(assessmentType, bundle, memberId, encounterId, provenance);
@@ -2572,8 +2607,8 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(observation);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getRelatedPersonBundle());
-        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(bundle);
         when(searchPersonDetailsConverter.constructSearchPersonDetails(any(), anyString())).thenReturn(patientDetailsDTO);
 
         //then
@@ -2606,13 +2641,13 @@ class PatientServiceImplTest {
         Encounter encounter = TestDataProvider.getEncounter();
 
         //when
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null")).thenReturn(bundle);
         when(restApiUtil.getPatientById("nullPatient/Patient/urn:uuid:null")).thenReturn(patient);
-        when(restApiUtil.getBatchRequest("Condition?subject=Patient/Patient/urn:uuid:null&verification-status:code=confirmed&_count=9999")).thenReturn(conditionBundle);
-        when(restApiUtil.getBatchRequest("Condition?subject=Patient/Patient/urn:uuid:null&identifier=Hypertension,Diabetes,Substance Disorder,Mental Health Status")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/Patient/urn:uuid:null&verification-status:code=confirmed&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/Patient/urn:uuid:null&identifier=Hypertension,Diabetes,Substance Disorder,Mental Health Status")).thenReturn(conditionBundle);
         when(encounterConverter.createEncounter((Patient) any(), any(), any(), any(), any())).thenReturn(encounter);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(TestDataProvider.getObservationBundle());
-        when(restApiUtil.getBatchRequest("Condition?identifier=Pregnancy&asserter=RelatedPerson/null")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?identifier=Pregnancy&asserter=RelatedPerson/null")).thenReturn(conditionBundle);
 
         //then
         PregnancyDetailsDTO result = patientService.createPregnancyDetails(pregnancyDetailsDTO);
@@ -2628,11 +2663,11 @@ class PatientServiceImplTest {
         memberEpisodeMap.put("member1", new java.util.HashMap<>(Map.of("episode1", pregnancyInfo)));
 
         //when
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         //then
         Assertions.assertEquals(3, pregnancyInfo.getAncVisitNo());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -2663,9 +2698,9 @@ class PatientServiceImplTest {
                 "RelatedPerson/" + memberId) + "&_count=10";
 
         //when
-        when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(expectedUrl)).thenReturn(finalBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         //then
         Assertions.assertEquals(5, pregnancyInfo.getAncVisitNo());
@@ -2684,8 +2719,8 @@ class PatientServiceImplTest {
         Bundle emptyBundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         //then
         Assertions.assertNull(pregnancyInfo.getAncVisitNo());
@@ -2715,9 +2750,9 @@ class PatientServiceImplTest {
                 "RelatedPerson/" + memberId) + "&_count=10";
 
         //when
-        when(restApiUtil.getBatchRequest(expectedUrl)).thenReturn(finalBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(expectedUrl)).thenReturn(finalBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         //then
         Assertions.assertEquals(2, pregnancyInfo.getAncVisitNo());
@@ -2750,9 +2785,9 @@ class PatientServiceImplTest {
         finalBundle.addEntry().setResource(finalObs);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(finalBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(finalBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/m1")).thenReturn("m1");
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         //then
         Assertions.assertEquals(4, piWithValue.getAncVisitNo());
@@ -2792,15 +2827,15 @@ class PatientServiceImplTest {
         bundle.addEntry().setResource(obsA);
         bundle.addEntry().setResource(obsB);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url.contains("RelatedPerson/" + memberId) && url.contains("_count=10"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url.contains("RelatedPerson/" + memberId) && url.contains("_count=10"))))
                 .thenReturn(bundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/" + memberId)).thenReturn(memberId);
 
-        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap);
+        ReflectionTestUtils.invokeMethod(patientService, "fillMissingAncVisitNoFromFinalObservations", memberEpisodeMap, null);
 
         Assertions.assertEquals(1, piA.getAncVisitNo());
         Assertions.assertEquals(2, piB.getAncVisitNo());
-        verify(restApiUtil, times(1)).getBatchRequest(argThat(url -> url.contains("RelatedPerson/" + memberId)));
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url -> url.contains("RelatedPerson/" + memberId)));
     }
 
     /**
@@ -2879,12 +2914,12 @@ class PatientServiceImplTest {
         rmnchEncounterBundle.addEntry().setResource(rmnchEncM1);
         rmnchEncounterBundle.addEntry().setResource(rmnchEncM2);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null
                 && url.startsWith("Encounter?identifier=")
                 && url.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + "|" + Constants.ANC)
                 && url.contains("participant=" + performers))))
                 .thenReturn(rmnchEncounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null
                 && url.startsWith("Observation?identifier=" + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
                         + "|" + Constants.PATIENT_VITAL_INFORMATION)
                 && url.contains("encounter=")
@@ -2939,8 +2974,8 @@ class PatientServiceImplTest {
         batchedFinalBundle.addEntry().setResource(finalM2a);
         batchedFinalBundle.addEntry().setResource(finalM2b);
 
-        when(restApiUtil.getBatchRequest(encounterUrl)).thenReturn(new Bundle());
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+        when(restApiUtil.getBatchRequestForCurrentUser(encounterUrl)).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null
                 && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)
                 && url.contains("status=final")
                 && url.contains("RelatedPerson/" + m1)
@@ -2981,7 +3016,7 @@ class PatientServiceImplTest {
         // both performer refs in a single URL (batchedFinalUrlBody is retained for readability of
         // the expected URL shape even though the exact performer ordering is matched via argThat).
         Assertions.assertNotNull(batchedFinalUrlBody);
-        verify(restApiUtil, times(1)).getBatchRequest(argThat(url ->
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url ->
                 url.contains("status=final")
                         && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)
                         && url.contains("RelatedPerson/" + m1)
@@ -3289,7 +3324,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3308,7 +3343,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3325,7 +3360,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3342,7 +3377,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3360,7 +3395,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3378,7 +3413,7 @@ class PatientServiceImplTest {
         request.setLimit(10);
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(urlCaptor.capture())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(new Bundle());
 
         patientService.getMemberAssessmentHistory(request);
 
@@ -3413,7 +3448,7 @@ class PatientServiceImplTest {
         shortPageBundle.addEntry().setResource(encounter1);
         shortPageBundle.addEntry().setResource(encounter2);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(shortPageBundle, new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(shortPageBundle, new Bundle());
         when(fhirUtils.getIdFromReference(anyString()))
                 .thenAnswer(invocation -> {
                     String reference = invocation.getArgument(0);
@@ -3428,14 +3463,14 @@ class PatientServiceImplTest {
         // skip=5 fetch, which comes back empty and stops it. The second chunk (1 leftover
         // memberId) gets the next stubbed (empty) response and stops immediately. 3 total calls:
         // 2 for the first chunk (short page + empty confirming page) + 1 for the second chunk.
-        verify(restApiUtil, times(3)).getBatchRequest(anyString());
+        verify(restApiUtil, times(3)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
     void getMemberAssessmentHistory_noScopeKeys_returnsEmptyWithoutFhirCall() {
         List<?> result = patientService.getMemberAssessmentHistory(new RequestDTO());
         Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3454,7 +3489,7 @@ class PatientServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(encounter);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500556")).thenReturn("500556");
         when(fhirUtils.getIdFromReference("Practitioner/496426")).thenReturn("496426");
 
@@ -3487,7 +3522,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(
                 buildQuantityVitalObservation("500175", Constants.OBSERVATION_WEIGHT, 76));
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
@@ -3504,7 +3539,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals(MetaCodeConstants.FBS, observations.get(Constants.BG_TYPE));
         Assertions.assertEquals("155", observations.get(Constants.HEIGHT));
         Assertions.assertEquals("76", observations.get(Constants.WEIGHT));
-        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3534,7 +3569,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(buildBpObservation("500175", 190, 90));
         encounterBundle.addEntry().setResource(signsObservation);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
@@ -3590,9 +3625,9 @@ class PatientServiceImplTest {
         immunizationBundle.addEntry().setResource(vaccinated);
         immunizationBundle.addEntry().setResource(missed);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Immunization?encounter="))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Immunization?encounter="))))
                 .thenReturn(immunizationBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500712")).thenReturn("500712");
         when(fhirUtils.getIdFromReference("Practitioner/496426")).thenReturn("496426");
@@ -3619,7 +3654,7 @@ class PatientServiceImplTest {
         Assertions.assertNull(missedEntry.getVaccinatedDate());
         Assertions.assertEquals("Child was sick", missedEntry.getReason());
 
-        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3645,7 +3680,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(
                 buildQuantityVitalObservation("500190", Constants.OBSERVATION_WEIGHT, 68));
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Practitioner/201675")).thenReturn("201675");
@@ -3662,7 +3697,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals("92", observations.get(Constants.BG));
         Assertions.assertEquals("162", observations.get(Constants.HEIGHT));
         Assertions.assertEquals("68", observations.get(Constants.WEIGHT));
-        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3680,7 +3715,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(encounter);
         encounterBundle.addEntry().setResource(buildBpObservation("500180", 140, 90));
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500180")).thenReturn("500180");
@@ -3712,7 +3747,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(buildBpObservation("500181", 140, 90));
         encounterBundle.addEntry().setResource(organization);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500181")).thenReturn("500181");
@@ -3725,7 +3760,7 @@ class PatientServiceImplTest {
         // 2, not 3: the Encounter search alone now also carries Observations + Organization (was 3
         // separate calls before this change); the 2nd remaining call is the unrelated
         // next-follow-up-date Appointment lookup that NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE items trigger.
-        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3759,7 +3794,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(bpObs);
         encounterBundle.addEntry().setResource(heightObs);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -3806,7 +3841,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(buildBpObservation("500176", 130, 85));
         encounterBundle.addEntry().setResource(buildBgObservation("500176", 95));
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -3853,7 +3888,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(medicalHistory);
         encounterBundle.addEntry().setResource(pointOfCare);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -3867,7 +3902,7 @@ class PatientServiceImplTest {
         Assertions.assertEquals("58", observations.get(Constants.WEIGHT));
         Assertions.assertEquals("24", observations.get(Constants.FUNDAL_HEIGHT));
         Assertions.assertEquals("11.2", observations.get(Constants.HEMOGLOBIN));
-        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -3886,7 +3921,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.GRAVIDA, "2"));
         encounterBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.PARITY, "1"));
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -3938,7 +3973,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(newbornDead);
         encounterBundle.addEntry().setResource(birthPreparedness);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -3980,7 +4015,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(abortion);
         encounterBundle.addEntry().setResource(maternalDeath);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500176")).thenReturn("500176");
@@ -4015,7 +4050,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(visitNumber);
         encounterBundle.addEntry().setResource(maternalHealth);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -4047,7 +4082,7 @@ class PatientServiceImplTest {
         encounterBundle.addEntry().setResource(familyPlanning);
         encounterBundle.addEntry().setResource(familyPlanningMethods);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -4079,7 +4114,7 @@ class PatientServiceImplTest {
 
         encounterBundle.addEntry().setResource(familyPlanning);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
@@ -4127,9 +4162,9 @@ class PatientServiceImplTest {
         conditionBundle.addEntry().setResource(stroke);
         conditionBundle.addEntry().setResource(diagnosis);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Condition?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Condition?"))))
                 .thenReturn(conditionBundle);
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Patient/500180")).thenReturn("500180");
@@ -4159,9 +4194,9 @@ class PatientServiceImplTest {
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
 
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Condition?"))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Condition?"))))
                 .thenReturn(new Bundle());
         when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
         when(fhirUtils.getIdFromReference("Patient/500180")).thenReturn("500180");

@@ -1,8 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.impl;
 
-import ca.uhn.fhir.context.FhirContext;
-import ca.uhn.fhir.parser.IParser;
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -11,6 +8,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.TbMedicalReviewService;
@@ -18,8 +16,6 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewTBDTO;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import org.hl7.fhir.r4.model.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -28,6 +24,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
+
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -39,12 +37,11 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
 
     private final PatientService patientService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     private final RestApiUtil restApiUtil;
 
-    public TbMedicalReviewServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, PrescriptionRequestService prescriptionService, InvestigationService investigationService, PatientService patientService, RestApiUtil restApiUtil) {
+    public TbMedicalReviewServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils, PrescriptionRequestService prescriptionService, InvestigationService investigationService, PatientService patientService, RestApiUtil restApiUtil) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.prescriptionService = prescriptionService;
@@ -106,8 +103,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 observation.getComponent(), Constants.KGM2);
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.POST,
                 observation, bundle, observationDto.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -132,7 +128,8 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
     @Override
     public List<ObservationDTO> getPatientBMIHistory(RequestDTO requestDTO) {
         String url = String.format(Constants.PATIENT_BMI_HISTORY,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.BMI_DETAILS, requestDTO.getMemberId());
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.BMI_DETAILS,
+                Constants.RELATED_PERSON.concat(requestDTO.getMemberId()));
         Bundle bundle = restApiUtil.getBatchRequest(url);
         List<ObservationDTO> response = new ArrayList<>();
 
@@ -165,7 +162,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         TBSummaryDetailsDTO tbSummaryDetails = new TBSummaryDetailsDTO();
         if (!Objects.isNull(request.getPatientReference())) {
             String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                    Constants.TB, request.getPatientReference());
+                    Constants.TB, StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, request.getPatientReference()));
             Bundle bundle = restApiUtil.getBatchRequest(url);
 
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
@@ -176,7 +173,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         }
         if (Objects.isNull(request.getId()) && (!Objects.isNull(request.getPatientReference()))) {
             String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                    Constants.TB_MEDICAL_REVIEW, request.getPatientReference());
+                    Constants.TB_MEDICAL_REVIEW, StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, request.getPatientReference()));
             Bundle bundle = restApiUtil.getBatchRequest(url);
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
                 Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
@@ -371,8 +368,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
                 observation,
                 bundle,
                 medicalReviewTBDTO.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }

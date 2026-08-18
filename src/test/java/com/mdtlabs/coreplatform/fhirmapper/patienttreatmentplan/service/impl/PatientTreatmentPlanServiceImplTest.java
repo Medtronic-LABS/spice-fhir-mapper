@@ -43,6 +43,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +55,9 @@ class PatientTreatmentPlanServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private FhirUtils fhirUtils;
@@ -78,10 +82,12 @@ class PatientTreatmentPlanServiceImplTest {
         treatmentPlanDTO.setFrequencies(frequencies);
         treatmentPlanDTO.setBGDefaultFrequency(Boolean.TRUE);
         treatmentPlanDTO.setPregnancyAnc(true);
+        treatmentPlanDTO.setProvenance(TestDataProvider.getProvenance());
         Bundle bundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle, null, new ArrayList<>());
@@ -168,7 +174,7 @@ class PatientTreatmentPlanServiceImplTest {
         bundle.getEntry().getFirst().setResource(carePlan);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         //then
         patientTreatmentPlanService.updateTreatmentPlanData(treatmentPlanDTO);
@@ -222,7 +228,7 @@ class PatientTreatmentPlanServiceImplTest {
         Bundle bundle = TestDataProvider.getCarePlanBundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         TreatmentPlanResponseDTO response = patientTreatmentPlanService.getPatientTreatmentPlanDetails(request);
@@ -236,7 +242,7 @@ class PatientTreatmentPlanServiceImplTest {
         Bundle bundle = TestDataProvider.getCarePlanBundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         CarePlan response = patientTreatmentPlanService.getCarePlanForPatient(request.getPatientReference());
@@ -283,6 +289,7 @@ class PatientTreatmentPlanServiceImplTest {
         treatmentPlanDTO.setFrequencies(frequencies);
         treatmentPlanDTO.setBGDefaultFrequency(Boolean.TRUE);
         treatmentPlanDTO.setPregnancyAnc(true);
+        treatmentPlanDTO.setProvenance(TestDataProvider.getProvenance());
 
         Bundle bundle = new Bundle();
 
@@ -295,9 +302,10 @@ class PatientTreatmentPlanServiceImplTest {
         observationEntry.setResource(pregnancyAncObservation);
         responseBundle.setEntry(Arrays.asList(new Bundle.BundleEntryComponent().setResource(pregnancyAncObservation)));
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(responseBundle);
-        when(restApiUtil.getBatchRequest(String.format("Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1",
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(responseBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format("Observation?performer=RelatedPerson/%s&code:text=%s&_sort=-_lastUpdated&_count=1",
                 "reference", FhirConstants.PREGNANCY))).thenReturn(responseBundle);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(responseBundle);
 
         //then
         TreatmentPlanResponseDTO response = patientTreatmentPlanService.createProvisionalPlan(treatmentPlanDTO, bundle, null, new ArrayList<>());

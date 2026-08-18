@@ -17,6 +17,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
@@ -24,22 +25,16 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.mentalhealth.service.MentalHealthService;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
-import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.ResourceType;
-import org.hl7.fhir.r4.model.StringType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -55,10 +50,10 @@ import java.util.Objects;
 @Service
 public class MentalHealthServiceImpl implements MentalHealthService {
 
-    private final RestApiUtil restApiUtil;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+    private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
+
 
     private final QuestionnaireResponseConverter questionnaireResponseConverter;
     private final EncounterConverter encounterConverter;
@@ -71,7 +66,8 @@ public class MentalHealthServiceImpl implements MentalHealthService {
 
     public MentalHealthServiceImpl(QuestionnaireResponseConverter questionnaireResponseConverter,
             EncounterConverter encounterConverter, CommonConverter commonConverter, RestApiUtil restApiUtil,
-            VitalSignsConverter vitalSignsConverter, FhirUtils fhirUtils, @Lazy AssessmentService assessmentService) {
+            VitalSignsConverter vitalSignsConverter, FhirUtils fhirUtils, @Lazy AssessmentService assessmentService, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.questionnaireResponseConverter = questionnaireResponseConverter;
         this.encounterConverter = encounterConverter;
         this.commonConverter = commonConverter;
@@ -92,7 +88,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         Patient patient = Objects.isNull(mentalHealth.getPatientId())
                 ? null
                 : restApiUtil.getPatientById(
-                        StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                        StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                                 mentalHealth.getPatientId()));
         if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
             Encounter encounter;
@@ -112,7 +108,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             setObservationDetails(bundle, patient, null, mentalHealthObservation,
                     FhirConstants.MENTAL_HEALTH_OBSERVATION_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
             setVitalSigns(patient, relatedPerson, bundle, mentalHealthObservation, mentalHealth.getEncounter().getProvenance());
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
     }
 
@@ -257,7 +253,8 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         if (Objects.isNull(request.getMemberReference())) {
             throw new BadRequestException(2004);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID, request.getMemberReference(), request.getType()));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID,
+                StringUtil.concatString(FhirConstants.RELATED_PERSON, Constants.FORWARD_SLASH, request.getMemberReference()), request.getType()));
         if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (entry.getResource() instanceof QuestionnaireResponse response) {
@@ -294,7 +291,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         Patient patient = Objects.isNull(mentalHealth.getPatientId())
                 ? null
                 : restApiUtil.getPatientById(
-                StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                         mentalHealth.getPatientId()));
         if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
             Encounter encounter;
@@ -324,7 +321,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
                 setObservationDetails(bundle, patient, null, vitalSignsObservation,
                         FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, mentalHealth.getEncounter().getProvenance());
             }
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
     }
 

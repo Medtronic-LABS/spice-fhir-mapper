@@ -24,7 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FamilyPlanningContraceptiveDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.medicalreview.service.FamilyPlanningMedicalReviewService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -41,20 +41,20 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Service
 public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMedicalReviewService {
 
+    private final FhirBundlePoster fhirBundlePoster;
+
     private final FhirUtils fhirUtils;
 
     private final PatientService patientService;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    private final RestApiUtil restApiUtil;
-
-    public FamilyPlanningMedicalReviewServiceImpl(FhirUtils fhirUtils, PatientService patientService,
-                                                  FhirAssessmentMapper fhirAssessmentMapper, RestApiUtil restApiUtil) {
+    public FamilyPlanningMedicalReviewServiceImpl(FhirBundlePoster fhirBundlePoster, FhirUtils fhirUtils, PatientService patientService,
+                                                  FhirAssessmentMapper fhirAssessmentMapper) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.patientService = patientService;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
-        this.restApiUtil = restApiUtil;
     }
 
     /**
@@ -75,8 +75,7 @@ public class FamilyPlanningMedicalReviewServiceImpl implements FamilyPlanningMed
             fhirAssessmentMapper.createVitalObservation(bundle, request.getEncounter(),
                     Constants.MARITAL_STATUS, request.getContraceptive().getMaritalStatus(), request.getEncounter().getPatientReference());
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }

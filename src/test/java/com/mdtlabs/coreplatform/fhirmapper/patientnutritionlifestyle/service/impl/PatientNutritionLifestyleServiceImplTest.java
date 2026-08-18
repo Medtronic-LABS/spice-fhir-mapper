@@ -30,6 +30,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
@@ -52,6 +53,9 @@ class PatientNutritionLifestyleServiceImplTest {
     private RestApiUtil restApiUtil;
 
     @Mock
+    private FhirBundlePoster fhirBundlePoster;
+
+    @Mock
     private UserService userService;
 
     @InjectMocks
@@ -67,6 +71,7 @@ class PatientNutritionLifestyleServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
         when(fhirUtils.getUniqueId()).thenReturn("unique-id");
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(Collections.singletonMap("Observation", Collections.singletonList("obs-id")));
 
         PatientNutritionLifestyle result = patientNutritionLifestyleService.addPatientNutritionLifestyle(patientNutritionLifestyle);
@@ -80,7 +85,7 @@ class PatientNutritionLifestyleServiceImplTest {
         requestDTO.setPatientReference("patient-ref");
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
 
@@ -94,7 +99,7 @@ class PatientNutritionLifestyleServiceImplTest {
         requestDTO.setNutritionist(true);
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
 
@@ -107,7 +112,7 @@ class PatientNutritionLifestyleServiceImplTest {
         requestDTO.setPatientReference("patient-ref");
         requestDTO.setNutritionHistoryRequired(true);
         Bundle bundle = TestDataProvider.getObservationBundle();
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         List<PatientNutritionLifestyle> result = patientNutritionLifestyleService.getPatientNutritionLifeStyleList(requestDTO);
 
@@ -125,7 +130,7 @@ class PatientNutritionLifestyleServiceImplTest {
     void getNotViewedLifestyleCount() {
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         int result = patientNutritionLifestyleService.getNotViewedLifestyleCount(1L);
 
@@ -147,8 +152,9 @@ class PatientNutritionLifestyleServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         PatientNutritionLifestyleUpdateDTO result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles);
 
@@ -172,8 +178,9 @@ class PatientNutritionLifestyleServiceImplTest {
         patientNutritionLifestyles.getLifestyles().add(patientNutritionLifestyle);
         Bundle bundle = TestDataProvider.getObservationBundle();
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         PatientNutritionLifestyleUpdateDTO result = patientNutritionLifestyleService.updatePatientNutritionLifestyle(patientNutritionLifestyles);
 
@@ -197,8 +204,9 @@ class PatientNutritionLifestyleServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.setEntry(new ArrayList<>());
         ResponseEntity<FhirResponseDTO> responseEntity = ResponseEntity.ok(new FhirResponseDTO());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         patientNutritionLifestyleService.removePatientNutritionLifestyle(patientNutritionLifestyle);
 

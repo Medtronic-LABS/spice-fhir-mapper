@@ -97,6 +97,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
@@ -139,6 +140,9 @@ public class AssessmentServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private HouseholdService householdService;
@@ -217,16 +221,66 @@ public class AssessmentServiceImplTest {
         Patient patient = TestDataProvider.getPatient();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(bundle);
         when(restApiUtil.getPatientById(any())).thenReturn(patient);
         when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
-        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequest(eq("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999"), any())).thenReturn(conditionBundle);
         when(encounterConverter.createEncounter(patient, (RelatedPerson) bundle.getEntry().getFirst().getResource(), null, null, assessmentDTO.getAssessmentTakenOn())).thenReturn(TestDataProvider.getEncounter());
         when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
 
         //then
         AssessmentDTO response = assessmentService.createNcdAssessment(assessmentDTO);
         Assertions.assertNotNull(response);
+    }
+
+    /**
+     * UHIS-1986 regression: the member lookup at the top of createNcdAssessment must resolve its
+     * FHIR partition from the write's own provenance (via resolveDistrictCode), not from the
+     * caller's ambient user context - the offline-sync JOB_USER account has no district of its
+     * own and would otherwise silently fall back to an unscoped _ALL read.
+     */
+    @Test
+    void createNcdAssessmentScopesMemberLookupToProvenanceDistrictNotAmbientUser() {
+        //given
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentTakenOn(new Date());
+        assessmentDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
+        assessmentDTO.setBioMetrics(TestDataProvider.getBioMetricsDTO());
+        assessmentDTO.setMemberReference(TestConstants.PATIENT_REFERENCE);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle bundle = new Bundle();
+        bundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(relatedPerson)
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Bundle conditionBundle = new Bundle();
+        conditionBundle.addEntry()
+                .setFullUrl(relatedPerson.getId())
+                .setResource(TestDataProvider.getCondition())
+                .getRequest()
+                .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
+                .setMethod(Bundle.HTTPVerb.PUT);
+        Patient patient = TestDataProvider.getPatient();
+        String resolvedDistrictCode = "52";
+
+        //when
+        when(fhirBundlePoster.resolveDistrictCode(TestConstants.TWO_STR)).thenReturn(resolvedDistrictCode);
+        when(restApiUtil.getBatchRequest(anyString(), eq(resolvedDistrictCode))).thenReturn(bundle);
+        when(restApiUtil.getPatientById(any())).thenReturn(patient);
+        when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999", resolvedDistrictCode)).thenReturn(conditionBundle);
+        when(encounterConverter.createEncounter(patient, (RelatedPerson) bundle.getEntry().getFirst().getResource(), null, null, assessmentDTO.getAssessmentTakenOn())).thenReturn(TestDataProvider.getEncounter());
+        when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
+
+        //then
+        AssessmentDTO response = assessmentService.createNcdAssessment(assessmentDTO);
+        Assertions.assertNotNull(response);
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+        verify(restApiUtil, atLeastOnce()).getBatchRequest(anyString(), eq(resolvedDistrictCode));
     }
 
     @Test
@@ -258,10 +312,12 @@ public class AssessmentServiceImplTest {
         AtomicReference<Bundle> capturedBundle = new AtomicReference<>();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(bundle);
         when(restApiUtil.getPatientById(any())).thenReturn(patient);
         when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
-        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequest(eq("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999"), any())).thenReturn(conditionBundle);
         when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
@@ -325,7 +381,8 @@ public class AssessmentServiceImplTest {
         Encounter encounter = TestDataProvider.getEncounter();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(any(), any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         Observation result = assessmentService.createSubstanceAbuseObservation(assessmentDTO, encounter);
@@ -343,7 +400,8 @@ public class AssessmentServiceImplTest {
         Encounter encounter = TestDataProvider.getEncounter();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(any(), any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         Observation result = assessmentService.createSuicideObservation(assessmentDTO, encounter);
@@ -374,7 +432,8 @@ public class AssessmentServiceImplTest {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(any(), any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         BpLogDTO response = assessmentService.getLatestBpLog(assessmentDTO);
@@ -387,7 +446,8 @@ public class AssessmentServiceImplTest {
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequest(any(), any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         GlucoseLogDTO response = assessmentService.getLatestGlucoseLog(assessmentDTO);
@@ -421,10 +481,12 @@ public class AssessmentServiceImplTest {
         Patient patient = TestDataProvider.getPatient();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(bundle);
         when(restApiUtil.getPatientById(any())).thenReturn(patient);
         when(patientConverter.createPatient(any(), any(), any(), any())).thenReturn(TestDataProvider.getPatient());
-        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequest(eq("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999"), any())).thenReturn(conditionBundle);
         when(encounterConverter.createEncounter(patient, (RelatedPerson) bundle.getEntry().getFirst().getResource(), null, null, assessmentDTO.getAssessmentTakenOn())).thenReturn(TestDataProvider.getEncounter());
         when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
 
@@ -443,6 +505,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         Assertions.assertThrows(Validation.class, ()-> assessmentService.createAssessment(assessmentDTO));
@@ -466,6 +529,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
@@ -506,6 +570,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -546,6 +611,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -587,6 +653,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -649,6 +716,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -703,6 +771,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -745,6 +814,7 @@ public class AssessmentServiceImplTest {
 
         //when
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -786,6 +856,7 @@ public class AssessmentServiceImplTest {
         pregnancyInfo.setPncCreatedDate(new Date());
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -839,6 +910,7 @@ public class AssessmentServiceImplTest {
         Map<String, Double> weightResponse = Map.of(Constants.WEIGHT, TestConstants.ONE_DOUBLE);
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -881,6 +953,7 @@ public class AssessmentServiceImplTest {
         PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
@@ -926,6 +999,7 @@ public class AssessmentServiceImplTest {
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         Map<String, List<String>> response = new HashMap<>();
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
@@ -979,6 +1053,7 @@ public class AssessmentServiceImplTest {
         FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         Map<String, List<String>> response = new HashMap<>();
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
@@ -1012,6 +1087,7 @@ public class AssessmentServiceImplTest {
         Observation observation = new Observation();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(observation);
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
@@ -1043,6 +1119,7 @@ public class AssessmentServiceImplTest {
         Observation observation = new Observation();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(observation);
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
@@ -1076,6 +1153,7 @@ public class AssessmentServiceImplTest {
         Observation observation = new Observation();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(observation);
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
@@ -1107,6 +1185,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1138,6 +1217,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1239,6 +1319,7 @@ public class AssessmentServiceImplTest {
         Map<String, List<String>> response = new HashMap<>();
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.createEncounter(any(), any(), any(), any())).thenReturn(TestConstants.BLANK_STRING);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
@@ -1620,6 +1701,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1651,6 +1733,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1684,6 +1767,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1709,6 +1793,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
@@ -1741,6 +1826,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1771,6 +1857,7 @@ public class AssessmentServiceImplTest {
         response.put("Encounter", List.of(TestConstants.BLANK_STRING));
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
@@ -1814,6 +1901,7 @@ public class AssessmentServiceImplTest {
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
@@ -1857,6 +1945,7 @@ public class AssessmentServiceImplTest {
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
@@ -1903,6 +1992,7 @@ public class AssessmentServiceImplTest {
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(householdService.getHouseholdMemberById("member-id-123")).thenReturn(memberWithRef);
         when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
@@ -1947,6 +2037,7 @@ public class AssessmentServiceImplTest {
         doNothing().when(fhirAssessmentMapper).createObservationComponent(anyDouble(), anyString(), any(List.class), anyString());
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(any(), any());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(householdService.getHouseholdMemberById(any())).thenReturn(TestDataProvider.getHouseHoldMember());
         when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
@@ -1984,6 +2075,7 @@ public class AssessmentServiceImplTest {
         Observation observation = new Observation();
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
         when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);

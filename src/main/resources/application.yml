@@ -53,6 +53,10 @@ app:
       idle-evict-seconds: ${FHIR_CLIENT_IDLE_EVICT_SECONDS:30}
   fhir-server-url: ${HAPI_SERVER_URL}
   fhir-identifier-url: ${HAPI_IDENTIFIER_URL}
+  # UHIS-1882/UHIS-1883: route FHIR writes to fhir-server's district partitions once its
+  # DB Partition Mode is live in this environment. Off by default so this build is safe to
+  # deploy anywhere - flip on only where fhir-server has also cut over.
+  fhir-partition-mode-enabled: ${FHIR_PARTITION_MODE_ENABLED:false}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   spice-service: ${SPICE_SERVICE}

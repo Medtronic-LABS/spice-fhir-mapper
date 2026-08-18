@@ -24,7 +24,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -51,6 +50,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
@@ -80,6 +80,9 @@ class MedicalReviewPregnancyPNCServiceImplTest {
 
     @Mock
     RestApiUtil restApiUtil;
+
+    @Mock
+    FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private LabourServiceImpl labourService;
@@ -152,7 +155,6 @@ class MedicalReviewPregnancyPNCServiceImplTest {
                 pncMotherMedicalReviewDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(medicalReviewPregnancyPNCService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(pncMedicalReviewDTO
@@ -171,6 +173,8 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         doNothing().when(patientService).closeAncDetails(bundle, new RequestDTO());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
         when(fhirAssessmentMapper.setObservation(any(), anyString(), anyString())).thenReturn(observation);
         when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(observation);
@@ -295,7 +299,6 @@ class MedicalReviewPregnancyPNCServiceImplTest {
 
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(medicalReviewPregnancyPNCService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(labourService.createChild(householdMemberDTO.getHouseholdId(),
@@ -306,6 +309,8 @@ class MedicalReviewPregnancyPNCServiceImplTest {
                 householdMemberDTO.getDateOfBirth(),null);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then

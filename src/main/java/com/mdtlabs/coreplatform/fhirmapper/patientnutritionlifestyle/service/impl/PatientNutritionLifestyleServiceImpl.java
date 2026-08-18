@@ -17,7 +17,6 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -32,6 +31,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientNutritionLifestyleU
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.PatientNutritionLifestyleService;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
@@ -47,18 +47,19 @@ import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 @Service
 public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLifestyleService {
 
+
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
     private final UserService userService;
     private final PatientService patientService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     @Autowired
     public PatientNutritionLifestyleServiceImpl(FhirUtils fhirUtils,
                                                 RestApiUtil restApiUtil, UserService userService,
-                                                PatientService patientService) {
+                                                PatientService patientService, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.userService = userService;
@@ -108,8 +109,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, observation, bundle, patientNutritionLifestyle.getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         patientNutritionLifestyle.setId(response.get(String.valueOf(ResourceType.Observation)).get(Constants.ZERO));
@@ -137,7 +137,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         } else {
             url = LIFESTYLE_LIST_HISTORY;
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(url, requestDTO.getPatientReference()));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(url, requestDTO.getPatientReference()));
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (entry.getResource() instanceof Observation observation) {
@@ -160,7 +160,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         if (Objects.isNull(patientId)) {
             throw new DataNotFoundException(2003);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_LIST_NOT_VIEWED, patientId));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(LIFESTYLE_LIST_NOT_VIEWED, patientId));
         return Objects.nonNull(bundle) ? bundle.getEntry().size() : Constants.ZERO;
     }
 
@@ -172,49 +172,74 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
             if (Objects.isNull(patientNutritionLifestyle.getId())) {
                 throw new DataNotFoundException(1009);
             }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getIsNutritionist())) {
-                patientNutritionLifestyle.setIsNutritionist(patientNutritionLifestyleUpdateDTO.getIsNutritionist());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getProvenance())) {
-                patientNutritionLifestyle.setProvenance(patientNutritionLifestyleUpdateDTO.getProvenance());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedBy())) {
-                patientNutritionLifestyle.setAssessedBy(patientNutritionLifestyleUpdateDTO.getAssessedBy());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredDate())) {
-                patientNutritionLifestyle.setReferredDate(patientNutritionLifestyleUpdateDTO.getReferredDate());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedDate())) {
-                patientNutritionLifestyle.setAssessedDate(patientNutritionLifestyleUpdateDTO.getAssessedDate());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getMemberReference())) {
-                patientNutritionLifestyle.setMemberReference(patientNutritionLifestyleUpdateDTO.getMemberReference());
-            }
-            if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getPatientReference())) {
-                patientNutritionLifestyle.setPatientReference(patientNutritionLifestyleUpdateDTO.getPatientReference());
-            }
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID,
-                    patientNutritionLifestyle.getId()));
-            Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-            if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-                for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-                    if (entry.getResource() instanceof Observation observation) {
-                        patientNutritionLifestyle.setVisitId(patientNutritionLifestyleUpdateDTO.getPatientVisitId());
-                        convertToObservation(patientNutritionLifestyle, observation);
-                        fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
-                                        .concat(observation.getIdPart()),
-                                Constants.EMPTY_SPACE,
-                                Bundle.HTTPVerb.PUT,
-                                observation,
-                                postBundle,
-                                patientNutritionLifestyle.getProvenance());
-                    }
-                }
-                ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                        restApiUtil.constructRequestEntity(postBundle));
-            }
+            applyLifestyleUpdates(patientNutritionLifestyleUpdateDTO, patientNutritionLifestyle);
+            postLifestyleObservationUpdate(patientNutritionLifestyle, patientNutritionLifestyleUpdateDTO.getPatientVisitId());
         }
         return patientNutritionLifestyleUpdateDTO;
+    }
+
+    /**
+     * <p>
+     * Copies the non-null fields from the update DTO onto the lifestyle entity.
+     * </p>
+     *
+     * @param patientNutritionLifestyleUpdateDTO the incoming update DTO
+     * @param patientNutritionLifestyle the lifestyle entity to update
+     */
+    private void applyLifestyleUpdates(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO,
+            PatientNutritionLifestyle patientNutritionLifestyle) {
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getIsNutritionist())) {
+            patientNutritionLifestyle.setIsNutritionist(patientNutritionLifestyleUpdateDTO.getIsNutritionist());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getProvenance())) {
+            patientNutritionLifestyle.setProvenance(patientNutritionLifestyleUpdateDTO.getProvenance());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedBy())) {
+            patientNutritionLifestyle.setAssessedBy(patientNutritionLifestyleUpdateDTO.getAssessedBy());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getReferredDate())) {
+            patientNutritionLifestyle.setReferredDate(patientNutritionLifestyleUpdateDTO.getReferredDate());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getAssessedDate())) {
+            patientNutritionLifestyle.setAssessedDate(patientNutritionLifestyleUpdateDTO.getAssessedDate());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getMemberReference())) {
+            patientNutritionLifestyle.setMemberReference(patientNutritionLifestyleUpdateDTO.getMemberReference());
+        }
+        if (Objects.nonNull(patientNutritionLifestyleUpdateDTO.getPatientReference())) {
+            patientNutritionLifestyle.setPatientReference(patientNutritionLifestyleUpdateDTO.getPatientReference());
+        }
+    }
+
+    /**
+     * <p>
+     * Fetches the lifestyle's Observation, applies the update, and posts it back as a
+     * transaction bundle.
+     * </p>
+     *
+     * @param patientNutritionLifestyle the lifestyle entity carrying the updated fields
+     * @param patientVisitId the visit ID to stamp onto the Observation
+     */
+    private void postLifestyleObservationUpdate(PatientNutritionLifestyle patientNutritionLifestyle, String patientVisitId) {
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(LIFESTYLE_BY_ID,
+                patientNutritionLifestyle.getId()));
+        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
+            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+                if (entry.getResource() instanceof Observation observation) {
+                    patientNutritionLifestyle.setVisitId(patientVisitId);
+                    convertToObservation(patientNutritionLifestyle, observation);
+                    fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                    .concat(observation.getIdPart()),
+                            Constants.EMPTY_SPACE,
+                            Bundle.HTTPVerb.PUT,
+                            observation,
+                            postBundle,
+                            patientNutritionLifestyle.getProvenance());
+                }
+            }
+            fhirBundlePoster.post(postBundle);
+        }
     }
 
     /**
@@ -224,7 +249,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
         if (Objects.isNull(patientNutritionLifestyle.getId())) {
             throw new DataNotFoundException(1009);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(LIFESTYLE_BY_ID, patientNutritionLifestyle.getId()));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(LIFESTYLE_BY_ID, patientNutritionLifestyle.getId()));
         Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (entry.getResource() instanceof Observation observation) {
@@ -235,8 +260,7 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
 
             }
         }
-        restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(postBundle));
+        fhirBundlePoster.post(postBundle);
         return patientNutritionLifestyle;
     }
 

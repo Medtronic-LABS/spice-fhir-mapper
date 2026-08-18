@@ -39,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -63,6 +64,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServiceImpl;
@@ -89,6 +91,9 @@ public class HouseholdServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @InjectMocks
     private HouseholdServiceImpl householdService;
@@ -200,6 +205,7 @@ public class HouseholdServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
         Map<String, List<String>> response = new HashMap<>();
         response.put("Group", List.of(TestConstants.ONE_STR, TestConstants.TWO_STR));
+        response.put(String.valueOf(ResourceType.Location), List.of(TestConstants.TWO_STR));
 
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.RelatedPerson),
@@ -216,7 +222,6 @@ public class HouseholdServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
 
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
         HealthFacilityRequestDTO healthFacilityRequestDTO = new HealthFacilityRequestDTO();
         Chiefdom chiefdom = new Chiefdom();
         chiefdom.setCode(TestConstants.TWO_STR);
@@ -237,16 +242,24 @@ public class HouseholdServiceImplTest {
         doNothing().when(fhirMapper).setGroupCharacteristicComponent(any(), any(), any());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(bundle);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getVillageDetailsByVillageId(any(), any(), any())).thenReturn(TestDataProvider.getVillageDTO());
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=2&_count=1")).thenReturn(relaterPersonBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=3&_count=1")).thenReturn(relaterPersonBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=3,2&_count=2")).thenReturn(relaterPersonBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null,null&_count=2")).thenReturn(relaterPersonBundle);
-        when(restApiUtil.getBatchRequest("Group?_id=1&_count=1")).thenReturn(groupBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null,urn:uuid:Locationabcd-efgh-ijkl-mnop&_count=2")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=2&_count=1")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=3&_count=1")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=3,2&_count=2")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null,null&_count=2")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=1&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null,urn:uuid:Locationabcd-efgh-ijkl-mnop&_count=2")).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest(eq("RelatedPerson?_id=2&_count=1"), any())).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest(eq("RelatedPerson?_id=3&_count=1"), any())).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest(eq("RelatedPerson?_id=3,2&_count=2"), any())).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest(eq("RelatedPerson?_id=null,null&_count=2"), any())).thenReturn(relaterPersonBundle);
+        when(restApiUtil.getBatchRequest(eq("Group?_id=1&_count=1"), any())).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(eq("RelatedPerson?_id=null,urn:uuid:Locationabcd-efgh-ijkl-mnop&_count=2"), any())).thenReturn(relaterPersonBundle);
 
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
 
@@ -296,7 +309,7 @@ public class HouseholdServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()))).thenReturn(bundle);
         when(fhirMapper.toHousehold(group, new HouseholdDTO())).thenReturn(any());
 
         //then
@@ -380,7 +393,6 @@ public class HouseholdServiceImplTest {
                 householdMemberDTO);
 
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
 
         RelatedPerson relatedPerson = new RelatedPerson();
         relatedPerson.setId(householdMemberDTO.getId());
@@ -391,10 +403,15 @@ public class HouseholdServiceImplTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(groupBundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, householdMemberDTO.getId(), 1))).thenReturn(memberBundle);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
+                responseEntity);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, householdMemberDTO.getId(), 1))).thenReturn(memberBundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST, householdMemberDTO.getId(), 1)), any())).thenReturn(memberBundle);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(eq("Group?_id=3&_count=1"), any())).thenReturn(groupBundle);
         when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
@@ -482,7 +499,6 @@ public class HouseholdServiceImplTest {
 
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
         TestDataProvider.init();
 
         RequestDTO requestDTO = new RequestDTO();
@@ -493,7 +509,8 @@ public class HouseholdServiceImplTest {
         healthFacilityRequestDTO.setChiefdom(chiefdom);
         //when
         TestDataProvider.getStaticMock();
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(bundle);
         when(fhirMapper.setGroup(any(), any())).thenReturn(group);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(RequestDTO.class))).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getMemberSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
@@ -508,6 +525,8 @@ public class HouseholdServiceImplTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
+                responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
 
         Bundle memberBundleForUpdate = new Bundle();
@@ -516,8 +535,10 @@ public class HouseholdServiceImplTest {
         rp.setName(List.of(new HumanName().setText(householdMemberDTO.getName())));
         memberBundleForUpdate.addEntry().setResource(rp);
 
-        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("Group?_id")))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("RelatedPerson?_id")))).thenReturn(memberBundleForUpdate);
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(s -> s != null && s.contains("Group?_id")))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(s -> s != null && s.contains("RelatedPerson?_id")))).thenReturn(memberBundleForUpdate);
+        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("Group?_id")), any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(argThat(s -> s != null && s.contains("RelatedPerson?_id")), any())).thenReturn(memberBundleForUpdate);
 
         //then
         HouseholdDTO response = householdService.updateHousehold(householdDTO);
@@ -577,17 +598,19 @@ public class HouseholdServiceImplTest {
 
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
 
 
         //when
         List<String> householdIds = List.of(householdMemberDTO.getHouseholdId());
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, householdIds), householdIds.size()))).thenReturn(groupBundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, householdIds), householdIds.size()))).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, householdIds), householdIds.size())), any())).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(bundle);
         when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
 
         bundle.setTotal(0);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())), any())).thenReturn(bundle);
         doNothing().when(fhirUtils).setBundle("",
                 "",
                 Bundle.HTTPVerb.PUT,
@@ -596,6 +619,8 @@ public class HouseholdServiceImplTest {
                 householdMemberDTO.getProvenance());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -634,18 +659,25 @@ public class HouseholdServiceImplTest {
 
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        ReflectionTestUtils.setField(householdService, "fhirServerUrl", "fhirServerUrl");
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
                 String.join(Constants.COMMA, ids), ids.size()))).thenReturn(memberBundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+                String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(memberBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())))
+                .thenReturn(patientBundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())), any()))
                 .thenReturn(patientBundle);
         when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
         when(restApiUtil.constructRequestEntity(any(Bundle.class)))
                 .thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers)))
+                .thenReturn(new ResponseEntity<>(TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
+                        String.valueOf(ResourceType.RelatedPerson), householdMemberDTO), HttpStatus.OK));
+        when(fhirBundlePoster.post(any(Bundle.class)))
                 .thenReturn(new ResponseEntity<>(TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                         String.valueOf(ResourceType.RelatedPerson), householdMemberDTO), HttpStatus.OK));
 
@@ -723,9 +755,9 @@ public class HouseholdServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_GROUP_BY_MEMBER_ID_PARAM, householdMemberDTO.getId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_GROUP_BY_MEMBER_ID_PARAM, householdMemberDTO.getId()))).thenReturn(bundle);
         when(fhirMapper.toHousehold(group, new HouseholdDTO())).thenReturn(any());
-        when(restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA,
                 householdMemberIds), householdMemberIds.size()))).thenReturn(bundle);
 
         //then
@@ -751,7 +783,7 @@ public class HouseholdServiceImplTest {
         List<String> groupIds = List.of(TestConstants.STRING_THREE);
 
         //when
-        when(restApiUtil.getBatchRequest(
+        when(restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()))).thenReturn(bundle);
         doNothing().when(fhirMapper).mapHousehold(new HouseholdDTO(), group);
 
@@ -783,7 +815,7 @@ public class HouseholdServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.STRING_THREE))).thenReturn(bundle);
 
         //then
         RelatedPerson response = householdService.getRelatedPersonByPatientId(TestConstants.STRING_THREE);
@@ -797,7 +829,7 @@ public class HouseholdServiceImplTest {
         bundle.setTotal(TestConstants.INT_ONE);
 
         //when
-        when(restApiUtil.getBatchRequest(StringUtil.concatString(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+        when(restApiUtil.getBatchRequestForCurrentUser(StringUtil.concatString(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
                 FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, TestConstants.STRING_THREE))))).thenReturn(bundle);
 
         //then
@@ -830,7 +862,7 @@ public class HouseholdServiceImplTest {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, TestConstants.STRING_THREE))).thenReturn(bundle);
         when(fhirMapper.toHouseholdMembers(bundle)).thenReturn(List.of(householdMemberDTO));
 
@@ -844,7 +876,7 @@ public class HouseholdServiceImplTest {
         //given
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
         //then
         HouseholdMemberDTO response = householdService.getHouseholdMemberById(TestConstants.STRING_THREE);
         Assertions.assertNull(response);
@@ -870,7 +902,7 @@ public class HouseholdServiceImplTest {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
         when(fhirMapper.toHouseholdMember(relatedPerson)).thenReturn(householdMemberDTO);
 
         //then
@@ -884,6 +916,7 @@ public class HouseholdServiceImplTest {
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
         requestDTO.setMemberId(TestConstants.STRING_THREE);
         requestDTO.setSignature("http://signature.url");
+        requestDTO.setProvenance(TestDataProvider.getProvenance());
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         relatedPerson.setId(TestConstants.STRING_THREE);
         Bundle bundle = new Bundle();
@@ -911,7 +944,8 @@ public class HouseholdServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_MEMBER_ID, TestConstants.STRING_THREE)), any())).thenReturn(bundle);
         when(fhirMapper.toHouseholdMember(any())).thenReturn(householdMemberDTO);
         when(restApiUtil.getBatchRequest("Group?_id=&_count=1")).thenReturn(groupBundle);
         when(restApiUtil.getBatchRequest("Patient?identifier=nullpatient-id|patientId")).thenReturn(patientBundle);
@@ -932,7 +966,7 @@ public class HouseholdServiceImplTest {
         requestDTO.setLimit(TestConstants.INT_ONE);
 
         //when
-        when(restApiUtil.getBatchRequest(any()))
+        when(restApiUtil.getBatchRequestForCurrentUser(any()))
                 .thenReturn(TestDataProvider.getRelatedPersonBundle())
                 .thenReturn(new Bundle());
 
@@ -966,13 +1000,40 @@ public class HouseholdServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest("Group?_id=3&_count=1")).thenReturn(groupBundle);
-        when(restApiUtil.getBatchRequest("Location?_id=null&_count=1")).thenReturn(locationBundle);
-        when(restApiUtil.getBatchRequest("Device?_id=null&_count=1")).thenReturn(deviceBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Location?_id=null&_count=1")).thenReturn(locationBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Device?_id=null&_count=1")).thenReturn(deviceBundle);
 
         //then
         List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
         Assertions.assertNotNull(result);
+    }
+
+    /**
+     * Regression: a household Group with no linked Device must not contribute a "NA"
+     * placeholder id to the Device batch lookup. Previously every device-less household
+     * inflated the {@code Device?_id=...} batch request with a literal "NA" token.
+     */
+    @Test
+    void getHouseholdList_householdWithoutDevice_skipsDeviceBatchLookup() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setId(TestConstants.STRING_THREE);
+        Group group = TestDataProvider.getGroup();
+        group.setMember(List.of());
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(group);
+        Bundle locationBundle = new Bundle();
+        locationBundle.addEntry().setResource(TestDataProvider.getLocation());
+
+        //when
+        when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Location?_id=null&_count=1")).thenReturn(locationBundle);
+
+        //then
+        List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
+        Assertions.assertNotNull(result);
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(startsWith("Device?_id="));
     }
 
     /**
@@ -997,7 +1058,7 @@ public class HouseholdServiceImplTest {
         deviceBundle.addEntry().setResource(TestDataProvider.getDevice());
 
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        when(restApiUtil.getBatchRequest(anyString()))
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString()))
                 .thenReturn(groupBundle)
                 .thenReturn(locationBundle)
                 .thenReturn(deviceBundle);
@@ -1005,7 +1066,7 @@ public class HouseholdServiceImplTest {
         List<HouseholdDTO> result = householdService.getHouseholdList(requestDTO);
 
         Assertions.assertFalse(result.isEmpty());
-        verify(restApiUtil, times(3)).getBatchRequest(urlCaptor.capture());
+        verify(restApiUtil, times(3)).getBatchRequestForCurrentUser(urlCaptor.capture());
 
         String subVillageToken61 =
                 StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, "61");
@@ -1035,7 +1096,7 @@ public class HouseholdServiceImplTest {
         int limit = TestConstants.INT_ONE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(villages, lastSyncTime, currentSyncTime, projections, skip, limit);

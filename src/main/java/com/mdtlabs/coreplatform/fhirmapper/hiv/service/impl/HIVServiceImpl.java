@@ -31,13 +31,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVMedicalReviewDTO;
@@ -54,6 +52,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ViralLoadDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.hiv.service.HIVService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
@@ -72,6 +71,8 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class HIVServiceImpl implements HIVService {
 
+    private final FhirBundlePoster fhirBundlePoster;
+
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
@@ -84,14 +85,13 @@ public class HIVServiceImpl implements HIVService {
 
     private final InvestigationService investigationService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     @Value("${app.tb-confirmation-lab-test-id}")
     private String tbConfirmationLabTestId;
 
-    public HIVServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
+    public HIVServiceImpl(FhirBundlePoster fhirBundlePoster, FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
                           FhirAssessmentMapper fhirAssessmentMapper, PrescriptionRequestService prescriptionService, InvestigationService investigationService) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.patientService = patientService;
@@ -166,8 +166,7 @@ public class HIVServiceImpl implements HIVService {
 
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, hivScreeningDTO.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -418,7 +417,7 @@ public class HIVServiceImpl implements HIVService {
      * @return latest TB recovered ticket date
      */
     private Date getLatestTBRecoveredTicket(String patientRereference) {
-        String url = String.format(Constants.GET_RECOVERED_SERVICE_SERQUEST, patientRereference,
+        String url = String.format(Constants.GET_RECOVERED_SERVICE_SERQUEST, Constants.PATIENT_PREFIX + patientRereference,
                 FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
                 Constants.TB,
                 FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL,
@@ -511,8 +510,7 @@ public class HIVServiceImpl implements HIVService {
 
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, hivMedicalReviewDTO.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -583,7 +581,7 @@ public class HIVServiceImpl implements HIVService {
     private void fetchVitalObservations(String patientReference, HIVMedicalReviewSummaryDTO hivMedicalReviewSummaryDTO) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION, StringUtil.concatString(Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
-                        Constants.COMMA, Constants.EMTCT_VISIT_STATUS), patientReference));
+                        Constants.COMMA, Constants.EMTCT_VISIT_STATUS), Constants.PATIENT_PREFIX + patientReference));
         if (!bundle.getEntry().isEmpty()) {
             bundle.getEntry().stream()
                     .map(Bundle.BundleEntryComponent::getResource)

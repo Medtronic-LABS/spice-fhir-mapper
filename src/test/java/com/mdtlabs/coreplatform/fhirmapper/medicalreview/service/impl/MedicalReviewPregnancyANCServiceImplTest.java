@@ -9,6 +9,7 @@ import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 
 import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +22,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +33,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 
@@ -53,6 +54,9 @@ class MedicalReviewPregnancyANCServiceImplTest {
     private RestApiUtil restApiUtil;
 
     @Mock
+    private FhirBundlePoster fhirBundlePoster;
+
+    @Mock
     private PatientService patientService;
 
     @Mock
@@ -68,6 +72,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
     void createValueObservation() {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
         when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         Map<String, List<String>> mapValue = new HashMap<>();
         mapValue.put(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID));
         mapValue.put(String.valueOf(ResourceType.Patient), List.of(TestConstants.PATIENT_ID));
@@ -156,7 +161,6 @@ class MedicalReviewPregnancyANCServiceImplTest {
                 medicalReviewPregnancyDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(medicalReviewPregnancyANCService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
@@ -214,6 +218,8 @@ class MedicalReviewPregnancyANCServiceImplTest {
         when(fhirUtils.getIdFromResourceUrl(medicalReviewPregnancyDTO.getEncounter().getPatientReference())).thenReturn(TestConstants.STRING_VALUE);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(new HashMap<>());
         when(fhirUtils.getIdFromReference(medicalReviewPregnancyDTO.getId())).thenReturn(TestConstants.STRING_VALUE);

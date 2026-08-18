@@ -37,6 +37,7 @@ import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GeneralMedicalReviewSummaryDetailsDTO;
@@ -254,7 +255,8 @@ public class HistoryServiceImpl implements HistoryService {
                             Constants.EMTCT_HIV_MEDICAL_SCREENING);
             return client.search()
                     .forResource(Encounter.class)
-                    .where(Encounter.PATIENT.hasId(requestDTO.getPatientReference()))
+                    .where(Encounter.PATIENT.hasId(StringUtil.concatString(String.valueOf(ResourceType.Patient),
+                            Constants.FORWARD_SLASH, requestDTO.getPatientReference())))
                     .where(criterion)
                     .revInclude(ServiceRequest.INCLUDE_ENCOUNTER)
                     .sort()
@@ -501,7 +503,8 @@ public class HistoryServiceImpl implements HistoryService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return (Encounter) client.search()
                 .forResource(Encounter.class)
-                .where(Encounter.PART_OF.hasId(motherEncounterId))
+                .where(Encounter.PART_OF.hasId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH, motherEncounterId)))
                 .returnBundle(Bundle.class)
                 .execute()
                 .getEntryFirstRep()
@@ -534,7 +537,8 @@ public class HistoryServiceImpl implements HistoryService {
         IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
         return (ServiceRequest) client.search()
                 .forResource(ServiceRequest.class)
-                .where(ServiceRequest.ENCOUNTER.hasId(encounterId))
+                .where(ServiceRequest.ENCOUNTER.hasId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH, encounterId)))
                 .returnBundle(Bundle.class)
                 .execute()
                 .getEntryFirstRep()
@@ -563,7 +567,9 @@ public class HistoryServiceImpl implements HistoryService {
         List<Map<String, Object>> patientVisits = new ArrayList<>();
 
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED));
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
+                    Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED));
             if (!bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {
                     if (resource.getResource() instanceof Encounter) {
@@ -599,7 +605,7 @@ public class HistoryServiceImpl implements HistoryService {
      * @param encounterIds The encounter ids for which the data to be retrieved is given.
      */
     private void getMedicalReviewResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
-        Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
+        Bundle batchRequest = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
         List<Resource> resources = new ArrayList<>();
 
         if (!batchRequest.getEntry().isEmpty()) {
@@ -641,7 +647,9 @@ public class HistoryServiceImpl implements HistoryService {
         List<String> encounterIds = new ArrayList<>();
 
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER, requestDTO.getPatientReference(), Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
+                    Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
             if (!bundle.getEntry().isEmpty()) {
                 bundle.getEntry().forEach(resource -> {
                     if (resource.getResource() instanceof Encounter) {
@@ -650,7 +658,10 @@ public class HistoryServiceImpl implements HistoryService {
                     }
                 });
             }
-            Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, String.join(Constants.COMMA, encounterMap.keySet())));
+            String partOfReferences = encounterMap.keySet().stream()
+                    .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
+                    .collect(Collectors.joining(Constants.COMMA));
+            Bundle bundleEncounters = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, partOfReferences));
             if (!bundleEncounters.getEntry().isEmpty()) {
                 List<String> finalEncounterIds = encounterIds;
                 bundleEncounters.getEntry().forEach(resource -> {
@@ -703,7 +714,7 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private void getMedicalReviewHistoryResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
         if (!encounterIds.isEmpty()) {
-            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+            Bundle batchRequest = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
             if (!batchRequest.getEntry().isEmpty()) {
                 batchRequest.getEntry().forEach(resource -> {
@@ -775,8 +786,9 @@ public class HistoryServiceImpl implements HistoryService {
             MedicalReviewRequestDTO medicalReviewRequestDTO = new MedicalReviewRequestDTO();
             medicalReviewRequestDTO.setPatientReference(requestDTO.getPatientReference());
             String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                    Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW, requestDTO.getPatientReference());
-            Bundle medicalReviewBundle = restApiUtil.getBatchRequest(url);
+                    Constants.PREGNANCY_ANC_NEONATE_MEDICAL_REVIEW,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()));
+            Bundle medicalReviewBundle = restApiUtil.getBatchRequestForCurrentUser(url);
             if (Objects.nonNull(medicalReviewBundle) && !medicalReviewBundle.getEntry().isEmpty() &&
                     ResourceType.Encounter.equals(medicalReviewBundle.getEntry().getFirst().getResource().getResourceType())) {
 

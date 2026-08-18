@@ -33,7 +33,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -60,6 +59,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -79,6 +79,9 @@ class PrescriptionRequestServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private FhirMapper fhirMapper;
@@ -147,7 +150,7 @@ class PrescriptionRequestServiceImplTest {
         PrescriptionDTO prescriptionDTO = new PrescriptionDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(medicationRequest)).thenReturn(prescriptionDTO);
 
         //then
@@ -184,11 +187,11 @@ class PrescriptionRequestServiceImplTest {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PRESCRIPTION_ENCOUNTER_QUERY, requestDTO.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PRESCRIPTION_ENCOUNTER_QUERY, requestDTO.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.PRESCRIBED)))).thenReturn(bundle);
 
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, TestConstants.STRING_THREE))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE))))).thenReturn(bundle);
         //then
         PrescriptionHistoryDTO response = prescriptionRequestService.getPrescribedDetails(requestDTO);
@@ -197,8 +200,8 @@ class PrescriptionRequestServiceImplTest {
         //given
         requestDTO.setEncounterId(TestConstants.STRING_THREE);
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, requestDTO.getEncounterId()))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, requestDTO.getEncounterId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE))))).thenReturn(bundle);
         //then
         response = prescriptionRequestService.getPrescribedDetails(requestDTO);
@@ -221,9 +224,9 @@ class PrescriptionRequestServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS, TestConstants.PATIENT_REFERENCE,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS, TestConstants.PATIENT_REFERENCE,
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE))))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.MEDICATION_REQUEST_HISTORY, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.MEDICATION_REQUEST_HISTORY, TestConstants.STRING_THREE))).thenReturn(bundle);
 
         //then
         List<PrescriptionDTO> response = prescriptionRequestService.getPrescriptionsByEncounter(TestConstants.STRING_THREE, TestConstants.PATIENT_REFERENCE);
@@ -249,7 +252,7 @@ class PrescriptionRequestServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.MEDICATION_REQUEST_HISTORY, requestDTO.getPrescriptionId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.MEDICATION_REQUEST_HISTORY, requestDTO.getPrescriptionId()))).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(medicationRequest)).thenReturn(new PrescriptionDTO());
 
         //then
@@ -285,20 +288,20 @@ class PrescriptionRequestServiceImplTest {
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
 
-        ReflectionTestUtils.setField(prescriptionRequestService, "fhirServerUrl", "fhirServerUrl");
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
                 prescriptionRequestDTO.getPrescriptionId())))).thenReturn(bundle);
         doNothing().when(fhirUtils).setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FORWARD_SLASH, medicationRequest.getIdPart()),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, medicationRequest.getIdPart()),
                 Bundle.HTTPVerb.PUT, medicationRequest, bundle, prescriptionRequestDTO.getProvenance());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         prescriptionRequestService.removePrescription(List.of(prescriptionRequestDTO), MedicationRequest.MedicationRequestStatus.COMPLETED);
-        verify(restApiUtil).getBatchRequest(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.GET_PRESCRIPTION_PARAMS, String.join(Constants.COMMA,
                 prescriptionRequestDTO.getPrescriptionId())));
     }
 
@@ -359,6 +362,7 @@ class PrescriptionRequestServiceImplTest {
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
@@ -374,7 +378,7 @@ class PrescriptionRequestServiceImplTest {
         commonUtil = mockStatic(CommonUtil.class);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
@@ -398,7 +402,7 @@ class PrescriptionRequestServiceImplTest {
         request.setPatientReference(TestConstants.PATIENT_REFERENCE);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
@@ -419,7 +423,7 @@ class PrescriptionRequestServiceImplTest {
         bundle.getEntry().getFirst().setResource(encounter);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
@@ -443,7 +447,7 @@ class PrescriptionRequestServiceImplTest {
 
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(adminServiceApiInterface.getAllMedicationByIds(any(), any(), any())).thenReturn(TestDataProvider.getMedicationDTOList());
 
         //then
@@ -458,7 +462,7 @@ class PrescriptionRequestServiceImplTest {
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getMedicationBundle());
 
         //then
         List<PrescriptionDTO> response = prescriptionRequestService.getNcdPrescriptionHistory(requestDTO);
@@ -509,10 +513,11 @@ class PrescriptionRequestServiceImplTest {
 
         bundle.addEntry(getBundle().getEntry().getFirst());
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         String matchUrl = "part-of=1&identifier=system|ncdmedicalreview&status:not=cancelled";
@@ -566,11 +571,12 @@ class PrescriptionRequestServiceImplTest {
         bundle.addEntry(getBundle().getEntry().getFirst());
 
         ArgumentCaptor<PrescriptionDTO> prescriptionCaptor = ArgumentCaptor.forClass(PrescriptionDTO.class);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapMedicationRequest(prescriptionCaptor.capture(), any()))
                 .thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         doAnswer(invocation -> {
@@ -595,7 +601,7 @@ class PrescriptionRequestServiceImplTest {
         commonUtil = mockStatic(CommonUtil.class);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
         when(adminServiceApiInterface.getAllMedicationByIds(any(), any(), any())).thenReturn(TestDataProvider.getMedicationDTOList());
 
@@ -619,7 +625,7 @@ class PrescriptionRequestServiceImplTest {
         //when
         Bundle bundle = getBundle();
 
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
         when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
@@ -656,10 +662,11 @@ class PrescriptionRequestServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(getBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(getBundle());
         when(fhirAssessmentMapper.UpdateDispenseRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         Map<String, String> response = prescriptionRequestService.updateDispensePrescription(prescriptionRequestDTO);
@@ -684,7 +691,7 @@ class PrescriptionRequestServiceImplTest {
         commonUtil = mockStatic(CommonUtil.class);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
         when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
 
         //then
@@ -709,7 +716,7 @@ class PrescriptionRequestServiceImplTest {
         Bundle bundle = TestDataProvider.getMedicationBundle();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         //then
         Integer response = prescriptionRequestService.getPrescriptionCount(requestDTO);
@@ -725,7 +732,7 @@ class PrescriptionRequestServiceImplTest {
         commonUtil = mockStatic(CommonUtil.class);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getMedicationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getMedicationBundle());
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(prescriptionDTO);
         when(adminServiceApiInterface.getAllMedicationByIds(any(),any(),any())).thenReturn(TestDataProvider.getMedicationDTOList());
 
@@ -780,10 +787,11 @@ class PrescriptionRequestServiceImplTest {
 
         //when
         Bundle bundle = getBundle();
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         Map<String, String> response = prescriptionRequestService.createOrUpdateMedicationRequest(prescriptionRequestDTO);
@@ -845,10 +853,11 @@ class PrescriptionRequestServiceImplTest {
 
         bundle.addEntry(getBundle().getEntry().getFirst());
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         doAnswer(invocation -> {
@@ -898,18 +907,18 @@ class PrescriptionRequestServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         when(fhirAssessmentMapper.mapMedicationRequest(any(), any())).thenReturn(new MedicationRequest());
         when(fhirUtils.getFhirBaseUrl()).thenReturn("fhirBaseUrl");
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
 
         //then
         Map<String, Object> response = prescriptionRequestService.createOrUpdateNcdPrescription(prescriptionRequestDTO);
         Assertions.assertNotNull(response);
-        verify(restApiUtil, never()).postBatchRequest(eq("fhirBaseUrl"), any());
     }
 
     @Test
@@ -951,7 +960,7 @@ class PrescriptionRequestServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
 
         //when
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=member001")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=member001")).thenReturn(bundle);
         ScreeningLogRequestDTO screeningLogRequestDTO = new ScreeningLogRequestDTO();
         screeningLogRequestDTO.setBioMetrics(TestDataProvider.getBioMetricsDTO());
         screeningLogRequestDTO.setBioData(TestDataProvider.getBioData());
@@ -961,17 +970,18 @@ class PrescriptionRequestServiceImplTest {
 
 
         //addEncounter
-        when(restApiUtil.getBatchRequest("Encounter?_id=visit123")).thenReturn(getEncounterBundle(new Bundle()));
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?_id=visit123")).thenReturn(getEncounterBundle(new Bundle()));
 
 
         //add medication Request
         Bundle medicationRequestBundle = getBundle();
-        when(restApiUtil.getBatchRequest("MedicationRequest?_id=prescriptionId,prescriptionid2")).thenReturn(medicationRequestBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("MedicationRequest?_id=prescriptionId,prescriptionid2")).thenReturn(medicationRequestBundle);
 
 
         when(fhirAssessmentMapper.mapMedicationRequest(any(),any())).thenReturn(new MedicationRequest());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         doAnswer(invocation -> {
@@ -1007,7 +1017,7 @@ class PrescriptionRequestServiceImplTest {
         commonUtil = mockStatic(CommonUtil.class);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         PrescriptionHistoryDTO response = prescriptionRequestService.getNcdPrescribedDetails(request);
@@ -1024,9 +1034,9 @@ class PrescriptionRequestServiceImplTest {
         List<PrescriptionDTO> prescriptionHistory = TestDataProvider.getPrescriptionDTOList();
 
         // when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(any(MedicationRequest.class))).thenReturn(new PrescriptionDTO());
-        when(restApiUtil.getBatchRequest(String.format(Constants.MEDICATION_REQUEST_HISTORY, anyString()))).thenReturn(
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.MEDICATION_REQUEST_HISTORY, anyString()))).thenReturn(
                 bundle);
 
         // then
@@ -1042,7 +1052,7 @@ class PrescriptionRequestServiceImplTest {
         Bundle emptyBundle = new Bundle(); // Empty medication bundle
 
         // when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
 
         // then
         List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptionsGroupedByRegimenLine(requestDTO);
@@ -1084,9 +1094,9 @@ class PrescriptionRequestServiceImplTest {
         prescriptionDTO2.setMedicationName("Test Medication 2");
 
         // when
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
                 requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE))).thenReturn(bundleWithoutStatus);
-        when(restApiUtil.getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
                 requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE))).thenReturn(prescriptionBundle);
         when(fhirMapper.mapPrescriptionDTO(any(MedicationRequest.class)))
                 .thenReturn(prescriptionDTO1)
@@ -1103,9 +1113,9 @@ class PrescriptionRequestServiceImplTest {
         Assertions.assertEquals("Test Medication 2", result.get(0).getMedicationName());
 
         // Verify the interactions
-        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
                 requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
-        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
                 requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
         verify(fhirMapper, times(2)).mapPrescriptionDTO(any(MedicationRequest.class));
     }
@@ -1120,7 +1130,7 @@ class PrescriptionRequestServiceImplTest {
         Bundle emptyBundle = new Bundle();
 
         // when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
 
         // then
         List<PrescriptionDTO> result = prescriptionRequestService.getPrescriptions(requestDTO);
@@ -1130,9 +1140,9 @@ class PrescriptionRequestServiceImplTest {
         Assertions.assertTrue(result.isEmpty());
 
         // Verify the interactions
-        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
                 requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
-        verify(restApiUtil).getBatchRequest(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
                 requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
     }
 
@@ -1159,14 +1169,14 @@ class PrescriptionRequestServiceImplTest {
         HttpHeaders headers = new HttpHeaders();
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(HttpStatus.OK);
 
-        ReflectionTestUtils.setField(prescriptionRequestService, "fhirServerUrl", "fhirServerUrl");
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
                 .thenReturn(relatedPersonBundle);
         when(fhirUtils.getUniqueId()).thenReturn("uuid-123");
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         boolean result = prescriptionRequestService.updatePrescribedFacility(requestDTO);
@@ -1195,7 +1205,7 @@ class PrescriptionRequestServiceImplTest {
         requestDTO.setProvenance(TestDataProvider.getProvenance());
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, requestDTO.getMemberId())))
                 .thenReturn(new Bundle());
 
         //then

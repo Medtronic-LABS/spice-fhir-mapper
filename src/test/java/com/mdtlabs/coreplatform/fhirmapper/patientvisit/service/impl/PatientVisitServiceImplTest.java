@@ -43,6 +43,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,6 +60,9 @@ class PatientVisitServiceImplTest {
     private RestApiUtil restApiUtil;
 
     @Mock
+    private FhirBundlePoster fhirBundlePoster;
+
+    @Mock
     private FhirUtils fhirUtils;
 
     @Test
@@ -67,7 +71,7 @@ class PatientVisitServiceImplTest {
         PatientVisitDTO patientVisit = new PatientVisitDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Map<String, Object> response = patientVisitService.createPatientVisit(patientVisit);
@@ -94,10 +98,11 @@ class PatientVisitServiceImplTest {
         fhirResponse.put(String.valueOf(ResourceType.Encounter), encounterReferences);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
         when(fhirUtils.getFhirBaseUrl()).thenReturn(TestConstants.URL);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(TestConstants.URL, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
 
         //then
@@ -117,14 +122,14 @@ class PatientVisitServiceImplTest {
         provenance.setModifiedDate(visitDate);
         patientVisit.setProvenance(provenance);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         patientVisitService.createPatientVisit(patientVisit);
 
         String expectedStart = DateUtil.getStartOfDay(visitDate).toInstant().toString();
         String expectedEnd = DateUtil.getEndOfDay(visitDate).toInstant().toString();
         ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(restApiUtil, atLeastOnce()).getBatchRequest(urlCaptor.capture());
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(urlCaptor.capture());
         String encounterLookupUrl = urlCaptor.getAllValues().getFirst();
         assertTrue(encounterLookupUrl.contains("date=ge" + expectedStart));
         assertTrue(encounterLookupUrl.contains("date=le" + expectedEnd));
@@ -140,7 +145,7 @@ class PatientVisitServiceImplTest {
         String patientReference = TestConstants.PATIENT_REFERENCE;
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Encounter response = patientVisitService.updatePatientVisitStatus(encounterId, isPrescription, isMedicalReview, isInvestication, patientReference);
@@ -153,7 +158,7 @@ class PatientVisitServiceImplTest {
         String memberReference = TestConstants.STRING_THREE;
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         boolean response = patientVisitService.getPatientMedicalReviewStatus(memberReference);

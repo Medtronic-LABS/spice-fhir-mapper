@@ -24,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientVisitDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
@@ -37,14 +38,17 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @Service
 public class PatientVisitServiceImpl implements PatientVisitService {
 
+
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final EncounterConverter encounterConverter;
 
     @Autowired
-    public PatientVisitServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, EncounterConverter encounterConverter) {
+    public PatientVisitServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, EncounterConverter encounterConverter, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.encounterConverter = encounterConverter;
@@ -60,7 +64,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      */
     public Map<String, Object> createPatientVisit(PatientVisitDTO patientVisit) {
         Date visitDate = resolveVisitDate(patientVisit.getProvenance());
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(VISIT_ENCOUNTER, patientVisit.getMemberReference(),
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(VISIT_ENCOUNTER, patientVisit.getMemberReference(),
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE,
                 DateUtil.getStartOfDay(visitDate).toInstant().toString(), DateUtil.getEndOfDay(visitDate).toInstant().toString()));
 
@@ -73,7 +77,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     uuid);
 
             String villageId = null;
-            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(
+            Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(
                     String.format(Constants.GET_MEMBER_ID, patientVisit.getMemberReference()));
             if (!relatedPersonBundle.getEntry().isEmpty()) {
                 RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
@@ -95,7 +99,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     encounter,
                     transcationBundle,
                     patientVisit.getProvenance());
-            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transcationBundle));
+            ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(transcationBundle);
             Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst(),
                     Constants.INITIAL_REVIEWED, getPatientMedicalReviewStatus(patientVisit.getMemberReference()));
@@ -118,7 +122,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      * {@inheritDoc}
      */
     public Encounter updatePatientVisitStatus(String encounterId, boolean isPrescription, boolean isMedicalReview, boolean isInvestication, String patientReference) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_ENCOUNTER_BY_ID, encounterId));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_ENCOUNTER_BY_ID, encounterId));
         if (bundle.isEmpty()) {
             return null;
         }
@@ -140,7 +144,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
      * {@inheritDoc}
      */
     public boolean getPatientMedicalReviewStatus(String memberReference) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(IS_INITIAL_REVIEWED, memberReference, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(IS_INITIAL_REVIEWED, memberReference, FhirIdentifierConstants.NCD_MEDICAL_REVIEW_STATUS_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEWED));
         return Objects.nonNull(bundle) && Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty();
     }
 }

@@ -73,7 +73,6 @@ import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.codesystems.SearchComparator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -84,7 +83,6 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundExcep
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
-import com.mdtlabs.coreplatform.commonservice.common.model.dto.MetaDataDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -100,6 +98,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDT
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
@@ -127,6 +126,8 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
  */
 @Service
 public class PatientServiceImpl implements PatientService {
+
+    private final FhirBundlePoster fhirBundlePoster;
 
     /**
      * Max Encounter references per {@code Observation?encounter=Encounter/a,Encounter/b} request to limit URL length.
@@ -233,8 +234,6 @@ public class PatientServiceImpl implements PatientService {
      */
     private static final int PNC_FALLBACK_ENCOUNTERS_PER_MEMBER = 3;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     private final FhirMapper fhirMapper;
 
@@ -249,16 +248,14 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirContext fhirContext;
 
-    public PatientServiceImpl(FhirContext fhirContext, FhirMapper fhirMapper) {
+    public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirContext fhirContext, FhirMapper fhirMapper) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirContext = fhirContext;
         this.fhirMapper = fhirMapper;
     }
 
     @Autowired
     private HouseholdService householdService;
-
-    @Autowired
-    private RedisTemplate<String, Map<String, List<MetaDataDTO>>> redisTemplate;
 
     @Autowired
     private CqlApiInterface cqlApiInterface;
@@ -836,7 +833,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private void setPatientHealthHistoryAndConfirmDiagnosis(RequestDTO requestDTO,
             PatientDetailsDTO patientDetailsDTO) {
-        Bundle bundle = restApiUtil.getBatchRequest(
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.PATIENT_CONDITION_QUERY, requestDTO.getPatientReference()));
 
         List<String> confirmDiagnosis = new ArrayList<>();
@@ -874,7 +871,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private ConfirmDiagnosisDTO getConfirmDiagnosisFromDiagnosisUpdate(String patientReference) {
         String identifiers = String.join(Constants.COMMA, FhirConstants.CONFIRM_DIAGNOSIS_TYPE_MAP.values());
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, patientReference, identifiers));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             return new ConfirmDiagnosisDTO();
@@ -896,7 +893,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(memberReference)) {
             return;
         }
-        Bundle appointmentBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_APPOINTMENT,
+        Bundle appointmentBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_APPOINTMENT,
                 memberReference, FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL,
                 Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE));
         if (Objects.nonNull(appointmentBundle) && !appointmentBundle.getEntry().isEmpty()) {
@@ -927,7 +924,7 @@ public class PatientServiceImpl implements PatientService {
         // order disagrees with period.start (Tele Support then sticks on the first follow-up).
         String participantRef = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, memberReference);
-        Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(
+        Bundle encounterBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
                 participantRef, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE));
@@ -959,8 +956,9 @@ public class PatientServiceImpl implements PatientService {
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_PATIENT_SYMPTOM, Constants.NCD_SYMPTOM)),
-                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, encounterId));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM,
+                        StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounterId)));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             return new ArrayList<>();
         }
@@ -1083,7 +1081,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(lastMenstrualPeriod) && Objects.nonNull(memberReference)) {
             String lastMenstrualPeriodFhirFormat =
                     new SimpleDateFormat(Constants.FHIR_SEARCH_DATE_FORMAT).format(lastMenstrualPeriod);
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_LATEST_EMTCT_ENCOUNTER,
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_EMTCT_ENCOUNTER,
                     memberReference,
                     lastMenstrualPeriodFhirFormat));
             AtomicReference<Date> lastEmtctAssessedDate = new AtomicReference<>();
@@ -1131,7 +1129,20 @@ public class PatientServiceImpl implements PatientService {
      * @param patientDetailsDTO
      */
     private void getTbPatientVitals(PatientDetailsDTO patientDetailsDTO) {
-        Bundle observationBundle = getPatientVitalObservations(List.of(patientDetailsDTO.getMemberId()));
+        applyTbPatientVitals(patientDetailsDTO, getPatientVitalObservations(List.of(patientDetailsDTO.getMemberId())));
+    }
+
+    /**
+     * Same as {@link #getTbPatientVitals(PatientDetailsDTO)}, but scoped to {@code districtCode} -
+     * for callers whose own ambient user context has no resolvable district (e.g. the offline-sync
+     * JOB_USER account), but who already resolved one from the write's own provenance.
+     */
+    private void getTbPatientVitals(PatientDetailsDTO patientDetailsDTO, String districtCode) {
+        applyTbPatientVitals(patientDetailsDTO,
+                getPatientVitalObservations(List.of(patientDetailsDTO.getMemberId()), districtCode));
+    }
+
+    private void applyTbPatientVitals(PatientDetailsDTO patientDetailsDTO, Bundle observationBundle) {
         observationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Observation)
@@ -1230,7 +1241,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_REGULAR_SMOKER,
                 MetaCodeConstants.REGULAR_SMOKER_KEY,
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId));
-        Bundle smokerBundle = restApiUtil.getBatchRequest(smokerUrl);
+        Bundle smokerBundle = restApiUtil.getBatchRequestForCurrentUser(smokerUrl);
         SearchPersonDetailsDTO tempDTO = new SearchPersonDetailsDTO();
         heightWeightBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -1257,9 +1268,11 @@ public class PatientServiceImpl implements PatientService {
                 memberId, provenanceDTO);
         setTbConfirmPatient(bundle, Constants.NO, patientReference, provenanceDTO);
         String investigationUrl = String.format(Constants.TB_INVESTIGATION_LIST,
-                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId,
+                StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl,
+                fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 if (DiagnosticReport.DiagnosticReportStatus.REGISTERED.equals(diagnosticReport.getStatus())) {
@@ -1276,7 +1289,7 @@ public class PatientServiceImpl implements PatientService {
                                 Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
                         Bundle.HTTPVerb.PUT, diagnosticReport, bundle, provenanceDTO);
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                fhirBundlePoster.post(bundle);
             }
         });
     }
@@ -1286,10 +1299,11 @@ public class PatientServiceImpl implements PatientService {
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         Bundle bundle = new Bundle().setType(BundleType.TRANSACTION);
         patientDetailsDTO.setMemberId(followUpDTO.getMemberId());
-        getTbPatientVitals(patientDetailsDTO);
+        getTbPatientVitals(patientDetailsDTO,
+                fhirBundlePoster.resolveDistrictCode(followUpDTO.getProvenance().getOrganizationId()));
         if (patientDetailsDTO.isTbIMRCompleted()) {
             updatePatientTbVitals(followUpDTO.getMemberId(), followUpDTO.getProvenance(), bundle, patientDetailsDTO.getPatientReference());
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
     }
 
@@ -1912,8 +1926,7 @@ public class PatientServiceImpl implements PatientService {
                         Bundle.HTTPVerb.PUT, serviceRequest, bundle, requestDTO.getProvenance());
             }
         });
-        return bundle.getEntry().isEmpty() ? null : restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        return bundle.getEntry().isEmpty() ? null : fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -1955,7 +1968,7 @@ public class PatientServiceImpl implements PatientService {
         Bundle bundle = null;
         EnrollmentResponseDTO enrollmentResponseDTO = new EnrollmentResponseDTO();
         if (!Objects.isNull(enrollmentRequestDto.getPatientReference())) {
-            bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE,
                     enrollmentRequestDto.getPatientReference()));
         }
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
@@ -1973,7 +1986,7 @@ public class PatientServiceImpl implements PatientService {
         );
         if (patient.getIdentifier().stream().anyMatch(patientIdentifier -> Objects.equals(patientIdentifier.getValue(),
                 Constants.ENROLLED))) {
-            bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID,
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID,
                     fhirUtils.getIdFromReference(patient.getLink().getFirst().getOther().getReference())));
             if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
                 throw new DataNotFoundException(1007);
@@ -1987,6 +2000,7 @@ public class PatientServiceImpl implements PatientService {
                     Bundle.HTTPVerb.PUT, relatedPerson, transcationBundle, enrollmentRequestDto.getProvenance()
             );
         }
+        fhirBundlePoster.post(transcationBundle);
         restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
                 restApiUtil.constructRequestEntity(transcationBundle));
         patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
@@ -1995,8 +2009,8 @@ public class PatientServiceImpl implements PatientService {
 
     public void updateCoverage(Patient patient, EnrollmentRequestDTO enrollmentRequestDTO, Bundle transactionBundle) {
         if (Objects.nonNull(enrollmentRequestDTO.getBioData().getInsuranceStatus())) {
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
-                    patient.getIdPart()));
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.COVERAGE_BY_PATIENT_PARAMS,
+                    StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patient.getIdPart())));
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
                 Coverage coverage = (Coverage) bundle.getEntry().getFirst().getResource();
                 String url = StringUtil.concatString(String.valueOf(ResourceType.Coverage), Constants.FORWARD_SLASH,
@@ -2057,7 +2071,7 @@ public class PatientServiceImpl implements PatientService {
      * @return map of identifier value to Condition resource
      */
     private Map<String, Condition> getConditionsForPatient(String patientId) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(FhirConstants.CONDITION_BY_PATIENT_ID, patientId));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(FhirConstants.CONDITION_BY_PATIENT_ID, patientId));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             return Collections.emptyMap();
         }
@@ -2127,7 +2141,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
                         + Constants.OBSERVATION_REGULAR_SMOKER,
                 String.format(FhirConstants.PATIENT_ID, patient.getIdPart()));
-        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         Observation observation = commonConverter.createRegularSmokerObservation(bioMetricsDTO.getIsRegularSmoker(),
                 enrollmentRequestDto.getProvenance().getModifiedDate());
         commonConverter.setObservationText(observation, FhirConstants.REGULAR_SMOKER);
@@ -2279,7 +2293,9 @@ public class PatientServiceImpl implements PatientService {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
                     referralTicketDTO.getMemberId());
             if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
-                Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(List.of(householdMemberDTO.getId()));
+                Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(
+                        List.of(householdMemberDTO.getId()),
+                        fhirBundlePoster.resolveDistrictCode(referralTicketDTO.getProvenance().getOrganizationId()));
                 PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(householdMemberDTO.getId());
                 Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
                         pregnancyInfo.getPncCreatedDate();
@@ -2306,7 +2322,7 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, referralTicketDTO.getProvenance());
         if (createRecord) {
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
         return referralTicketDTO;
     }
@@ -2352,7 +2368,8 @@ public class PatientServiceImpl implements PatientService {
             fhirAssessmentMapper.createVitalObservation(bundle, referralTicketDTO.getEncounter(), Constants.TB_IMR_STATUS,
                     Boolean.TRUE, patientReference);
             if (referralTicketDTO.isTbIMRCompleted()) {
-                String tbResult = checkTbPatient(patientReference);
+                String tbResult = checkTbPatient(patientReference,
+                        fhirBundlePoster.resolveDistrictCode(referralTicketDTO.getProvenance().getOrganizationId()));
                 if (tbResult.equals(Constants.YES) && (Objects.isNull(referralTicketDTO.getPreviousTbStatus()) || referralTicketDTO.getPreviousTbStatus().equals(Constants.NO))) {
                     if (Objects.nonNull(referralTicketDTO.getHouseholdId())) {
                         enableContactTracing(referralTicketDTO.getHouseholdId(), referralTicketDTO.getMemberId(), bundle, referralTicketDTO.getProvenance());
@@ -2380,57 +2397,70 @@ public class PatientServiceImpl implements PatientService {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.MAX_LIMIT));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
+        return resolveTbStatusFromInvestigations(investigatedBundle);
+    }
+
+    /**
+     * Same as {@link #checkTbPatient(String)}, but scoped to {@code districtCode} - for callers
+     * whose own ambient user context has no resolvable district (e.g. the offline-sync JOB_USER
+     * account), but who already resolved one from the write's own provenance.
+     */
+    @Override
+    public String checkTbPatient(String patientReference, String districtCode) {
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
+                FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.MAX_LIMIT));
+        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl, districtCode);
+        return resolveTbStatusFromInvestigations(investigatedBundle);
+    }
+
+    private String resolveTbStatusFromInvestigations(Bundle investigatedBundle) {
         Map<String, String> tbStatus = new HashMap<>();
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
-        investigatedBundle.getEntry().forEach(entry ->
-                collectTbStatusFromBundleEntry(entry, investigatedBundle, tbStatus, checkUpdated));
+        investigatedBundle.getEntry().forEach(entry -> {
+            if (entry.getResource() instanceof DiagnosticReport diagnosticReport
+                    && !checkTBInvestigationRecovered(diagnosticReport)) {
+                applyTbStatusFromDiagnosticReport(diagnosticReport, investigatedBundle, tbStatus, checkUpdated);
+            }
+        });
         return tbStatus.getOrDefault(Constants.STATUS, Constants.NO);
     }
 
-    private void collectTbStatusFromBundleEntry(Bundle.BundleEntryComponent entry, Bundle investigatedBundle,
-            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
-        if (!(entry.getResource() instanceof DiagnosticReport diagnosticReport)
-                || checkTBInvestigationRecovered(diagnosticReport)) {
-            return;
-        }
-        collectTbStatusFromDiagnosticReport(diagnosticReport, investigatedBundle, tbStatus, checkUpdated);
-    }
-
-    private void collectTbStatusFromDiagnosticReport(DiagnosticReport diagnosticReport, Bundle investigatedBundle,
+    private void applyTbStatusFromDiagnosticReport(DiagnosticReport diagnosticReport, Bundle investigatedBundle,
             Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
         if (Objects.isNull(diagnosticReport.getResult()) || diagnosticReport.getResult().isEmpty()) {
             tbStatus.put(Constants.STATUS, Constants.NO);
             return;
         }
-        diagnosticReport.getResult().forEach(resultReference ->
-                collectTbStatusFromResultReference(resultReference, investigatedBundle, tbStatus, checkUpdated));
+        diagnosticReport.getResult().forEach(result ->
+                applyTbStatusFromMatchingObservation(fhirUtils.getIdFromReference(result.getReference()),
+                        investigatedBundle, tbStatus, checkUpdated));
     }
 
-    private void collectTbStatusFromResultReference(Reference resultReference, Bundle investigatedBundle,
+    private void applyTbStatusFromMatchingObservation(String observationId, Bundle investigatedBundle,
             Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
-        String observationId = fhirUtils.getIdFromReference(resultReference.getReference());
-        investigatedBundle.getEntry().forEach(investigationEntry ->
-                applyTbStatusFromObservation(investigationEntry, observationId, tbStatus, checkUpdated));
+        investigatedBundle.getEntry().forEach(investigationEntry -> {
+            if (investigationEntry.getResource() instanceof Observation observation
+                    && observation.getIdPart().equals(observationId)) {
+                applyTbStatusFromObservation(observation, tbStatus, checkUpdated);
+            }
+        });
     }
 
-    private void applyTbStatusFromObservation(Bundle.BundleEntryComponent investigationEntry, String observationId,
-            Map<String, String> tbStatus, AtomicReference<Boolean> checkUpdated) {
-        if (!(investigationEntry.getResource() instanceof Observation observation)
-                || !observation.getIdPart().equals(observationId)) {
+    private void applyTbStatusFromObservation(Observation observation, Map<String, String> tbStatus,
+            AtomicReference<Boolean> checkUpdated) {
+        if (Boolean.TRUE.equals(checkUpdated.get())) {
             return;
         }
-        if (observation.getCode().getText().toLowerCase().contains(Constants.GENE_XPERT_MTB.toLowerCase())
-                && checkUpdated.get().equals(Boolean.FALSE)) {
-            if (Boolean.TRUE.equals(observation.getValueStringType().getValue().contains(Constants.POSITIVE))) {
-                checkUpdated.set(Boolean.TRUE);
-                tbStatus.put(Constants.STATUS, Constants.YES);
-            } else {
-                tbStatus.put(Constants.STATUS, Constants.NO);
-            }
-        } else if (checkUpdated.get().equals(Boolean.FALSE)) {
-            tbStatus.put(Constants.STATUS, Constants.NO);
+        boolean isGeneXpert = observation.getCode().getText().toLowerCase()
+                .contains(Constants.GENE_XPERT_MTB.toLowerCase());
+        if (isGeneXpert && observation.getValueStringType().getValue().contains(Constants.POSITIVE)) {
+            checkUpdated.set(Boolean.TRUE);
+            tbStatus.put(Constants.STATUS, Constants.YES);
+            return;
         }
+        tbStatus.put(Constants.STATUS, Constants.NO);
     }
 
     /**
@@ -2529,8 +2559,9 @@ public class PatientServiceImpl implements PatientService {
         String requestUrl = String.format(Constants.PREVIOUS_SERVICE_REQUEST,
                 FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
                 referralDetailsDTO.getCategory(), FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
-                referralDetailsDTO.getType(), referralDetailsDTO.getMemberId());
-        Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
+                referralDetailsDTO.getType(), StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, referralDetailsDTO.getMemberId()));
+        Bundle bundleEncounter = restApiUtil.getBatchRequestForCurrentUser(requestUrl);
         bundleEncounter.getEntry().forEach(entry -> {
             ServiceRequest serviceRequest = (ServiceRequest) entry.getResource();
             currentServiceRequest.setAuthoredOn(
@@ -2545,7 +2576,7 @@ public class PatientServiceImpl implements PatientService {
                     referralDetailsDTO.getProvenance());
         });
         return bundleEncounter.getEntry().isEmpty() ? null :
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -2585,7 +2616,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
                     FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -2645,7 +2676,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
                     FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /*
@@ -2710,7 +2741,7 @@ public class PatientServiceImpl implements PatientService {
                 updateDiagnosisStatus(entry.getValue(), diagnosis, bundle);
             }
         }
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /*
@@ -2724,9 +2755,9 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.initiateCodesMap();
         Bundle bundle;
         if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
-            bundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, request.getType()));
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, request.getType()));
         } else {
-            bundle = restApiUtil.getBatchRequest(!Objects.isNull(request.getType()) ?
+            bundle = restApiUtil.getBatchRequestForCurrentUser(!Objects.isNull(request.getType()) ?
                     String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
                     String.format(Constants.CONDITION_QUERY_WITHOUT_TYPE, request.getPatientReference()));
         }
@@ -2764,8 +2795,8 @@ public class PatientServiceImpl implements PatientService {
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
-        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type)) :
-                restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY, patientId, type));
+        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type)) :
+                restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
@@ -2952,7 +2983,7 @@ public class PatientServiceImpl implements PatientService {
                 Constants.PNC_MOTHER,
                 participantRefs,
                 chunk.size() * PNC_FALLBACK_ENCOUNTERS_PER_MEMBER);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (bundle == null || bundle.getEntry() == null) {
             return;
         }
@@ -3010,7 +3041,7 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY, villageIdentifiers, request.getLimit(), request.getSkip());
         url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -3102,7 +3133,7 @@ public class PatientServiceImpl implements PatientService {
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
-        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        Bundle obsBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
         }
@@ -3277,12 +3308,23 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, List<PregnancyInfo>> getPregnancyInfoFromPatientVitals(List<String> memberIds) {
+        return getPregnancyInfoFromPatientVitals(memberIds, null);
+    }
+
+    /**
+     * Same as {@link #getPregnancyInfoFromPatientVitals(List)}, but scoped to {@code districtCode}
+     * when non-blank - for callers whose own ambient user context has no resolvable district (e.g.
+     * the offline-sync JOB_USER account), but who already resolved one from the write's own
+     * provenance. Not exposed on {@link PatientService} - only used as a same-class helper by
+     * {@link #createReferralTicket} today.
+     */
+    private Map<String, List<PregnancyInfo>> getPregnancyInfoFromPatientVitals(List<String> memberIds, String districtCode) {
         Map<String, Map<String, PregnancyInfo>> memberEpisodeMap = new HashMap<>();
         memberIds.forEach(memberId -> memberEpisodeMap.put(memberId, new HashMap<>()));
-        getRmnchPatientVitalObservations(memberIds)
+        getRmnchPatientVitalObservations(memberIds, districtCode)
                 .forEach(observation -> processObservationForPregnancyInfo(observation, memberEpisodeMap));
-        applyAncWeightFromEncounters(toPerformerReferences(memberIds), memberEpisodeMap);
-        fillMissingAncVisitNoFromFinalObservations(memberEpisodeMap);
+        applyAncWeightFromEncounters(toPerformerReferences(memberIds), memberEpisodeMap, districtCode);
+        fillMissingAncVisitNoFromFinalObservations(memberEpisodeMap, districtCode);
         Map<String, List<PregnancyInfo>> result = new HashMap<>();
         memberEpisodeMap.forEach((memberId, episodeMap) ->
                 result.put(memberId, new ArrayList<>(episodeMap.values())));
@@ -3303,6 +3345,7 @@ public class PatientServiceImpl implements PatientService {
      * ANC_VISIT_NUMBER observation was marked FINAL by closeAncDetails (e.g. after a
      * pregnancyOutcome assessment). This method queries the FINAL ANC_VISIT_NUMBER observation
      * for those episodes and applies the value so the field is not lost on fetch-synced-data.
+     * Scoped to {@code districtCode} when non-blank.
      * <p>
      * Issues a small number of batched FHIR searches with a comma-separated
      * {@code performer=RelatedPerson/a,RelatedPerson/b,...} list (chunked by
@@ -3311,7 +3354,8 @@ public class PatientServiceImpl implements PatientService {
      * and (when available) the pregnancy-episode identifier.
      * </p>
      */
-    private void fillMissingAncVisitNoFromFinalObservations(Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
+    private void fillMissingAncVisitNoFromFinalObservations(Map<String, Map<String, PregnancyInfo>> memberEpisodeMap,
+                                                             String districtCode) {
         List<Map.Entry<String, Map<String, PregnancyInfo>>> membersWithMissing = memberEpisodeMap.entrySet().stream()
                 .filter(entry -> hasAnyMissingAncVisitNo(entry.getValue()))
                 .toList();
@@ -3320,7 +3364,7 @@ public class PatientServiceImpl implements PatientService {
         }
         for (int i = 0; i < membersWithMissing.size(); i += ANC_FINAL_PERFORMER_BATCH_SIZE) {
             int end = Math.min(i + ANC_FINAL_PERFORMER_BATCH_SIZE, membersWithMissing.size());
-            applyFinalAncVisitNumbersForMemberChunk(membersWithMissing.subList(i, end));
+            applyFinalAncVisitNumbersForMemberChunk(membersWithMissing.subList(i, end), districtCode);
         }
     }
 
@@ -3331,8 +3375,12 @@ public class PatientServiceImpl implements PatientService {
         return episodeMap.values().stream().anyMatch(pi -> pi != null && pi.getAncVisitNo() == null);
     }
 
+    /**
+     * Applies FINAL ANC visit numbers for a chunk of members, scoped to {@code districtCode} when
+     * non-blank.
+     */
     private void applyFinalAncVisitNumbersForMemberChunk(
-            List<Map.Entry<String, Map<String, PregnancyInfo>>> chunk) {
+            List<Map.Entry<String, Map<String, PregnancyInfo>>> chunk, String districtCode) {
         String performerRefs = chunk.stream()
                 .map(entry -> StringUtil.concatString(
                         String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, entry.getKey()))
@@ -3344,7 +3392,8 @@ public class PatientServiceImpl implements PatientService {
                 Constants.PATIENT_VITAL_INFORMATION,
                 Constants.ANC_VISIT_NUMBER,
                 performerRefs) + "&_count=" + (chunk.size() * ANC_FINAL_OBSERVATIONS_PER_MEMBER);
-        Bundle finalBundle = restApiUtil.getBatchRequest(url);
+        Bundle finalBundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url, districtCode);
         if (finalBundle == null || finalBundle.getEntry() == null) {
             return;
         }
@@ -3600,7 +3649,18 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, PregnancyInfo> getPrimaryPregnancyInfoFromPatientVitals(List<String> memberIds) {
-        Map<String, List<PregnancyInfo>> byMember = getPregnancyInfoFromPatientVitals(memberIds);
+        return getPrimaryPregnancyInfoFromPatientVitals(memberIds, null);
+    }
+
+    /**
+     * Same as {@link #getPrimaryPregnancyInfoFromPatientVitals(List)}, but scoped to
+     * {@code districtCode} when non-blank - for callers whose own ambient user context has no
+     * resolvable district (e.g. the offline-sync JOB_USER account), but who already resolved one
+     * from the write's own provenance. Not exposed on {@link PatientService} - only used as a
+     * same-class helper by {@link #createReferralTicket} today.
+     */
+    private Map<String, PregnancyInfo> getPrimaryPregnancyInfoFromPatientVitals(List<String> memberIds, String districtCode) {
+        Map<String, List<PregnancyInfo>> byMember = getPregnancyInfoFromPatientVitals(memberIds, districtCode);
         Map<String, PregnancyInfo> result = new HashMap<>();
         byMember.forEach((memberId, list) ->
                 result.put(memberId, list.isEmpty() ? new PregnancyInfo() : selectPrimaryPregnancy(list)));
@@ -3668,11 +3728,12 @@ public class PatientServiceImpl implements PatientService {
      * Fetches ANC encounters grouped by (memberId, episodeId), finds the latest encounter per episode,
      * then fetches ancMedicalHistoryPhysicalExamination observations for those encounters only
      * and extracts the weight component value. This ensures ancWeight is accurately tied to the
-     * correct pregnancy episode.
+     * correct pregnancy episode. Scoped to {@code districtCode} when non-blank.
      */
     private void applyAncWeightFromEncounters(List<String> performers,
-                                              Map<String, Map<String, PregnancyInfo>> memberEpisodeMap) {
-        Bundle encounterBundle = fetchAncEncounters(performers);
+                                              Map<String, Map<String, PregnancyInfo>> memberEpisodeMap,
+                                              String districtCode) {
+        Bundle encounterBundle = fetchAncEncounters(performers, districtCode);
         if (encounterBundle == null || !encounterBundle.hasEntry()) {
             return;
         }
@@ -3681,16 +3742,20 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         Set<String> latestEncounterIds = new HashSet<>(latestEncIdByMemberEpisode.values());
-        Map<String, Double> weightByEncounterId = fetchAncWeightsByEncounterIds(latestEncounterIds);
+        Map<String, Double> weightByEncounterId = fetchAncWeightsByEncounterIds(latestEncounterIds, districtCode);
         applyEncounterWeightsToPregnancyInfos(latestEncIdByMemberEpisode, weightByEncounterId, memberEpisodeMap);
     }
 
-    private Bundle fetchAncEncounters(List<String> performers) {
+    /**
+     * Fetches ANC encounters for the given performers, scoped to {@code districtCode} when non-blank.
+     */
+    private Bundle fetchAncEncounters(List<String> performers, String districtCode) {
         String url = String.format(Constants.ANC_ENCOUNTER_QUERY,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.ANC,
                 String.join(Constants.COMMA, performers));
-        return restApiUtil.getBatchRequest(url);
+        return StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url, districtCode);
     }
 
     /**
@@ -3733,7 +3798,10 @@ public class PatientServiceImpl implements PatientService {
                 .orElse(null);
     }
 
-    private Map<String, Double> fetchAncWeightsByEncounterIds(Set<String> encounterIds) {
+    /**
+     * Fetches ANC weights for the given encounter IDs, scoped to {@code districtCode} when non-blank.
+     */
+    private Map<String, Double> fetchAncWeightsByEncounterIds(Set<String> encounterIds, String districtCode) {
         String encounterRefs = encounterIds.stream()
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
@@ -3741,7 +3809,8 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
                 encounterRefs);
-        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        Bundle obsBundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url, districtCode);
         Map<String, Double> weightByEncounterId = new HashMap<>();
         if (obsBundle != null && obsBundle.hasEntry()) {
             obsBundle.getEntry().stream()
@@ -3807,7 +3876,20 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 String.join(Constants.COMMA, toPerformerReferences(memberIds)));
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
+    }
+
+    /**
+     * Same as {@link #getPatientVitalObservations(List)}, but scoped to {@code districtCode} - for
+     * callers whose own ambient user context has no resolvable district (e.g. the offline-sync
+     * JOB_USER account), but who already resolved one from the write's own provenance.
+     */
+    private Bundle getPatientVitalObservations(List<String> memberIds, String districtCode) {
+        String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS,
+                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+                Constants.PATIENT_VITAL_INFORMATION,
+                String.join(Constants.COMMA, toPerformerReferences(memberIds)));
+        return restApiUtil.getBatchRequest(url, districtCode);
     }
 
     /**
@@ -3816,24 +3898,32 @@ public class PatientServiceImpl implements PatientService {
      * then fetches PatientVitalInformation observations scoped to just those encounters. This excludes
      * NCD/registration/TB/HIV vitals, which carry the same generic PatientVitalInformation
      * observation-type tag but belong to non-RMNCH encounters (e.g. "enrollment", "NCD").
+     * Scoped to {@code districtCode} when non-blank.
      *
      * @param memberIds Member Ids
+     * @param districtCode optional district partition
      * @return List of matching Observations
      */
-    private List<Observation> getRmnchPatientVitalObservations(List<String> memberIds) {
-        List<String> encounterIds = fetchRmnchEncounterIdsForMembers(memberIds);
+    private List<Observation> getRmnchPatientVitalObservations(List<String> memberIds, String districtCode) {
+        List<String> encounterIds = fetchRmnchEncounterIdsForMembers(memberIds, districtCode);
         if (encounterIds.isEmpty()) {
             return List.of();
         }
         List<Observation> observations = new ArrayList<>();
         for (int i = 0; i < encounterIds.size(); i += RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
             int end = Math.min(i + RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE, encounterIds.size());
-            observations.addAll(fetchPatientVitalObservationsForEncounterChunk(encounterIds.subList(i, end)));
+            observations.addAll(fetchPatientVitalObservationsForEncounterChunk(encounterIds.subList(i, end), districtCode));
         }
         return observations;
     }
 
-    private List<String> fetchRmnchEncounterIdsForMembers(List<String> memberIds) {
+    /**
+     * Fetches RMNCH encounter IDs for the given members, scoped to {@code districtCode} when
+     * non-blank - for callers whose own ambient user context has no resolvable district (e.g.
+     * the offline-sync JOB_USER account), but who already resolved one from the write's own
+     * provenance.
+     */
+    private List<String> fetchRmnchEncounterIdsForMembers(List<String> memberIds, String districtCode) {
         List<String> performerRefs = toPerformerReferences(memberIds);
         List<String> encounterIds = new ArrayList<>();
         for (int i = 0; i < performerRefs.size(); i += RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE) {
@@ -3841,7 +3931,8 @@ public class PatientServiceImpl implements PatientService {
             String url = String.format(Constants.RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS,
                     RMNCH_ENCOUNTER_TYPE_QUERY_VALUE,
                     String.join(Constants.COMMA, performerRefs.subList(i, end)));
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                    : restApiUtil.getBatchRequest(url, districtCode);
             if (bundle == null || bundle.getEntry() == null) {
                 continue;
             }
@@ -3856,7 +3947,11 @@ public class PatientServiceImpl implements PatientService {
         return encounterIds;
     }
 
-    private List<Observation> fetchPatientVitalObservationsForEncounterChunk(List<String> encounterIdChunk) {
+    /**
+     * Fetches patient vital observations for a chunk of encounter IDs, scoped to
+     * {@code districtCode} when non-blank.
+     */
+    private List<Observation> fetchPatientVitalObservationsForEncounterChunk(List<String> encounterIdChunk, String districtCode) {
         String encounterRefs = encounterIdChunk.stream()
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
@@ -3864,7 +3959,8 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 encounterRefs);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url, districtCode);
         if (bundle == null || bundle.getEntry() == null) {
             return List.of();
         }
@@ -3892,9 +3988,10 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(requestDTO.getPatientId())) {
             throw new DataNotAcceptableException(2002);
         }
-        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, requestDTO.getPatientId()));
+        String districtCode = fhirBundlePoster.resolveDistrictCode(requestDTO.getProvenance().getOrganizationId());
+        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, requestDTO.getPatientId()), districtCode);
         Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, patient.getLink().get(Constants.ZERO).getOther().getReferenceElement().getIdPart()));
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, patient.getLink().get(Constants.ZERO).getOther().getReferenceElement().getIdPart()), districtCode);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
 
         if (!Objects.isNull(requestDTO.getReason())) {
@@ -3921,8 +4018,7 @@ public class PatientServiceImpl implements PatientService {
                 relatedPerson,
                 bundle,
                 requestDTO.getProvenance());
-        restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
 
@@ -3940,8 +4036,7 @@ public class PatientServiceImpl implements PatientService {
         if (bundle.getEntry().isEmpty()) {
             return fhirUtils.getIdFromResourceUrl(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         return response.get(String.valueOf(ResourceType.Patient)).get(Constants.ZERO);
     }
@@ -3980,7 +4075,8 @@ public class PatientServiceImpl implements PatientService {
                         provenanceDTO);
             }
         }
-        RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId);
+        RelatedPerson relatedPerson = householdService.getRelatedPersonByPatientId(patientId,
+                fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         if (Objects.isNull(relatedPerson)) {
             return;
         }
@@ -4039,7 +4135,8 @@ public class PatientServiceImpl implements PatientService {
                     String.format(Constants.IDNTIFIER_WHERE, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                             requestDTO.getEncounterType()));
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequest(url,
+                fhirBundlePoster.resolveDistrictCode(requestDTO.getProvenance().getOrganizationId()));
     }
 
     /**
@@ -4145,7 +4242,7 @@ public class PatientServiceImpl implements PatientService {
                 return;
             }
             if (!referralBundle.getEntry().isEmpty()) {
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(referralBundle));
+                fhirBundlePoster.post(referralBundle);
             }
 
         });
@@ -4305,7 +4402,7 @@ public class PatientServiceImpl implements PatientService {
      */
     public void updatePatientOldStatus(Bundle bundle, String patientStatus, ProvenanceDTO provenanceDTO,
                                            String memberId) {
-            Patient patient = fetchPatientByMemberId(memberId);
+            Patient patient = fetchPatientByMemberId(memberId, provenanceDTO);
             if (Objects.nonNull(patient)) {
                 if (!patient.getIdentifier().stream().anyMatch(
                         identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_OLD_STATUS_SYSTEM_URL))) {
@@ -4331,10 +4428,12 @@ public class PatientServiceImpl implements PatientService {
      * @param memberId patient reference
      * @return Patient
      */
-    private Patient fetchPatientByMemberId(String memberId) {
+    private Patient fetchPatientByMemberId(String memberId, ProvenanceDTO provenanceDTO) {
         if (Objects.nonNull(memberId)) {
             Bundle patientBundle =
-                    restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_MEMBER_ID, memberId));
+                    restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_MEMBER_ID,
+                            StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberId)),
+                            fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
             if (Objects.nonNull(patientBundle) && !patientBundle.getEntry().isEmpty()) {
                 return (Patient) patientBundle.getEntry().getFirst().getResource();
             }
@@ -4930,7 +5029,7 @@ public class PatientServiceImpl implements PatientService {
                 String.format(Constants.LAST_UPDATED_LT_PARAM, DateUtil.getISOString(calendar)));
         url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                 requestDTO.getLimit(), requestDTO.getSkip()));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
 
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             Map<String, Patient> patientMap = new HashMap<>();
@@ -4952,7 +5051,7 @@ public class PatientServiceImpl implements PatientService {
                         String.join(Constants.COMMA, relatedPersonIds));
                 searchVitalSignsUrl = StringUtil.concatString(searchVitalSignsUrl, Constants.AND,
                         String.format(Constants.COUNT_PARAM, relatedPersonIds.size()));
-                vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSignsUrl);
+                vitalResponsBundle = restApiUtil.getBatchRequestForCurrentUser(searchVitalSignsUrl);
             }
             if (Objects.nonNull(vitalResponsBundle) && !vitalResponsBundle.getEntry().isEmpty()) {
                 for (Bundle.BundleEntryComponent component : vitalResponsBundle.getEntry()) {
@@ -5100,11 +5199,11 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.initiateCodesMap();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, pregnancyDetailsDTO.getMemberReference());
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = null;
         if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
-            patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
+            patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT,
                     Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
         } else {
             patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
@@ -5113,7 +5212,7 @@ public class PatientServiceImpl implements PatientService {
             createPatientStatus(pregnancyDetailsDTO, bundle);
         }
         if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
-            Bundle conditionBundle = restApiUtil.getBatchRequest(String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, pregnancyDetailsDTO.getPatientReference()));
+            Bundle conditionBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, pregnancyDetailsDTO.getPatientReference()));
             for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
                 Condition condition = (Condition) resource.getResource();
                 condition.getIdentifier().forEach(identifier -> {
@@ -5171,7 +5270,7 @@ public class PatientServiceImpl implements PatientService {
         setObservationDetails(bundle, vitalSignsObservation, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
                 patient, null, pregnancyDetailsDTO.getProvenance());
 
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         return pregnancyDetailsDTO;
     }
 
@@ -5283,7 +5382,7 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                 Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(),
                 pregnancyDetailsDTO.getMemberReference());
-        Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+        Bundle pregnancyBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         Observation observation = null;
         if (pregnancyBundle.getEntry().isEmpty()) {
             observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
@@ -5360,7 +5459,7 @@ public class PatientServiceImpl implements PatientService {
      * @return the condition associated with the patient pregnancy observation
      */
     private Condition getPregnancyCondition(String relatedPersonFhirId) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.PREGNANCY_CONDITION_QUERY, FhirConstants.PREGNANCY, relatedPersonFhirId));
         if (bundle.getEntry().isEmpty()) {
             return new Condition();
@@ -5416,7 +5515,7 @@ public class PatientServiceImpl implements PatientService {
         String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_VITAL_SIGNS,
                 requestData.getId());
-        Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        Bundle vitalResponsBundle = restApiUtil.getBatchRequestForCurrentUser(searchVitalSigns);
         if (Objects.nonNull(vitalResponsBundle) && !vitalResponsBundle.getEntry().isEmpty()) {
             SearchPersonDetailsDTO searchPersonDetailsDTO = processSearchPatientDetails(vitalResponsBundle);
             if (Objects.nonNull(searchPersonDetailsDTO.getPregnancyObservation())) {
@@ -5446,7 +5545,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private void setDiagnosisInPregnancyDetailsDTO(PregnancyDetailsDTO pregnancyDetailsDTO, RequestDTO requestData) {
         List<Map<String, String>> diagnosis = new ArrayList<>();
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PREGNANCY_CONDITION_QUERY,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PREGNANCY_CONDITION_QUERY,
                 FhirConstants.PREGNANCY, requestData.getId()));
         if (!bundle.getEntry().isEmpty()) {
             Condition condition = (Condition) bundle.getEntry().getFirst().getResource();
@@ -5532,13 +5631,14 @@ public class PatientServiceImpl implements PatientService {
         String url = null;
         fhirUtils.initiateCodesMap();
         if (!isFromDetails) {
-            String commaSeparatedString = String.join(Constants.COMMA, request.getDiagnosisType());
+            String commaSeparatedString = String.join(Constants.COMMA,
+                    Objects.requireNonNullElse(request.getDiagnosisType(), Collections.emptyList()));
             commaSeparatedString = commaSeparatedString.concat(Constants.COMMA_OTHER);
             url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, request.getPatientReference(), commaSeparatedString);
         } else {
             url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference());
         }
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);
         }
@@ -5588,8 +5688,7 @@ public class PatientServiceImpl implements PatientService {
             fhirUtils.setBundle(StringUtil.concatString(FhirConstants.PATIENT, Constants.FORWARD_SLASH, patientFhirId),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, patientFhirId), Bundle.HTTPVerb.PUT, patient, bundle, provenanceDTO);
         }
-        restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -5603,18 +5702,18 @@ public class PatientServiceImpl implements PatientService {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             String relatedPersonUrl = String.format(Constants.GET_MEMBER_ID,
                     pregnancyDetailsDTO.getMemberReference());
-            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(relatedPersonUrl);
+            Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(relatedPersonUrl);
             RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
             Patient patient = null;
             if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
-                patient = restApiUtil.getPatientById(StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT,
+                patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT,
                         Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
             }
             Observation observation = null;
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                     Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(),
                     pregnancyDetailsDTO.getMemberReference());
-            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            Bundle pregnancyBundle = restApiUtil.getBatchRequestForCurrentUser(url);
             if (!pregnancyBundle.getEntry().isEmpty()) {
                 Observation pregnancyObservation = (Observation) pregnancyBundle.getEntry().getFirst().getResource();
                 observation = pregnancyConverter.updatePregnancyObservation(pregnancyObservation, pregnancyDetailsDTO);
@@ -5624,7 +5723,7 @@ public class PatientServiceImpl implements PatientService {
                         pregnancyDetailsDTO.getProvenance());
                 setObservationDetails(bundle, vitalSignsObservation, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
                         patient, relatedPerson, pregnancyDetailsDTO.getProvenance());
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                fhirBundlePoster.post(bundle);
                 isUpdated = Boolean.TRUE;
             }
         }
@@ -5639,7 +5738,7 @@ public class PatientServiceImpl implements PatientService {
         Patient patient = null;
         String uuid = fhirUtils.getUniqueId();
         Bundle bundle =
-                restApiUtil.getBatchRequest(StringUtil.concatString(ResourceType.RelatedPerson.name(),
+                restApiUtil.getBatchRequestForCurrentUser(StringUtil.concatString(ResourceType.RelatedPerson.name(),
                         Constants.QUESTION_MARK, RelatedPerson.SP_RES_ID, Constants.EQUAL_SYMBOL,
                         memberReference));
         RelatedPerson relatedPerson = null;
@@ -5689,7 +5788,7 @@ public class PatientServiceImpl implements PatientService {
                 ? householdMemberDTO.getPatientId()
                 : householdMemberDTO.getPatientReference();
         if (StringUtils.isBlank(patientId)) {
-            Patient patient = fetchPatientByMemberId(householdMemberDTO.getId());
+            Patient patient = fetchPatientByMemberId(householdMemberDTO.getId(), householdMemberDTO.getProvenance());
             if (Objects.nonNull(patient)) {
                 patientId = patient.getIdPart();
             }
@@ -5702,7 +5801,7 @@ public class PatientServiceImpl implements PatientService {
                     householdMemberDTO.getProvenance(), deceasedReason);
         }
         handlePatientDeath(null, bundle, householdMemberDTO.getId(), null, householdMemberDTO.getProvenance());
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -5711,7 +5810,8 @@ public class PatientServiceImpl implements PatientService {
      */
     private void markRelatedPersonInactive(Bundle bundle, String memberId, ProvenanceDTO provenance,
             String deceasedReason) {
-        RelatedPerson relatedPerson = householdService.getRelatedPersonById(memberId);
+        RelatedPerson relatedPerson = householdService.getRelatedPersonById(memberId,
+                fhirBundlePoster.resolveDistrictCode(provenance.getOrganizationId()));
         if (Objects.isNull(relatedPerson)) {
             return;
         }
@@ -5729,7 +5829,7 @@ public class PatientServiceImpl implements PatientService {
         pregnancyDetailsDTO.getProvenance().setModifiedDate(new Date());
         String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, pregnancyDetailsDTO.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
-        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(url);
 
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
@@ -5801,7 +5901,7 @@ public class PatientServiceImpl implements PatientService {
         String patientUrl = StringUtil.concatString(String.format(Constants.PATIENT_IDENTIFIER_QUERY, villageIdentifier), String.format(Constants.PATIENT_IDENTIFIER,
                         StringUtil.concatString(FhirIdentifierConstants.TB_CONFIRM_PATIENT, Constants.VERTICAL_BAR, Constants.YES)), Constants.AND,
                 String.format(Constants.PAGINATE_PARAMS, request.getLimit(), request.getSkip()));
-        Bundle patientBundle = restApiUtil.getBatchRequest(patientUrl);
+        Bundle patientBundle = restApiUtil.getBatchRequestForCurrentUser(patientUrl);
         if (patientBundle == null || patientBundle.getEntry().isEmpty()) {
             return Collections.emptyList();
         }
@@ -5883,9 +5983,10 @@ public class PatientServiceImpl implements PatientService {
      */
     private Bundle fetchMedicationBundle(Map<String, Map<String, Object>> resultMap) {
         String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String medicationUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientIdQuery, Constants.ACTIVE);
-        return restApiUtil.getBatchRequest(medicationUrl);
+        return restApiUtil.getBatchRequestForCurrentUser(medicationUrl);
     }
 
     private void applyMedicationBundle(Bundle medicationBundle, Map<String, Map<String, Object>> resultMap) {
@@ -5910,12 +6011,13 @@ public class PatientServiceImpl implements PatientService {
     /** IO-only: fetches the condition bundle. See {@link #fetchMedicationBundle}. */
     private Bundle fetchConditionBundle(Map<String, Map<String, Object>> resultMap) {
         String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String conditionUrl = StringUtil.concatString(String.format(Constants.CONDITION_IDENTIFIER_QUERY,
                         patientIdQuery, FhirIdentifierConstants.CONDITION_SYSTEM_URL), Constants.VERTICAL_BAR, Constants.DIAGNOSIS,
                 (String.format(Constants.PATIENT_IDENTIFIER, FhirIdentifierConstants.CONDITION_DISEASE_TYPE_URL)),
                 Constants.VERTICAL_BAR, Constants.TB, Constants.CLINICAL_STATUS_CODE, Constants.AND, String.format(Constants.COUNT_PARAM, Constants.MAX_LIMIT));
-        return restApiUtil.getBatchRequest(conditionUrl);
+        return restApiUtil.getBatchRequestForCurrentUser(conditionUrl);
     }
 
     private void applyConditionBundle(Bundle conditionBundle, Map<String, Map<String, Object>> resultMap) {
@@ -5940,12 +6042,13 @@ public class PatientServiceImpl implements PatientService {
     /** IO-only: fetches the service-request bundle. See {@link #fetchMedicationBundle}. */
     private Bundle fetchServiceRequestBundle(Map<String, Map<String, Object>> resultMap) {
         String patientIdQuery = resultMap.keySet().stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String serviceRequestUrl = StringUtil.concatString(String.format(Constants.SERVICE_REQUEST_IDENTIFIER, patientIdQuery,
                         StringUtil.concatString(FhirIdentifierConstants.TICKET_CATEGORY_SYSTEM_URL,
                                 Constants.VERTICAL_BAR, Constants.TB),StringUtil.concatString(FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL,
                         Constants.VERTICAL_BAR,Constants.MEDICAL_REVIEW, Constants.AND, String.format(Constants.COUNT_PARAM, Constants.MAX_LIMIT))));
-        return restApiUtil.getBatchRequest(serviceRequestUrl);
+        return restApiUtil.getBatchRequestForCurrentUser(serviceRequestUrl);
     }
 
     private void applyServiceRequestBundle(Bundle serviceRequestBundle, Map<String, Map<String, Object>> resultMap) {
@@ -6092,7 +6195,7 @@ public class PatientServiceImpl implements PatientService {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.ONE));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         Map<String, String> tbStatus = new HashMap<>();
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
         investigatedBundle.getEntry().forEach(entry -> {
@@ -6143,7 +6246,8 @@ public class PatientServiceImpl implements PatientService {
         String searchRelatedPersonQuery = String.format(
                 Constants.SEARCH_RELATED_PERSON,
                 memberId);
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery,
+                fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                 Constants.FORWARD_SLASH, memberId);
         relatedPersonBundle.getEntry().stream()
@@ -6181,8 +6285,9 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        String districtCode = fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId());
         Bundle groupBundle = restApiUtil.getBatchRequest(
-                String.format(Constants.GET_HOUSEHOLD_PARAMS, householdId, Constants.ONE));
+                String.format(Constants.GET_HOUSEHOLD_PARAMS, householdId, Constants.ONE), districtCode);
         groupBundle.getEntry().forEach(entry -> {
             Group groupRes = (Group) entry.getResource();
             groupRes.getCharacteristic().forEach(charV -> {
@@ -6195,7 +6300,7 @@ public class PatientServiceImpl implements PatientService {
                                     Constants.SEARCH_RELATED_PERSON,
                                     householdMemberId);
                             AtomicReference<String> tbPatientStatus = new AtomicReference<>(null);
-                            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+                            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery, districtCode);
                             relatedPersonBundle.getEntry().stream()
                                     .map(Bundle.BundleEntryComponent::getResource)
                                     .filter(Patient.class::isInstance)
@@ -6262,7 +6367,7 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private List<AssessmentHistoryItemDTO> fetchAssessmentHistoryFromUrl(String url) {
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
             return List.of();
         }
@@ -6336,7 +6441,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeImmunizationsFromChunk(List<String> chunk, Map<String, List<Immunization>> result) {
         String encounterRefs = buildEncounterRefs(chunk);
         String url = String.format(Constants.GET_IMMUNIZATION_BY_ENCOUNTER_REFS, encounterRefs);
-        mergeImmunizationsFromBundle(restApiUtil.getBatchRequest(url), result);
+        mergeImmunizationsFromBundle(restApiUtil.getBatchRequestForCurrentUser(url), result);
     }
 
     private String buildEncounterRefs(List<String> encounterIds) {
@@ -6447,7 +6552,7 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS, actorRefs,
                 FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
         }
@@ -6518,7 +6623,7 @@ public class PatientServiceImpl implements PatientService {
         if (facilityIds.isEmpty()) {
             return facilityNameById;
         }
-        Bundle organizationBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
+        Bundle organizationBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, facilityIds)));
         if (Objects.isNull(organizationBundle) || Objects.isNull(organizationBundle.getEntry())
                 || organizationBundle.getEntry().isEmpty()) {
@@ -6731,7 +6836,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeObservationsFromEncounterChunk(List<String> chunk, Map<String, List<Observation>> result) {
         String encounterRefs = buildEncounterRefs(chunk);
         String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (bundle == null || bundle.getEntry() == null) {
             return;
         }
@@ -7012,7 +7117,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeConditionsFromChunk(List<String> chunk, Map<String, List<Condition>> result) {
         String patientRefs = buildPatientRefs(chunk);
         String url = String.format(Constants.GET_CONDITIONS_BY_PATIENT_REFS, patientRefs);
-        mergeConditionsFromBundle(restApiUtil.getBatchRequest(url), result);
+        mergeConditionsFromBundle(restApiUtil.getBatchRequestForCurrentUser(url), result);
     }
 
     private String buildPatientRefs(List<String> patientIds) {
@@ -7808,25 +7913,16 @@ public class PatientServiceImpl implements PatientService {
         int skip = Math.max(patientRequestDTO.getSkip(), Constants.ZERO);
         boolean sortRequested = isFollowUpSortRequested(patientRequestDTO.getPatientSort());
 
-        FollowUpQueryMetrics metrics = new FollowUpQueryMetrics();
-        FOLLOW_UP_QUERY_METRICS.set(metrics);
+        FOLLOW_UP_QUERY_METRICS.set(new FollowUpQueryMetrics());
         long totalStartMs = System.currentTimeMillis();
         try {
             boolean useOptimized = shouldUseOptimizedFollowUpQuery(patientRequestDTO);
             Map<String, FollowUpListDTO> eligibleByMemberId = collectEligibleFollowUps(
                     patientRequestDTO, isTeleSupportFollowUp, limit, skip, sortRequested, useOptimized);
-
             if (useOptimized && followUpCompareOptimizedQuery) {
-                FollowUpQueryMetrics primaryMetrics = FOLLOW_UP_QUERY_METRICS.get();
-                FOLLOW_UP_QUERY_METRICS.set(new FollowUpQueryMetrics());
-                try {
-                    compareOptimizedFollowUpResults(patientRequestDTO, isTeleSupportFollowUp, limit, skip,
-                            sortRequested, eligibleByMemberId);
-                } finally {
-                    FOLLOW_UP_QUERY_METRICS.set(primaryMetrics);
-                }
+                compareOptimizedFollowUpResults(patientRequestDTO, isTeleSupportFollowUp, limit, skip,
+                        sortRequested, eligibleByMemberId);
             }
-
             List<FollowUpListDTO> allEligible = new ArrayList<>(eligibleByMemberId.values());
             if (sortRequested) {
                 allEligible.sort(buildFollowUpComparator(patientRequestDTO.getPatientSort(), followUpTypeEnum));
@@ -7835,6 +7931,7 @@ public class PatientServiceImpl implements PatientService {
             int toIndex = Math.min(skip + limit, allEligible.size());
             List<FollowUpListDTO> followUpList = new ArrayList<>(allEligible.subList(fromIndex, toIndex));
 
+            FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
             logFollowUpQueryMetrics(patientRequestDTO, limit, skip, metrics, eligibleByMemberId.size(),
                     followUpList.size(), System.currentTimeMillis() - totalStartMs);
             return new ResponseListDTO<>(followUpList, (long) allEligible.size());

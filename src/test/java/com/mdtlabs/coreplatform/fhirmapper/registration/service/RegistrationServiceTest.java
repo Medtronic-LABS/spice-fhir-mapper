@@ -70,6 +70,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
@@ -100,6 +101,9 @@ public class RegistrationServiceTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private OrganizationRepository organizationRepository;
@@ -146,7 +150,7 @@ public class RegistrationServiceTest {
             existingMember.setId("existing-member");
             Bundle memberBundleWithResource = new Bundle();
             memberBundleWithResource.addEntry(new Bundle.BundleEntryComponent().setResource(existingMember));
-            when(restApiUtil.getBatchRequest(anyString())).thenReturn(memberBundleWithResource, new Bundle());
+            when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(memberBundleWithResource, new Bundle());
 
             response = registrationService.registerPatientAndMember(request);
             assertNotNull(response);
@@ -182,11 +186,12 @@ public class RegistrationServiceTest {
         Organization organization = TestDataProvider.getOrganization();
 
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirUtils.getFhirBaseUrl()).thenReturn(Constants.LINK_FHIR_BASE);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(new HashMap<>());
         when(fhirUtils.createCodeableConcept(anyString())).thenReturn(new CodeableConcept());
 
@@ -339,13 +344,14 @@ public class RegistrationServiceTest {
         relatedPerson.addPhoto();
         HttpEntity<Bundle> http = new HttpEntity<>(responseBundle);
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.RELATED_PERSON_QUERY_ID, requestDTO.getMemberId()))).thenReturn(responseBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.RELATED_PERSON_QUERY_ID, requestDTO.getMemberId()))).thenReturn(responseBundle);
         when(person.getResource()).thenReturn(relatedPerson);
         when(responseBundle.getEntry()).thenReturn(List.of(person));
         doNothing().when(commonConverter).setRelatedPersonDetailsInBundle(any(), any(), any(), any());
         when(fhirUtils.getFhirBaseUrl()).thenReturn(Constants.LINK_FHIR_BASE);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(http);
         when(restApiUtil.postBatchRequest(Constants.LINK_FHIR_BASE, http)).thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
         //then
         boolean response = registrationService.updateMemberSignature(requestDTO);
         Assertions.assertTrue(response);
@@ -575,6 +581,7 @@ public class RegistrationServiceTest {
         Observation observation = new Observation();
         when(vitalSignsConverter.createOrUpdateVitalSigns(any(),any())).thenReturn(observation);
         when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
                 request.getBioData().getLastName(), null)).thenReturn(new HumanName());
         when(converter.createPregnancyObservation(any(PregnancyDetailsDTO.class))).thenReturn(new Observation());

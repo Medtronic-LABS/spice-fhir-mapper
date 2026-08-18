@@ -16,7 +16,6 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -41,7 +40,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
@@ -58,6 +57,8 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregnancyPNCService {
 
+    private final FhirBundlePoster fhirBundlePoster;
+
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final RelationshipAlgorithm relationshipAlgoritham;
@@ -68,11 +69,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     private final FhirUtils fhirUtils;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
-
-    private final RestApiUtil restApiUtil;
-
     private final PatientService patientService;
 
     private final PrescriptionRequestService prescriptionService;
@@ -81,20 +77,17 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     private final LabourServiceImpl labourService;
 
-    public MedicalReviewPregnancyPNCServiceImpl(FhirAssessmentMapper fhirAssessmentMapper,
-                                                RelationshipAlgorithm relationshipAlgoritham,
-                                                SpiceServiceApiInterface spiceServiceApiInterface,
+    public MedicalReviewPregnancyPNCServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
+                                                RelationshipAlgorithm relationshipAlgoritham, SpiceServiceApiInterface spiceServiceApiInterface,
                                                 HouseholdService householdService, FhirUtils fhirUtils,
-                                                RestApiUtil restApiUtil, PatientService patientService,
-                                                PrescriptionRequestService prescriptionService,
-                                                InvestigationService investigationService,
-                                                LabourServiceImpl labourService) {
+                                                PatientService patientService, PrescriptionRequestService prescriptionService,
+                                                InvestigationService investigationService, LabourServiceImpl labourService) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.relationshipAlgoritham = relationshipAlgoritham;
         this.spiceServiceApiInterface = spiceServiceApiInterface;
         this.householdService = householdService;
         this.fhirUtils = fhirUtils;
-        this.restApiUtil = restApiUtil;
         this.patientService = patientService;
         this.prescriptionService = prescriptionService;
         this.investigationService = investigationService;
@@ -227,7 +220,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         }
         if (!Objects.isNull(pncMedicalReviewDTO.getBreastCondition()) ||
                 !Objects.isNull(pncMedicalReviewDTO.getInvolutionsOfTheUterus())) {
-            createSystemicExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
+            createSystemicExaminationQuestion(pncMedicalReviewDTO, bundle);
         }
         if (Objects.nonNull(pncMedicalReviewDTO.getLabourDTO())
                 && Objects.nonNull(pncMedicalReviewDTO.getLabourDTO().getDateAndTimeOfDelivery())
@@ -244,8 +237,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
                 fhirUtils.getIdFromResourceUrl(pncMedicalReviewDTO.getEncounter().getPatientReference()));
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -328,11 +320,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * Create Systemic Examination Other question
      *
      * @param pncMedicalReviewDTO Review Details
-     * @param observation         Observation
      * @param bundle              Bundle object
      */
     private void createSystemicExaminationQuestion(PncMotherMedicalReviewDTO pncMedicalReviewDTO,
-                                                   Observation observation, Bundle bundle) {
+                                                   Bundle bundle) {
         Observation observationPncSystem = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_MOTHER_SYSTEMIC_EXAMINATION, Constants.PNC_MOTHER_SYSTEMIC_EXAMINATION);
         fhirAssessmentMapper.createObservationComponent(pncMedicalReviewDTO.getBreastCondition(),
@@ -396,7 +387,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         if (!Objects.isNull(pncMedicalReviewDTO.getBreastFeeding()) ||
                 !Objects.isNull(pncMedicalReviewDTO.getCongenitalDetect()) ||
                 !Objects.isNull(pncMedicalReviewDTO.getCordExamination())) {
-            createPhysicalExaminationQuestion(pncMedicalReviewDTO, observation, bundle);
+            createPhysicalExaminationQuestion(pncMedicalReviewDTO, bundle);
         }
         if (Boolean.FALSE.equals(pncMedicalReviewDTO.getIsChildAlive())) {
             patientService.updatePatientStatus(bundle,
@@ -411,8 +402,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                 observation, bundle, pncMedicalReviewDTO.getEncounter().getProvenance());
         pncMedicalReviewDTO.getEncounter().setPatientReference(
                 fhirUtils.getIdFromResourceUrl(pncMedicalReviewDTO.getEncounter().getPatientReference()));
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -434,11 +424,10 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
      * Create Physical Examination Other question
      *
      * @param pncMedicalReviewDTO Review Details
-     * @param observation         Observation
      * @param bundle              Bundle object
      */
     private void createPhysicalExaminationQuestion(PncChildMedicalReviewDTO pncMedicalReviewDTO,
-                                                   Observation observation, Bundle bundle) {
+                                                   Bundle bundle) {
         Observation observationPncSystem = fhirAssessmentMapper.setObservation(pncMedicalReviewDTO.getEncounter(),
                 Constants.PNC_CHILD_PHYSICAL_EXAMINATIONS, Constants.PNC_CHILD_PHYSICAL_EXAMINATIONS);
         fhirAssessmentMapper.createObservationComponent(pncMedicalReviewDTO.getBreastFeeding(),
@@ -676,7 +665,7 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
                     householdMemberDTO.getPatientId(), householdMemberDTO.getMotherPatientId());
             fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, Constants.DATE_OF_DELIVERY,
                     householdMemberDTO.getDateOfBirth(),null);
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         } else {
             throw new SpiceValidation(1009);
         }

@@ -22,11 +22,9 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -41,6 +39,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationService;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
@@ -55,10 +54,7 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Service
 public class ImmunisationServiceImpl implements ImmunisationService {
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
-
-    ObjectMapper mapper = new ObjectMapper();
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final PatientService patientService;
 
@@ -68,8 +64,9 @@ public class ImmunisationServiceImpl implements ImmunisationService {
 
     private final RestApiUtil restApiUtil;
 
-    public ImmunisationServiceImpl(PatientService patientService, FhirAssessmentMapper fhirAssessmentMapper,
+    public ImmunisationServiceImpl(FhirBundlePoster fhirBundlePoster, PatientService patientService, FhirAssessmentMapper fhirAssessmentMapper,
                                    FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.patientService = patientService;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
@@ -106,8 +103,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         }
         createSummaryObservation(bundle, encounterId, patientId, requestDTO.getEncounter(),
                 missedReason, vaccinatedDose, missedDose, immunisationList.getLast().getScheduledDate());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(Objects.requireNonNull(responseEntity.getBody()));
         return mapResponseDetails(fhirResponse, response, encounterId, patientId);
     }
@@ -506,7 +502,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         if (Objects.nonNull(request.getNextVaccinationDate())) {
             updateObservation(request, bundle, provenanceDTO);
         }
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         response.put(Constants.KEY_ENCOUNTER_ID, request.getEncounterId());
         response.put(Constants.KEY_PATIENT_REFERENCE, request.getPatientReference());
         return response;

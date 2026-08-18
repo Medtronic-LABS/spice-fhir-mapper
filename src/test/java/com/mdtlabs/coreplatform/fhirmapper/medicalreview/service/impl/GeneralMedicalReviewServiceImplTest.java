@@ -31,7 +31,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -67,6 +66,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
@@ -92,6 +92,9 @@ class GeneralMedicalReviewServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private PatientService patientService;
@@ -156,7 +159,6 @@ class GeneralMedicalReviewServiceImplTest {
                 householdMemberDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(generalMedicalReviewService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
@@ -187,6 +189,8 @@ class GeneralMedicalReviewServiceImplTest {
                 generalMedicalReviewDTO.getEncounter().getProvenance());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(new HashMap<>());
         when(fhirUtils.getIdFromReference(generalMedicalReviewDTO.getId())).thenReturn(generalMedicalReviewDTO.getEncounter().getId());
@@ -378,7 +382,6 @@ class GeneralMedicalReviewServiceImplTest {
                 generalMedicalReviewSummaryDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
-        ReflectionTestUtils.setField(generalMedicalReviewService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
@@ -395,6 +398,8 @@ class GeneralMedicalReviewServiceImplTest {
                 Boolean.TRUE, null)).thenReturn(referralDetailsDTO);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then
@@ -418,7 +423,6 @@ class GeneralMedicalReviewServiceImplTest {
                 String.valueOf(ResourceType.Condition),
                 confirmDiagnosisDTO);
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-        ReflectionTestUtils.setField(generalMedicalReviewService, "fhirServerUrl", "fhirServerUrl");
 
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
@@ -430,6 +434,7 @@ class GeneralMedicalReviewServiceImplTest {
         doNothing().when(commonConverter).setConditionInBundle(new Bundle(),condition, FhirConstants.PATIENT_DIAGNOSIS_IDENTIFIER_URL.concat(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE), Boolean.FALSE, confirmDiagnosisDTO.getProvenanceDTO());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         generalMedicalReviewService.updateConfirmDiagnosis(confirmDiagnosisDTO);
@@ -488,6 +493,8 @@ class GeneralMedicalReviewServiceImplTest {
                 .setBundle("", "", Bundle.HTTPVerb.PUT, observation, bundle, request.getProvenance());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
+                responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
 
         //then

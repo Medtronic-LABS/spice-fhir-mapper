@@ -129,6 +129,17 @@ public interface HouseholdService {
     RelatedPerson getRelatedPersonByPatientId(String patientId);
 
     /**
+     * Same as {@link #getRelatedPersonByPatientId(String)}, but scoped to {@code districtCode} -
+     * for callers whose own ambient user context has no resolvable district (e.g. the offline-sync
+     * JOB_USER account), but who already resolved one from the write's own provenance.
+     *
+     * @param patientId The ID of the patient for whom the RelatedPerson resource is to be fetched.
+     * @param districtCode the FHIR partition to scope the read to
+     * @return The RelatedPerson resource fetched from the FHIR server.
+     */
+    RelatedPerson getRelatedPersonByPatientId(String patientId, String districtCode);
+
+    /**
      * Get Household by Id
      *
      * @param id - Household Id
@@ -179,6 +190,17 @@ public interface HouseholdService {
      * @return - Related Person Object
      */
     RelatedPerson getRelatedPersonById(String id);
+
+    /**
+     * Same as {@link #getRelatedPersonById(String)}, but scoped to {@code districtCode} - for
+     * callers whose own ambient user context has no resolvable district (e.g. the offline-sync
+     * JOB_USER account), but who already resolved one from the write's own provenance.
+     *
+     * @param id - Related Person id
+     * @param districtCode - the FHIR partition to scope the read to
+     * @return - Related Person Object
+     */
+    RelatedPerson getRelatedPersonById(String id, String districtCode);
 
     /**
      * Resolves RelatedPerson and optional Patient FHIR ids for the given national ids and/or base entity ids.

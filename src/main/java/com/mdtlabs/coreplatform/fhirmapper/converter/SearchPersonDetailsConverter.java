@@ -496,7 +496,7 @@ public class SearchPersonDetailsConverter {
      */
     private PrescriberDetailsDTO getPrescriberDetails(PrescriberDetailsDTO prescriberDetailsDTO, Patient patient) {
         String url = String.format(Constants.GET_LATEST_MEDICATION_REQUEST_PERFORMER_BY_PATIENT,
-                patient.getIdPart());
+                ResourceType.Patient.name().concat(Constants.FORWARD_SLASH).concat(patient.getIdPart()));
         Bundle responseBundle = restApiUtil.getBatchRequest(url);
         for (Bundle.BundleEntryComponent component: responseBundle.getEntry()) {
             if (component.getResource() instanceof Practitioner practitioner) {

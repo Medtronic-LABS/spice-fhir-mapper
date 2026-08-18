@@ -11,6 +11,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -129,13 +130,15 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
      */
     @Override
     public String getConditionalCreateMatchUrl(String visitId) {
-        return String.format(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL, visitId,
+        return String.format(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL,
+                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
     }
 
     private Optional<Encounter> findExisting(String visitId) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT,
-                visitId, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
+                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
         if (!bundle.isEmpty() && !bundle.getEntry().isEmpty()) {
             return Optional.of((Encounter) bundle.getEntry().getFirst().getResource());
         }

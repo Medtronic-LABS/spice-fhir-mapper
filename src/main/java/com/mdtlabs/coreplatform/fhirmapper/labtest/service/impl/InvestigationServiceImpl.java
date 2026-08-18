@@ -56,6 +56,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -74,15 +75,15 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Service
 public class InvestigationServiceImpl implements InvestigationService {
 
+
     private final PatientService patientService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     @Value("${app.tb-confirmation-lab-test-id}")
     private String tbConfirmationLabTestId;
 
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final AdminServiceApiInterface adminServiceApiInterface;
 
@@ -99,7 +100,8 @@ public class InvestigationServiceImpl implements InvestigationService {
     public InvestigationServiceImpl(CommonConverter commonConverter, PatientConverter patientConverter,
                                     FhirUtils fhirUtils, FhirAssessmentMapper fhirAssessmentMapper, RestApiUtil restApiUtil,
                                     PatientService patientService, AdminServiceApiInterface adminServiceApiInterface,
-                                    NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
+                                    NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.commonConverter = commonConverter;
         this.patientConverter = patientConverter;
         this.fhirUtils = fhirUtils;
@@ -203,8 +205,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                     : updateInvestigationRequest(labTest, bundle,
                     encounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         return mapResponseDetails(fhirResponse, response, encounterId, labTestRequest.getEncounter().getPatientId());
     }
@@ -234,7 +235,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         Map<String, String> response = new HashMap<>();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, labTestRequest.getEncounter().getMemberId());
-        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
         Patient patient = null;
         if (Objects.isNull(labTestRequest.getEncounter().getPatientReference())) {
@@ -270,7 +271,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         }
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String resolvedEncounterId = resolveNcdMedicalReviewEncounterId(labTestRequest.getEncounter(), transactionBundle);
-        ResponseEntity<FhirResponseDTO> responseData = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        ResponseEntity<FhirResponseDTO> responseData = fhirBundlePoster.post(transactionBundle);
         if (Objects.isNull(responseData.getBody())) {
             throw new Validation(1006);
         }
@@ -290,8 +291,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                     : updateInvestigationRequest(labTest, bundle,
                     resolvedEncounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         return mapResponseDetails(fhirResponse, response, labTestRequest.getEncounter().getId(),
                 labTestRequest.getEncounter().getPatientReference());
@@ -377,7 +377,7 @@ public class InvestigationServiceImpl implements InvestigationService {
     @Override
     public Bundle updateInvestigationRequest(LabTestDTO labTestDTO, Bundle bundle, String encounterId,
                                              ProvenanceDTO provenance, Map<String, String> response){
-        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
+        Bundle diagnosticReportBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
                 labTestDTO.getId()));
         DiagnosticReport diagnosticReport = (DiagnosticReport) diagnosticReportBundle.getEntryFirstRep().getResource();
         diagnosticReport.setSubject(new Reference(labTestDTO.getPatientId()));
@@ -560,14 +560,10 @@ public class InvestigationServiceImpl implements InvestigationService {
         LabTestDTO labTestDTO = new LabTestDTO();
         if (Objects.nonNull(diagnosticReport) && diagnosticReport.hasStatus()
                 && !diagnosticReport.getStatus().equals(DiagnosticReport.DiagnosticReportStatus.CANCELLED)) {
-            Practitioner recommendedName = getPractitionerById(investigationBundle, fhirUtils.getIdFromReference
-                    (diagnosticReport.getPerformer().getFirst().getReference()));
             labTestDTO.setId(diagnosticReport.getIdPart());
             labTestDTO.setRecommendedOn(diagnosticReport.getIssued());
             labTestDTO.setTestName(diagnosticReport.getIdentifier().getFirst().getValue());
             labTestDTO.setTestedOn(diagnosticReport.getEffectiveDateTimeType().getValue());
-            labTestDTO.setRecommendedName(Objects.nonNull(recommendedName) ?
-                    recommendedName.getName().getFirst().getText() : null);
             labTestDTO.setComments(diagnosticReport.getConclusion());
             labTestDTO.setRecommendedBy(fhirUtils.getIdFromReference(
                     diagnosticReport.getPerformer().getFirst().getReference()));
@@ -633,7 +629,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      * @return String name of the practitioner
      */
     private String getPractitionerName(String recommendedBy) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, recommendedBy));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRACTIIONER_PARAMS, recommendedBy));
         String practitionerName = null;
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             Practitioner practitioner = (Practitioner) entry.getResource();
@@ -716,7 +712,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                         requestDTO.getPatientReference(), String.join(Constants.COMMA,
                                 List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
             }
-            Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
+            Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(encounterUrl);
             investigationBundle.getEntry().forEach(resource -> {
                 if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                     investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigationBundle));
@@ -731,9 +727,10 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     @Override
     public Map<String,String> removeInvestigation(String id, ProvenanceDTO provenance) {
+        String districtCode = fhirBundlePoster.resolveDistrictCode(provenance.getOrganizationId());
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         AtomicReference<String> encounterId = new AtomicReference<>();
-        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY, id));
+        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY, id), districtCode);
         diagnosticReportBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 encounterId.set(diagnosticReport.getEncounter().getReferenceElement().getIdPart());
@@ -742,13 +739,14 @@ public class InvestigationServiceImpl implements InvestigationService {
                                 Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
                         StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
                         Bundle.HTTPVerb.PUT, diagnosticReport, bundle, provenance);
-                restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+                fhirBundlePoster.post(bundle);
             }
         });
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle diagnosticsBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER, encounterId));
+        Bundle diagnosticsBundle = restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER,
+                StringUtil.concatString(ResourceType.Encounter.name(), Constants.FORWARD_SLASH, encounterId.get())), districtCode);
         if (Constants.ZERO == diagnosticsBundle.getTotal()) {
-            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, encounterId));
+            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, encounterId), districtCode);
             encounterBundle.getEntry().forEach(resource -> {
                 if (resource.getResource() instanceof Encounter encounter) {
                     encounter.setStatus(Encounter.EncounterStatus.CANCELLED);
@@ -756,7 +754,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                                     Constants.FORWARD_SLASH, encounter.getIdPart()),
                             StringUtil.concatString(Constants.FHIR_BASE_URL, encounter.getIdPart()),
                             Bundle.HTTPVerb.PUT, encounter, requestBundle, provenance);
-                    restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+                    fhirBundlePoster.post(requestBundle);
                 }
             });
         }
@@ -838,7 +836,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         String investigationHistoryUrl = String.format(Constants.INVESTIGATION_BY_ENCOUNTER,
                 ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(ncdMedicalReviewEncounterId.get()))
                 .concat(Constants.STATUS_NOT_CANCELLED);
-        Bundle investigationHistoryBundle = restApiUtil.getBatchRequest(investigationHistoryUrl);
+        Bundle investigationHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(investigationHistoryUrl);
         investigationHistoryBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE, investigationHistoryBundle);
@@ -859,7 +857,7 @@ public class InvestigationServiceImpl implements InvestigationService {
     private LabTestHistoryDTO getInvestigationHistoryByEncounter(RequestDTO requestDTO) {
         LabTestHistoryDTO labTestHistoryDTO = new LabTestHistoryDTO();
         String encounterUrl = String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, requestDTO.getEncounterId());
-        Bundle encounterBundle = restApiUtil.getBatchRequest(encounterUrl);
+        Bundle encounterBundle = restApiUtil.getBatchRequestForCurrentUser(encounterUrl);
         encounterBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof Encounter encounter) {
                 labTestHistoryDTO.setEncounterId(encounter.getIdPart());
@@ -868,9 +866,10 @@ public class InvestigationServiceImpl implements InvestigationService {
             }
         });
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS,
-                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, requestDTO.getPatientReference(),
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         List<String> investigationIds = investigationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
@@ -892,7 +891,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<LabTestDTO> investigations = new ArrayList<>();
         for (String diagnosticReportId : investigatedIds) {
             String diagnosticReportUrl = String.format(Constants.INVESTIGATION_HISTORY, diagnosticReportId);
-            Bundle diagnosticReportBundle = restApiUtil.getBatchRequest(diagnosticReportUrl);
+            Bundle diagnosticReportBundle = restApiUtil.getBatchRequestForCurrentUser(diagnosticReportUrl);
             for (Bundle.BundleEntryComponent component : diagnosticReportBundle.getEntry()) {
                 if (component.getResource() instanceof DiagnosticReport diagnosticReport
                         && encounterId.equals(fhirUtils.getIdFromReference(diagnosticReport.getEncounter().getReference()))) {
@@ -915,7 +914,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<Map<String, Object>> encounterList = new ArrayList<>();
         String url = String.format(Constants.GET_INVESTIGATION_ENCOUNTER_QUERY, request.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.INVESTIGATED));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         bundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounterList.add(Map.of(Constants.ID, encounter.getIdPart(), Constants.DATE, encounter.getPeriod().getStart()));
@@ -933,7 +932,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         List<Map<String, Object>> encounterList = new ArrayList<>();
         String url = String.format(Constants.GET_INVESTIGATION_ASC_ENCOUNTER_QUERY, request.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.INVESTIGATED));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         bundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounterList.add(Map.of(Constants.ID,  fhirUtils.getIdFromReference(encounter.getIdPart()),
@@ -948,9 +947,10 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     public List<LabTestDTO> getInvestigationsByEncounter(String encounterId, String patientReference) {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST_PARAMS,
-                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, patientReference,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, patientReference),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         List<String> investigatedIds = investigatedBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
@@ -966,7 +966,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         for (LabTestDTO labTestDTO : labTestRequest.getLabTests()) {
             String investigationUrl = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
                     labTestDTO.getId());
-            Bundle investigatedBundleResult = restApiUtil.getBatchRequest(investigationUrl);
+            Bundle investigatedBundleResult = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
             if (investigatedBundleResult.getEntry().isEmpty()) {
                 throw new DataNotAcceptableException(1014);
             }
@@ -993,8 +993,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
                             .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                     diagnosticReport, bundle, labTestRequest.getEncounter().getProvenance());
-            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                    restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
     }
 
@@ -1006,7 +1005,7 @@ public class InvestigationServiceImpl implements InvestigationService {
             throw new BadRequestException(1009);
         }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle diagnosticReportBundle = restApiUtil.getBatchRequest( String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
+        Bundle diagnosticReportBundle = restApiUtil.getBatchRequestForCurrentUser( String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
                 requestDTO.getId()));
         if (diagnosticReportBundle.getEntry().isEmpty()) {
             throw new DataNotAcceptableException(1014);
@@ -1018,7 +1017,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                         Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
                 Bundle.HTTPVerb.PUT, diagnosticReport, bundle, requestDTO.getProvenance());
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -1026,9 +1025,10 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     public List<LabTestDTO> getInvestigationByNames(RequestDTO requestDTO, List<String> names) {
         List<LabTestDTO> investigations = new ArrayList<>();
-        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_BY_NAME, requestDTO.getPatientReference(),
+        String investigationUrl = String.format(Constants.INVESTIGATION_LIST_BY_NAME,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, names),String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         investigationBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigationBundle));
@@ -1042,8 +1042,9 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     public int getLabtestCount(RequestDTO request) {
         String investigationCountUrl = String.format(Constants.INVESTIGATION_COUNT_BY_PATIENT, Constants.FINAl,
-            request.getPatientReference(), FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
-        Bundle investigationBundle = restApiUtil.getBatchRequest(investigationCountUrl);
+            StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, request.getPatientReference()),
+            FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL + Constants.VERTICAL_BAR + Boolean.FALSE);
+        Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(investigationCountUrl);
         return investigationBundle.getTotal();
     }
 
@@ -1053,7 +1054,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.ONE));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 boolean identifierExists = diagnosticReport.getIdentifier().stream()

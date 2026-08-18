@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.GlucoseLogDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientValidationResponseDTO;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -29,13 +28,10 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -59,6 +55,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
@@ -88,11 +85,10 @@ import java.util.Date;
  */
 @Service
 public class ScreeningServiceImpl implements ScreeningService {
-    private static final org.slf4j.Logger log = LoggerFactory.getLogger(ScreeningServiceImpl.class);
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
     private final RelatedPersonConverter relatedPersonConverter;
     private final PatientConverter patientConverter;
     private final QuestionnaireResponseConverter questionnaireResponseConverter;
@@ -112,7 +108,8 @@ public class ScreeningServiceImpl implements ScreeningService {
                                 BloodPressureConverter bloodPressureConverter, BloodGlucoseConverter bloodGlucoseConverter,
                                 PregnancyConverter pregnancyConverter, EncounterConverter encounterConverter,
                                 LocationConverter locationConverter, CommonConverter commonConverter,
-                                VitalSignsConverter vitalSignsConverter, SymptomConverter symptomConverter) {
+                                VitalSignsConverter vitalSignsConverter, SymptomConverter symptomConverter, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.relatedPersonConverter = relatedPersonConverter;
@@ -245,8 +242,7 @@ public class ScreeningServiceImpl implements ScreeningService {
         Observation vitalSignsObservation = createVitalSignsObservation(request, bundle, relatedPerson, provenanceDTO);
         setObservationDetails(bundle, patient, null, vitalSignsObservation,
                 FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
-        responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
             responseWithFhirIds =  fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             request.getBioData().setMemberReference(Objects.nonNull(responseWithFhirIds.get(FhirConstants.RELATED_PERSON)) ? responseWithFhirIds.get(FhirConstants.RELATED_PERSON).getFirst() : null);
@@ -299,120 +295,6 @@ public class ScreeningServiceImpl implements ScreeningService {
             commonConverter.setObservationText(observation, FhirConstants.SYMPTOM);
         }
         return  observation;
-    }
-
-    /**
-     * <p>
-     * This method sets the patient validation response with duplicate record values.
-     * </p>
-     *
-     * @param relatedPerson {@link RelatedPerson} - Duplicate Record
-     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Response object
-     */
-    private void setValidatePatientResponse(RelatedPerson relatedPerson,
-                                            BioDataDTO patientValidationResponse) {
-        BioDataDTO patientDetail = new BioDataDTO();
-        patientDetail.setMemberReference(relatedPerson.getIdPart());
-        patientDetail.setFirstName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getFirst()));
-        patientDetail.setLastName(String.valueOf(relatedPerson.getName().getFirst().getGiven().getLast()));
-        patientDetail.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
-        patientDetail.setGender(String.valueOf(relatedPerson.getGender()));
-        patientDetail.setNationalId(relatedPerson.getIdentifier().stream()
-                .filter(identifier -> identifier.getSystem()
-                        .equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)).map(Identifier::getValue)
-                .findFirst().orElse(null));
-        patientValidationResponse.setPatientStatus(relatedPerson.getIdentifier().stream()
-                .filter(identifier -> identifier.getSystem()
-                        .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).map(Identifier::getValue)
-                .findFirst().orElse(null));
-        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(
-                relatedPerson.getPatient().getReference());
-        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
-        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
-        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
-        String programId = Constants.EMPTY_STRING;
-        if (Objects.nonNull(patient))
-            programId = patient.getIdentifier().stream().map(identifier -> identifier.getSystem()
-                    .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)
-                    ? identifier.getValue()
-                    : Constants.EMPTY_STRING).findFirst().orElse(null);
-        patientValidationResponse.setProgramId(programId);
-        patientValidationResponse.setPatientDetails(patientDetail);
-        patientValidationResponse.setSiteName(siteName);
-    }
-
-
-    /**
-     * <p>
-     * Checks if the given screening data is duplicate or not and proceed to return duplicate records.
-     * </p>
-     *
-     * @param request {@link BioDataDTO} - Screening Request data
-     * @param countryId {@link String} - country ID
-     * @return {@link BioDataDTO} Object with duplicate records if present.
-     */
-    private RelatedPerson checkDuplicateNudge(BioDataDTO request, String countryId) {
-        RelatedPerson relatedPerson = null;
-        RelatedPerson relatedPersonByBasicDetails = restApiUtil.getRelatedPerson(String.format(
-            Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.AND
-                + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
-            request.getFirstName(), request.getLastName(), request.getPhoneNumber(),
-            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId) + Constants.AND + Constants.PATIENT_ACTIVE_STATUS);
-        RelatedPerson relatedPersonByNationalId = restApiUtil.getRelatedPerson(String.format(
-            Constants.FHIR_RESOURCE_MEMBER + Constants.IDENTIFIER_PARAM + Constants.VERTICAL_BAR
-                + Constants.STRING_FORMAT_SPECIFIER + Constants.AND + Constants.IDENTIFIER_PARAM
-                + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER,
-            FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue(),
-            FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL, countryId) + Constants.AND + Constants.PATIENT_ACTIVE_STATUS);
-        if (Objects.nonNull(relatedPersonByBasicDetails) && Objects.nonNull(relatedPersonByNationalId)) {
-            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING,
-                relatedPersonByBasicDetails.getIdPart() + Constants.COMMA + relatedPersonByNationalId.getIdPart()));
-            if (Objects.nonNull(encounterBundle.getEntry()) && !encounterBundle.getEntry().isEmpty()) {
-                String memberIdAsString = fhirUtils.getRelatedPersonIdFromEncounter(
-                    fhirUtils.getOldestEncounter(encounterBundle));
-                if (Objects.isNull(memberIdAsString))
-                    return null;
-                relatedPerson = memberIdAsString.equals(relatedPersonByNationalId.getIdPart()) ? relatedPersonByNationalId : relatedPersonByBasicDetails;
-                setScreeningResponse(request, relatedPerson);
-            }
-        } else if (Objects.nonNull(relatedPersonByBasicDetails) || Objects.nonNull(relatedPersonByNationalId)) {
-            relatedPerson = Objects.nonNull(relatedPersonByBasicDetails) ? relatedPersonByBasicDetails : relatedPersonByNationalId;
-            setScreeningResponse(request, relatedPerson);
-        }
-        return Objects.isNull(request.getMemberReference()) || request.getMemberReference().isBlank() ? null : relatedPerson;
-    }
-
-    /**
-     * <p>
-     * This method sets the Screening duplicate validation response.
-     * </p>
-     *
-     * @param request {@link BioDataDTO} - Request data with patient screening details
-     * @param relatedPerson {@link RelatedPerson} - Duplicate record value
-     */
-    private void setScreeningResponse(BioDataDTO request, RelatedPerson relatedPerson) {
-        Map<String, Object> siteDetails = restApiUtil.getSiteDetails(relatedPerson.getPatient().getReference());
-        Organization organization = (Organization) siteDetails.get(FhirConstants.ORGANIZATION);
-        Patient patient = (Patient) siteDetails.get(FhirConstants.PATIENT);
-        String siteName = Objects.nonNull(organization) ? organization.getName() : Constants.EMPTY_STRING;
-        if (Objects.nonNull(patient)) {
-            Logger.logError(ErrorConstants.PATIENT_ALREADY_EXIST);
-            request.setMemberReference(relatedPerson.getIdPart());
-            if (Constants.ENROLLED.equalsIgnoreCase(patient.getIdentifier().stream()
-                    .filter(identifier -> identifier.getSystem()
-                            .equals(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)).toList().getFirst()
-                    .getValue())) {
-                String programIdString = patient.getIdentifier().stream().filter(identifier -> identifier.getSystem()
-                        .equals(FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL)).toList().getFirst().getValue();
-                BioDataDTO.DataDTO programData = new BioDataDTO.DataDTO();
-                programData.setId((Objects.isNull(programIdString) || programIdString.isBlank())
-                        ? Constants.ZERO_LONG
-                        : Long.valueOf(programIdString));
-                request.setProgram(programData);
-                request.setHealthFacilityName(siteName);
-            }
-        }
     }
 
     /**
@@ -512,7 +394,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 && !requestDTO.getReferredReasons().isEmpty()) {
             if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
                 Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
-                        patient.getIdPart()));
+                        Constants.PATIENT_PREFIX + patient.getIdPart()));
                 Bundle serviceRequestBundle = new Bundle();
                 for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
                     ServiceRequest oldServiceRequest = (ServiceRequest) component.getResource();
@@ -1127,13 +1009,13 @@ public class ScreeningServiceImpl implements ScreeningService {
         ScreeningLog screeningLog = new ScreeningLog();
         AtomicReference<Observation> riskObservation = new AtomicReference<>();
         String url = String.format(Constants.GET_MEMBER_ID, requestDTO.getFhirId());
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         String observationUrl = String.format(Constants.SCREENING_SEARCH_PARAM,
                 StringUtil.concatString(MetaCodeConstants.RISK_LEVEL, Constants.COMMA, MetaCodeConstants.PREGNANCY_KEY),
                 StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH,
                         relatedPerson.getIdPart()));
-        Bundle observationBundle = restApiUtil.getBatchRequest(observationUrl);
+        Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(observationUrl);
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();
             if (observation.getCode().getText().equals(MetaCodeConstants.PREGNANCY_KEY) &&
@@ -1229,7 +1111,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 userRef,
                 dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch " + encounterType + " count is: " + url);
-        return restApiUtil.getBatchRequest(url).getTotal();
+        return restApiUtil.getBatchRequestForCurrentUser(url).getTotal();
     }
 
     /**
@@ -1249,7 +1131,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 userRef,
                 dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE));
         Logger.logInfo("The url to fetch ncdmedicalreview count is: " + url);
-        return restApiUtil.getBatchRequest(url).getTotal();
+        return restApiUtil.getBatchRequestForCurrentUser(url).getTotal();
     }
 
     /**

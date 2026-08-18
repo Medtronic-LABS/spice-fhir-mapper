@@ -12,6 +12,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patientpsychology.service.PatientPsychologyService;
 import org.hl7.fhir.r4.model.Annotation;
@@ -20,7 +21,6 @@ import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -28,7 +28,6 @@ import org.springframework.web.client.HttpServerErrorException;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -48,17 +47,18 @@ import static java.util.Objects.nonNull;
 @Service
 public class PatientPsychologyServiceImpl implements PatientPsychologyService {
 
+
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final FhirUtils fhirUtils;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     public PatientPsychologyServiceImpl(RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper
-            , FhirUtils fhirUtils) {
+            , FhirUtils fhirUtils, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
@@ -103,14 +103,10 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         } else {
             throw new Validation(1037);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
-        Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
-
-        response.get(String.valueOf(ResourceType.Encounter));
         PsychologyDTO responseDTO = new PsychologyDTO();
         responseDTO.setMemberReference(request.getMemberReference());
         responseDTO.setPatientVisitId(request.getPatientVisitId());
@@ -130,7 +126,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
                 , FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL.concat(Constants.VERTICAL_BAR)
                         .concat(Constants.OBSERVATION_PSYCHOLOGY_NOTES), FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
                         .concat(Constants.VERTICAL_BAR).concat(Constants.OBSERVATION_PSYCHOLOGY_ASSESSMENT),
-                request.getMemberReference());
+                Constants.RELATED_PERSON.concat(String.valueOf(request.getMemberReference())));
         Bundle bundle = null;
         try {
             bundle = restApiUtil.getBatchRequest(url);
@@ -181,7 +177,8 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
             throw new Validation(1009);
         }
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_OBSERVATION_BY_DERIVED_FROM,
-                request.getId()));
+                StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
+                        String.valueOf(request.getId()))));
         if (Objects.nonNull(bundle) && !CollectionUtils.isEmpty(bundle.getEntry()) &&
                 ResourceType.Observation.equals(bundle.getEntry().getFirst().getResource().getResourceType())) {
             Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
@@ -204,7 +201,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         observation.setStatus(observationStatus);
         fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
                 .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, observation, bundle);
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**

@@ -46,6 +46,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PsychologyDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 
 
@@ -57,6 +58,9 @@ class PatientPsychologyServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private FhirUtils fhirUtils;
@@ -229,6 +233,7 @@ class PatientPsychologyServiceImplTest {
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         assertThrows(Validation.class, () -> {
             psychologyService.savePatientPsychology(request);
@@ -281,6 +286,7 @@ class PatientPsychologyServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         // Mocking the postBatchRequest method to return the valid ResponseEntity
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         // Act
         PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
@@ -389,6 +395,7 @@ class PatientPsychologyServiceImplTest {
                 .thenReturn(new Observation());
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
 
@@ -438,6 +445,7 @@ class PatientPsychologyServiceImplTest {
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
 
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         PsychologyDTO responseDTO = psychologyService.savePatientPsychology(request);
 
         assertNotNull(responseDTO);
@@ -446,6 +454,6 @@ class PatientPsychologyServiceImplTest {
         verify(restApiUtil).getEncounterById("1");
         verify(fhirAssessmentMapper).createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any());
         verify(fhirAssessmentMapper).addObservationToBundle(any(), any(), any());
-        verify(restApiUtil).postBatchRequest(any(), any());
+        verify(fhirBundlePoster).post(any(Bundle.class));
     }
 }

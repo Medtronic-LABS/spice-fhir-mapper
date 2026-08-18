@@ -10,6 +10,7 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServi
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
 import org.hl7.fhir.r4.model.*;
+import org.hl7.fhir.r4.model.Bundle;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,7 +28,7 @@ import static org.mockito.Mockito.*;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.impl.PatientServiceImpl;
@@ -52,7 +53,7 @@ class IccmMedicalReviewServiceImplTest {
     FhirAssessmentMapper fhirAssessmentMapper;
 
     @Mock
-    RestApiUtil restApiUtil;
+    FhirBundlePoster fhirBundlePoster;
 
     @Mock
     HouseholdServiceImpl householdService;
@@ -90,7 +91,7 @@ class IccmMedicalReviewServiceImplTest {
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(new Observation());
         when(fhirAssessmentMapper.createObservationComponent(any())).thenReturn(
                 new Observation.ObservationComponentComponent());
-        when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         Map<String, List<String>> mapValue = new HashMap<>();
         mapValue.put(String.valueOf(ResourceType.Encounter), List.of(TestConstants.PATIENT_ID));
         mapValue.put(String.valueOf(ResourceType.Patient), List.of(TestConstants.PATIENT_ID));

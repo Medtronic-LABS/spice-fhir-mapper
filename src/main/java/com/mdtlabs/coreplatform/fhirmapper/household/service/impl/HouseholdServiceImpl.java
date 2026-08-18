@@ -49,6 +49,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
@@ -66,8 +67,7 @@ import org.slf4j.LoggerFactory;
 @Service
 public class HouseholdServiceImpl implements HouseholdService {
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+
 
     @Value("${app.parallel-household-sub-bundles:false}")
     private boolean parallelHouseholdSubBundles;
@@ -78,13 +78,15 @@ public class HouseholdServiceImpl implements HouseholdService {
     private final FhirAssessmentMapper fhirAssessmentMapper;
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     public HouseholdServiceImpl(AdminServiceApiInterface adminServiceApiInterface,
             SpiceServiceApiInterface spiceServiceApiInterface,
             FhirMapper fhirMapper,
             FhirAssessmentMapper fhirAssessmentMapper,
             FhirUtils fhirUtils,
-            RestApiUtil restApiUtil) {
+            RestApiUtil restApiUtil, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.adminServiceApiInterface = adminServiceApiInterface;
         this.spiceServiceApiInterface = spiceServiceApiInterface;
         this.fhirMapper = fhirMapper;
@@ -113,8 +115,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                 group,
                 bundle,
                 householdDTO.getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -134,7 +135,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.isNull(householdDTO.getId())) {
             householdDTO.setId(getIdFromFhirResponse(fhirResponseDTO, String.valueOf(ResourceType.Group)));
         }
-        Bundle groupBundle = getHouseholdByIds(List.of(householdDTO.getId()));
+        Bundle groupBundle = getHouseholdByIds(List.of(householdDTO.getId()),
+                fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
         Map<String, String> memberMap = new HashMap<>();
         groupBundle.getEntry().forEach(entry -> {
             Group groupRes = (Group) entry.getResource();
@@ -163,7 +165,8 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             List<String> memberIds = householdDTO.getHouseholdMembers().stream().map(HouseholdMemberDTO::getId).toList();
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-            Bundle memberBundle = getHouseholdMemberByIds(memberIds);
+            Bundle memberBundle = getHouseholdMemberByIds(memberIds,
+                    fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
             memberBundle.getEntry().forEach(entry -> {
                 RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
@@ -175,7 +178,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                         StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), id),
                         Bundle.HTTPVerb.PUT, relatedPerson, bundle, householdDTO.getProvenance());
             });
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+            fhirBundlePoster.post(bundle);
         }
     }
 
@@ -204,7 +207,8 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
-            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
+            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()),
+                    fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
             groupValue.getEntry().forEach(entry -> {
                 Group group = (Group) entry.getResource();
                 String memberUrl = StringUtils.isNotBlank(householdMemberDTO.getId()) ? mapMemberToHousehold(householdMemberDTO, bundle) : postBundleHouseholdMember(householdMemberDTO, bundle);
@@ -217,8 +221,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         } else {
             postBundleHouseholdMember(householdMemberDTO, bundle);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -313,7 +316,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return member reference
      */
     private String mapMemberToHousehold(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
-        Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()));
+        Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()),
+                fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
@@ -353,7 +357,8 @@ public class HouseholdServiceImpl implements HouseholdService {
     @Override
     public HouseholdDTO updateHousehold(HouseholdDTO householdDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle groupValue = getHouseholdByIds(List.of(householdDTO.getId()));
+        Bundle groupValue = getHouseholdByIds(List.of(householdDTO.getId()),
+                fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
         groupValue.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
             group = fhirMapper.setGroup(householdDTO, group);
@@ -367,8 +372,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdDTO.getProvenance());
         });
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         constructHouseholdResponse(householdDTO, responseEntity.getBody());
         return householdDTO;
     }
@@ -386,7 +390,8 @@ public class HouseholdServiceImpl implements HouseholdService {
                 if (characteristicComponent.getValue() instanceof Reference) {
                     String valueReference = characteristicComponent.getValueReference().getReference();
                     if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
-                        Bundle locationBundle = getLocationByIds(List.of(fhirUtils.getIdFromReference(valueReference)));
+                        Bundle locationBundle = getLocationByIds(List.of(fhirUtils.getIdFromReference(valueReference)),
+                                fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
                         locationBundle.getEntry().forEach(resource -> {
                             Location location = (Location) resource.getResource();
                             fhirMapper.setLocation(location, householdDTO);
@@ -515,7 +520,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return Bundle Object
      */
     public Bundle getPatientDetailsByPatientId(String id) {
-        return restApiUtil.getBatchRequest(
+        return restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id));
     }
 
@@ -527,7 +532,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param bundle             Bundle object
      */
     private void updatePatient(String id, HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
-        Bundle patientBundle = getPatientDetailsByPatientId(id);
+        Bundle patientBundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id),
+                fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         if (Constants.ZERO < patientBundle.getTotal()) {
             Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
             String practitionerId = Objects.nonNull(householdMemberDTO.getProvenance())
@@ -543,7 +550,8 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdMemberDTO updateHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (StringUtils.isNotBlank(householdMemberDTO.getId()) && Objects.nonNull(householdMemberDTO.getHouseholdId())) {
-            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()));
+            Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()),
+                    fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
             groupValue.getEntry().forEach(entry -> {
                 Group group = (Group) entry.getResource();
                 String memberUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
@@ -555,7 +563,8 @@ public class HouseholdServiceImpl implements HouseholdService {
             });
 
         }
-        Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()));
+        Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()),
+                fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
             fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
@@ -579,8 +588,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdMemberDTO.getProvenance());
         });
-        restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         return householdMemberDTO;
     }
 
@@ -601,8 +609,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param patientId patientId value
      * @return Bundle Object
      */
-    private Bundle getRelatedPersonByPatientId(String system, String patientId) {
-        return restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, system, patientId));
+    private Bundle searchRelatedPersonByIdentifier(String system, String patientId) {
+        return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, system, patientId));
     }
 
     /**
@@ -613,7 +621,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public HouseholdMemberDTO getHouseholdMemberByPatientId(String patientId) {
         List<HouseholdMemberDTO> householdMemberDTOS = fhirMapper.toHouseholdMembers(
-                getRelatedPersonByPatientId(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
+                searchRelatedPersonByIdentifier(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
         if (!Objects.isNull(householdMemberDTOS) && householdMemberDTOS.isEmpty()) {
             throw new DataNotFoundException(1007);
         }
@@ -642,8 +650,19 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return Bundle Object
      */
     private Bundle getHouseholdByIds(List<String> groupIds) {
-        return restApiUtil.getBatchRequest(
+        return restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()));
+    }
+
+    /**
+     * Same as {@link #getHouseholdByIds(List)}, but scoped to {@code districtCode} - for write-path
+     * lookups (household create/update) that already resolved the district from the request's
+     * own provenance, so the read isn't left on the ambient/JOB_USER-fallback {@code _ALL} scope.
+     */
+    private Bundle getHouseholdByIds(List<String> groupIds, String districtCode) {
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, groupIds), groupIds.size()),
+                districtCode);
     }
 
     /**
@@ -653,9 +672,19 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getLocationByIds(List<String> locationIds) {
-        return restApiUtil.getBatchRequest(
+        return restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.GET_LOCATION_PARAMS, String.join(Constants.COMMA, locationIds),
                         locationIds.size()));
+    }
+
+    /**
+     * Same as {@link #getLocationByIds(List)}, but scoped to {@code districtCode}.
+     */
+    private Bundle getLocationByIds(List<String> locationIds, String districtCode) {
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.GET_LOCATION_PARAMS, String.join(Constants.COMMA, locationIds),
+                        locationIds.size()),
+                districtCode);
     }
 
     /**
@@ -665,7 +694,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getDeviceByIds(List<String> deviceIds) {
-        return restApiUtil.getBatchRequest(String.format(Constants.DEVICE_LIST, String.join(Constants.COMMA, deviceIds), deviceIds.size()));
+        return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.DEVICE_LIST, String.join(Constants.COMMA, deviceIds), deviceIds.size()));
     }
 
     /**
@@ -675,7 +704,16 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getHouseholdMemberByIds(List<String> householdMemberIds) {
-        return restApiUtil.getBatchRequest(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()));
+        return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()));
+    }
+
+    /**
+     * Same as {@link #getHouseholdMemberByIds(List)}, but scoped to {@code districtCode}.
+     */
+    private Bundle getHouseholdMemberByIds(List<String> householdMemberIds, String districtCode) {
+        return restApiUtil.getBatchRequest(
+                String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()),
+                districtCode);
     }
 
     /**
@@ -686,7 +724,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public HouseholdMemberDTO getHouseholdMemberById(String id) {
         String url = String.format(Constants.GET_MEMBER_ID, id);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         return bundle.getEntry().isEmpty() ? null : fhirMapper.toHouseholdMember((RelatedPerson) bundle.getEntry().getFirst().getResource());
     }
 
@@ -724,7 +762,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
                     String.join(Constants.COMMA, projections)));
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -759,7 +797,7 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
                     String.join(Constants.COMMA, projections)));
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -800,7 +838,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     String.join(Constants.COMMA, projections)));
         }
         LoggerFactory.getLogger(HouseholdServiceImpl.class).info("url  =========: {}", url);
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     private boolean isVillageScopeSkipRole(String roleName) {
@@ -849,11 +887,11 @@ public class HouseholdServiceImpl implements HouseholdService {
                     currentSyncTime.toInstant().toString()));
         }
 
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
-                .filter(resource -> resource instanceof Observation)
-                .map(resource -> (Observation) resource)
+                .filter(Observation.class::isInstance)
+                .map(Observation.class::cast)
                 .forEach(observation -> observation.getPerformer().stream()
                             .filter(performer -> performer.getReference()
                                     .startsWith(String.valueOf(ResourceType.RelatedPerson)))
@@ -976,7 +1014,9 @@ public class HouseholdServiceImpl implements HouseholdService {
                         }
                     });
                     location.put(householdDTO.getId(), memberLocationIds.getFirst());
-                    device.put(householdDTO.getId(), deviceIds.isEmpty() ? "NA" : deviceIds.getFirst());
+                    if (!deviceIds.isEmpty()) {
+                        device.put(householdDTO.getId(), deviceIds.getFirst());
+                    }
                     householdList.add(householdDTO);
                 });
         householdReference.setLocation(location);
@@ -1155,15 +1195,30 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getHouseHoldByCharacteristicText(String url) {
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
      * {@inheritDoc}
      */
     public RelatedPerson getRelatedPersonByPatientId(String patientId) {
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(
+                String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
+        return extractFirstRelatedPerson(bundle);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public RelatedPerson getRelatedPersonByPatientId(String patientId, String districtCode) {
+        Bundle bundle = restApiUtil.getBatchRequest(
+                String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId),
+                districtCode);
+        return extractFirstRelatedPerson(bundle);
+    }
+
+    private RelatedPerson extractFirstRelatedPerson(Bundle bundle) {
         RelatedPerson relatedPerson = null;
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, patientId));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             relatedPerson = (RelatedPerson) entry.getResource();
         }
@@ -1174,7 +1229,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * {@inheritDoc}
      */
     public int getRelatedPersonCountByHouseholdId(String householdId) {
-        Bundle bundle = restApiUtil.getBatchRequest(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(StringUtil.concatString(String.format(Constants.GET_HOUSEHOLD_MEMBER_PARAMS,
                 FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, householdId)));
         return bundle.getTotal();
     }
@@ -1183,7 +1238,8 @@ public class HouseholdServiceImpl implements HouseholdService {
      * {@inheritDoc}
      */
     public HouseholdMemberDTO updateSignature(RequestDTO request) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, request.getMemberId()));
+        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, request.getMemberId()),
+                fhirBundlePoster.resolveDistrictCode(request.getProvenance().getOrganizationId()));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             throw new DataNotFoundException(1007);
         }
@@ -1196,7 +1252,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, relatedPerson.getIdPart());
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, relatedPerson.getIdPart()),
                 fullUrl, Bundle.HTTPVerb.PUT, relatedPerson, updateBundle, request.getProvenance());
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(updateBundle));
+        fhirBundlePoster.post(updateBundle);
         return getHouseholdMemberById(request.getMemberId());
     }
 
@@ -1231,7 +1287,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
 
-        Bundle patientBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RELATED_PERSONS, String.join(Constants.COMMA, memberIds), Integer.MAX_VALUE));
+        Bundle patientBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_RELATED_PERSONS, String.join(Constants.COMMA, memberIds), Integer.MAX_VALUE));
         List<PatientDTO> patientDTOS = new ArrayList<>();
         Map<String, Patient> patientResourceMap = new HashMap<>();
 
@@ -1276,7 +1332,19 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public RelatedPerson getRelatedPersonById(String id) {
         String url = String.format(Constants.GET_MEMBER_ID, id);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        return bundle.getEntry().isEmpty() ? null : (RelatedPerson) bundle.getEntry().getFirst().getResource();
+    }
+
+    /**
+     * Same as {@link #getRelatedPersonById(String)}, but scoped to {@code districtCode} - for
+     * callers (e.g. the JOB_USER-authenticated offline-sync death/deceased path) that already
+     * resolved the district from the write's own provenance instead of the caller's own ambient
+     * (and here, nonexistent) district.
+     */
+    public RelatedPerson getRelatedPersonById(String id, String districtCode) {
+        String url = String.format(Constants.GET_MEMBER_ID, id);
+        Bundle bundle = restApiUtil.getBatchRequest(url, districtCode);
         return bundle.getEntry().isEmpty() ? null : (RelatedPerson) bundle.getEntry().getFirst().getResource();
     }
 

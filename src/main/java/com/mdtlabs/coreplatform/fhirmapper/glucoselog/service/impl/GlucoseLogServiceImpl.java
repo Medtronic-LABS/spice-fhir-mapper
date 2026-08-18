@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -220,7 +221,8 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                         Constants.COMMA,
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_PATIENT_SYMPTOM)),
-                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, glucoseLogDTO.getEncounterId())
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM,
+                        StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, glucoseLogDTO.getEncounterId()))
         );
         return url;
     }

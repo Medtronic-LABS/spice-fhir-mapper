@@ -37,7 +37,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -74,6 +73,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
@@ -105,6 +105,9 @@ class InvestigationServiceImplTest {
 
     @Mock
     private RestApiUtil restApiUtil;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @Mock
     private FhirUtils fhirUtils;
@@ -154,7 +157,7 @@ class InvestigationServiceImplTest {
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(labTestRequestDTO.getEncounter(), bundle);
         doNothing().when(fhirAssessmentMapper).updateEncounter(labTestRequestDTO.getEncounter(), bundle,
                 null, null);
-        when(restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.DIAGNOSTIC_REPORT_QUERY,
                 labTestDTO.getId()))).thenReturn(bundle);
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.STRING_THREE);
         doNothing().when(fhirUtils).setBundle("Observation/urn:uuid:3", StringUtil.concatString(Constants.FHIR_BASE_URL, TestConstants.STRING_THREE),
@@ -167,6 +170,7 @@ class InvestigationServiceImplTest {
         when(fhirUtils.getFhirBaseUrl()).thenReturn(TestConstants.URL);
         when(restApiUtil.constructRequestEntity(bundle)).thenReturn(any());
         when(restApiUtil.postBatchRequest(TestConstants.URL, any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponseMap);
 
         when(fhirUtils.getIdFromReference(labTestRequestDTO.getEncounter().getId())).thenReturn(TestConstants.STRING_VALUE);
@@ -225,12 +229,12 @@ class InvestigationServiceImplTest {
 
         //when
         TestDataProvider.getStaticMock();
-        when(restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_STATUS, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.DIAGNOSTIC_REPORT_QUERY_WITH_STATUS, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
                 requestDTO.getPatientReference(), String.join(Constants.COMMA,
                         List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS))))).thenReturn(bundle);
         when(fhirUtils.getIdFromReference(diagnosticReport.getPerformer().getFirst().getReference())).thenReturn(TestConstants.STRING_THREE);
         when(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference())).thenReturn(TestConstants.STRING_THREE);
-        when(restApiUtil.getBatchRequest(TestConstants.STRING_THREE)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(TestConstants.STRING_THREE)).thenReturn(bundle);
         when(adminServiceApiInterface.getLabTestCustomizationByName(TestConstants.BEARER_TEST, TestConstants.ADMIN, new SearchRequestDTO(diagnosticReport.getIdentifier().getFirst().getValue(),
                 TestConstants.ONE))).thenReturn(new LabTestCustomizationDTO());
 
@@ -265,7 +269,7 @@ class InvestigationServiceImplTest {
         entry.add(bundleEntryComponent);
         bundle.setEntry(entry);
         ProvenanceDTO provenance = TestDataProvider.getProvenance();
-        String url = "DiagnosticReport?encounter=null&status:not=cancelled";
+        String url = "DiagnosticReport?encounter=Encounter/null&status:not=cancelled";
 
         FhirResponseDTO fhirResponse = TestDataProvider.getFhirResponse(TestConstants.TWO_STR,
                 String.valueOf(ResourceType.RelatedPerson),
@@ -274,19 +278,19 @@ class InvestigationServiceImplTest {
         responseEntity.getBody().setId(TestConstants.STRING_THREE);
         String bundleDto = new String();
         HttpHeaders headers = new HttpHeaders();
-        ReflectionTestUtils.setField(investigationService, "fhirServerUrl", "fhirServerUrl");
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY, TestConstants.STRING_THREE)))
+        when(restApiUtil.getBatchRequest(String.format(Constants.DIAGNOSTIC_REPORT_QUERY, TestConstants.STRING_THREE), null))
                 .thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(url)).thenReturn(TestDataProvider.getEncounterBundle());
-        when(restApiUtil.getBatchRequest("Encounter?_id=null")).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequest(url, null)).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequest("Encounter?_id=null", null)).thenReturn(TestDataProvider.getEncounterBundle());
         doNothing().when(fhirUtils).setBundle(StringUtil.concatString(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT,
                         Constants.FORWARD_SLASH, diagnosticReport.getIdPart()),
                 StringUtil.concatString(Constants.FHIR_BASE_URL, diagnosticReport.getIdPart()),
                 Bundle.HTTPVerb.PUT, diagnosticReport, bundle, provenance);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
 
         //then
         Map<String,String> response = investigationService.removeInvestigation(TestConstants.STRING_THREE, provenance);
@@ -327,10 +331,11 @@ class InvestigationServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, request.getEncounterId())))
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, request.getEncounterId())))
                 .thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.INVESTIGATION_LIST_PARAMS,
-                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, request.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, request.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS))))).thenReturn(bundle);
 
         //then
@@ -365,12 +370,13 @@ class InvestigationServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_INVESTIGATION_ENCOUNTER_QUERY, request.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_INVESTIGATION_ENCOUNTER_QUERY, request.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.INVESTIGATED))))
                 .thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, TestConstants.STRING_THREE))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.INVESTIGATION_LIST_PARAMS,
-                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, request.getPatientReference(),
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_ID_QUERY, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, request.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS))))).thenReturn(bundle);
 
         //then
@@ -404,10 +410,11 @@ class InvestigationServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.INVESTIGATION_LIST_PARAMS,
-                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, TestConstants.PATIENT_REFERENCE,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, TestConstants.PATIENT_REFERENCE),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS))))).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(String.format(Constants.INVESTIGATION_HISTORY, TestConstants.STRING_THREE))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_HISTORY, TestConstants.STRING_THREE))).thenReturn(bundle);
 
         //then
         List<LabTestDTO> response = investigationService.getInvestigationsByEncounter(TestConstants.STRING_THREE, TestConstants.PATIENT_REFERENCE);
@@ -443,9 +450,10 @@ class InvestigationServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
@@ -504,9 +512,10 @@ class InvestigationServiceImplTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
@@ -574,10 +583,11 @@ class InvestigationServiceImplTest {
         fhirResponseDTO.setEntry(entryList);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(commonConverter.setPatientDetails(any(), anyString())).thenReturn(screeningLogRequestDTO);
         when(patientConverter.createPatient(any(), any(), any(),any())).thenReturn(TestDataProvider.getPatient());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
@@ -610,7 +620,7 @@ class InvestigationServiceImplTest {
         requestDTO.setPatientVisitId(TestConstants.STRING_THREE);
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         LabTestHistoryDTO response = investigationService.getNcdInvestigatedDetails(requestDTO);
@@ -626,15 +636,15 @@ class InvestigationServiceImplTest {
         Bundle  investigationHistoryBundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest("Encounter?_sort=-date&subject=Patient/Patient/urn:uuid:null&identifier=nullinvestigation-status|Investigated&_count=9999"))
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?_sort=-date&subject=Patient/Patient/urn:uuid:null&identifier=nullinvestigation-status|Investigated&_count=9999"))
                 .thenReturn(TestDataProvider.getEncounterBundle());
-        when(restApiUtil.getBatchRequest("Encounter?part-of=Encounter/Patient/urn:uuid:null&subject=Patient/Patient/urn:uuid:null&identifier=Investigated&_sort=-_lastUpdated"))
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?part-of=Encounter/Patient/urn:uuid:null&subject=Patient/Patient/urn:uuid:null&identifier=Investigated&_sort=-_lastUpdated"))
                 .thenReturn(TestDataProvider.getEncounterBundle());
-        when(restApiUtil.getBatchRequest("DiagnosticReport?encounter=Encounter/2&_sort=-_id"))
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?encounter=Encounter/2&_sort=-_id"))
                 .thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("Practitioner?_id=Patient/urn:uuid:null")).thenReturn(TestDataProvider.getPractitionerBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("Practitioner?_id=Patient/urn:uuid:null")).thenReturn(TestDataProvider.getPractitionerBundle());
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.PATIENT_REFERENCE);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(investigationHistoryBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(investigationHistoryBundle);
 
         //then
         LabTestHistoryDTO response = investigationService.getNcdInvestigatedDetails(requestDTO);
@@ -651,7 +661,7 @@ class InvestigationServiceImplTest {
         labTestRequestDTO.setLabTests(List.of(labTestDTO, labTestDTO));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
 
         //then
         investigationService.updateInvestigationResult(labTestRequestDTO);
@@ -666,7 +676,7 @@ class InvestigationServiceImplTest {
         labTestRequestDTO.setLabTests(List.of(labTestDTO, labTestDTO));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         //then
         Assertions.assertThrows(DataNotAcceptableException.class ,()->investigationService.updateInvestigationResult(labTestRequestDTO));
@@ -695,7 +705,7 @@ class InvestigationServiceImplTest {
         labTestRequestDTO.setLabTests(Arrays.asList(labTestDTO, labTestDTO));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
 
         //then
         investigationService.updateInvestigationResult(labTestRequestDTO);
@@ -708,7 +718,7 @@ class InvestigationServiceImplTest {
         requestDTO.setId(TestConstants.STRING_THREE);
 
         //when
-        when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
 
         //then
         investigationService.reviewInvestigation(requestDTO);
@@ -720,7 +730,7 @@ class InvestigationServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
 
         //when
-        when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(new Bundle());
 
         //then
         Assertions.assertThrows(BadRequestException.class, ()-> investigationService.reviewInvestigation(requestDTO));
@@ -733,7 +743,7 @@ class InvestigationServiceImplTest {
         requestDTO.setId(TestConstants.STRING_THREE);
 
         //when
-        when(restApiUtil.getBatchRequest("DiagnosticReport?_id=3")).thenReturn(new Bundle().setEntry(new ArrayList<>()));
+        when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(new Bundle().setEntry(new ArrayList<>()));
 
         //then
         Assertions.assertThrows(DataNotAcceptableException.class, ()-> investigationService.reviewInvestigation(requestDTO));
@@ -763,8 +773,8 @@ class InvestigationServiceImplTest {
         userContextDTO.setCountry(country);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("Practitioner?_id=2")).thenReturn(TestDataProvider.getPractitionerBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Practitioner?_id=2")).thenReturn(TestDataProvider.getPractitionerBundle());
         when(fhirUtils.getIdFromReference(any())).thenReturn(TestConstants.TWO_STR);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
 
@@ -781,7 +791,7 @@ class InvestigationServiceImplTest {
         RequestDTO requestDTO = new RequestDTO();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getPractitionerBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getPractitionerBundle());
 
         //then
         int response = investigationService.getLabtestCount(requestDTO);
@@ -798,7 +808,7 @@ class InvestigationServiceImplTest {
 
         //when
         TestDataProvider.getStaticMock();
-        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
             String url = invocation.getArgument(0, String.class);
             if (url.startsWith("Practitioner?")) {
                 return TestDataProvider.getPractitionerBundle();

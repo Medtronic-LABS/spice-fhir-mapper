@@ -44,6 +44,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.pregnancy.PregnancySymptomDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SpiceConverter;
 import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientTreatmentPlanService;
 
@@ -57,14 +58,17 @@ import com.mdtlabs.coreplatform.fhirmapper.patienttreatmentplan.service.PatientT
 @Service
 public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanService {
 
+
     private FhirUtils fhirUtils;
 
     private RestApiUtil restApiUtil;
+    private FhirBundlePoster fhirBundlePoster;
 
     private SpiceConverter spiceConverter;
 
     @Autowired
-    public PatientTreatmentPlanServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, SpiceConverter spiceConverter) {
+    public PatientTreatmentPlanServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, SpiceConverter spiceConverter, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.spiceConverter = spiceConverter;
@@ -93,7 +97,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
         }
         TreatmentPlanResponseDTO response = constructTreatmentPlanRespose(carePlan);
         if (carePlan.hasActivity()) {
-            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactioBundle));
+            fhirBundlePoster.post(transactioBundle);
         }
         return response;
     }
@@ -303,7 +307,8 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      */
     private void createPregnancyFrequecy(TreatmentPlanDTO treatmentPlan, List<FrequencyDTO> frequencyByRisk) {
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_PREGNANCY_DETAILS,
-                treatmentPlan.getMemberReference(), FhirConstants.PREGNANCY));
+                treatmentPlan.getMemberReference(), FhirConstants.PREGNANCY),
+                fhirBundlePoster.resolveDistrictCode(treatmentPlan.getProvenance().getOrganizationId()));
 
         if (!bundle.getEntry().isEmpty()) {
             Observation pregancyObservation = (Observation) bundle.getEntry().getFirst().getResource();
@@ -314,8 +319,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             List<PregnancySymptomDTO> dangerSymptoms = pregnancyAncDTO.getPregnancySymptoms();
 
             boolean isDangerSymptom = !Objects.isNull(dangerSymptoms) && !dangerSymptoms.isEmpty()
-                    && (!(dangerSymptoms.size() == 1 && dangerSymptoms.getFirst().getName().equals(Constants.NO_SYMPTOMS)))
-            ? Boolean.TRUE: Boolean.FALSE;
+                    && (!(dangerSymptoms.size() == 1 && dangerSymptoms.getFirst().getName().equals(Constants.NO_SYMPTOMS)));
 
             if (Objects.nonNull(lastMenstrualDate)) {
                 int gestationalWeeks = DateUtil.getWeeks(lastMenstrualDate);
@@ -353,7 +357,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
     public void updateTreatmentPlanData(TreatmentPlanDTO treatmentplan) {
         Bundle transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
         
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_BY_ID, treatmentplan.getCarePlanId()));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_CAREPLAN_BY_ID, treatmentplan.getCarePlanId()));
         if (!bundle.getEntry().isEmpty()) {
             CarePlan carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
             carePlan.setStatus(CarePlanStatus.COMPLETED);
@@ -388,7 +392,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             List<FrequencyDTO> frequencies = treatmentplan.getMedicalReviewFrequncies();
             createCarePlan(frequencies, transactionBundle, treatmentplan, false);      
         }
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        fhirBundlePoster.post(transactionBundle);
     }
 
     /**
@@ -407,7 +411,9 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             isBundleSave = true;
         }
         Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_APPOINTMENT_BY_RELATED_PERSON_ID,
-                Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), memberRef));
+                Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType),
+                StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, memberRef)),
+                fhirBundlePoster.resolveDistrictCode(provenance.getOrganizationId()));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             appointmentDate = nextVisitDate;
             createAppointment(Constants.FREQUNCY_TYPE_VALUE_MAP.get(assessmentType), nextVisitDate, memberRef, patientRef, transactionBundle, provenance);
@@ -423,7 +429,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
             }
         }
         if (isBundleSave) {
-            restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+            fhirBundlePoster.post(transactionBundle);
         }
         return appointmentDate;
     }
@@ -483,7 +489,7 @@ public class PatientTreatmentPlanServiceImpl implements PatientTreatmentPlanServ
      */
     public CarePlan getCarePlanForPatient(String memeberReference) {
         CarePlan carePlan = null;
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_CAREPLAN_PLAN_MEMBER, memeberReference));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_CAREPLAN_PLAN_MEMBER, memeberReference));
         if (!bundle.getEntry().isEmpty()) {
             carePlan = (CarePlan) bundle.getEntry().getFirst().getResource();
         }

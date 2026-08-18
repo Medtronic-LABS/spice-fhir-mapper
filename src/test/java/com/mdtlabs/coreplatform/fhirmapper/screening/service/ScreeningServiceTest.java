@@ -16,6 +16,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.AfterEach;
@@ -32,7 +33,6 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,6 +62,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -82,6 +83,9 @@ class ScreeningServiceTest {
     FhirUtils fhirUtils;
     @Mock
     RestApiUtil restApiUtil;
+
+    @Mock
+    FhirBundlePoster fhirBundlePoster;
     @Mock
     RelatedPersonConverter relatedPersonConverter;
     @Mock
@@ -182,7 +186,6 @@ class ScreeningServiceTest {
         serviceRequestBundle.addEntry().setResource(new ServiceRequest());
 
         // set
-        ReflectionTestUtils.setField(screeningServiceImpl,fhirServerUrl, fhirServerUrl);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
         when(fhirUtils.setCodes(anyString())).thenReturn(TestDataProvider.getCodeableConceptTest());
         when(locationConverter.createLocation(anyString(), anyString(), anyString())).thenReturn(location);
@@ -199,9 +202,10 @@ class ScreeningServiceTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(httpEntity);
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseDTOResponseEntity);
         when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
-        when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
-        when(restApiUtil.getBatchRequest("ServiceRequest?subject=2&status=active&_sort=-_lastUpdated")).thenReturn(serviceRequestBundle);
+        when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Location), List.of(TestConstants.TWO_STR)));
+        when(restApiUtil.getBatchRequest("ServiceRequest?subject=Patient/2&status=active&_sort=-_lastUpdated")).thenReturn(serviceRequestBundle);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
 
         //then
@@ -246,7 +250,6 @@ class ScreeningServiceTest {
         String fhirServerUrl = TestConstants.FHIR_SERVER_URL;
         HttpEntity httpEntity = new HttpEntity<>(bundle, new HttpHeaders());
         ResponseEntity<FhirResponseDTO> responseDTOResponseEntity = new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK);
-        ReflectionTestUtils.setField(screeningServiceImpl,fhirServerUrl, fhirServerUrl);
         Map<String, Object> siteDetails = new HashMap<>();
         Patient patientObject = TestDataProvider.getFhirPatient();
         patientObject.setId(TestConstants.TWO_STR);
@@ -282,8 +285,9 @@ class ScreeningServiceTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(httpEntity);
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseDTOResponseEntity);
         when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
-        when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(new HashMap<>());
+        when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Location), List.of(TestConstants.TWO_STR)));
         when(restApiUtil.getSiteDetails(anyString())).thenReturn(siteDetails);
         when(commonConverter.createSuicideScreenerObservation(any(), any())).thenReturn(substanceAbuseObservation);
         TestDataProvider.getStaticMock();
@@ -307,7 +311,7 @@ class ScreeningServiceTest {
         userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.TODAY);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
@@ -331,7 +335,7 @@ class ScreeningServiceTest {
         userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.YESTERDAY);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
         DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
@@ -354,7 +358,7 @@ class ScreeningServiceTest {
         userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.THIS_WEEK);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
@@ -378,7 +382,7 @@ class ScreeningServiceTest {
         userContextDTO.getTimezone().setOffset("TimeZone");
         requestDTO.setUserId("user123");
         requestDTO.setSortField(Constants.THIS_MONTH);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
@@ -414,7 +418,7 @@ class ScreeningServiceTest {
         requestDTO.setCustomDate(Map.of(
                 Constants.START_DATE, new Date(),
                 Constants.END_DATE, new Date()));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(getSampleBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
 
@@ -437,9 +441,9 @@ class ScreeningServiceTest {
         requestDTO.setCustomDate(Map.of(
                 Constants.START_DATE, new Date(),
                 Constants.END_DATE, new Date()));
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
                 .thenThrow(new RuntimeException("fhir down"));
-        when(restApiUtil.getBatchRequest(argThat(url -> url != null && !url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && !url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE))))
                 .thenReturn(getSampleBundle());
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
         dateUtil.when(()-> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
@@ -526,8 +530,8 @@ class ScreeningServiceTest {
         String url = "Observation?code:text=riskLevel,pregnancy&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-_lastUpdated";
 
         //when
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=null")).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(url)).thenReturn(observationBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(observationBundle);
 
         //then
         ScreeningLog response = screeningServiceImpl.getScreeningLog(screeningLogRequestDTO);

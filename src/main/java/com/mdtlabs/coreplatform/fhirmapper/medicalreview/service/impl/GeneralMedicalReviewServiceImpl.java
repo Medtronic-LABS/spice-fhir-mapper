@@ -25,7 +25,6 @@ import org.hl7.fhir.r4.model.PaymentNotice;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
@@ -55,6 +54,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
@@ -77,11 +77,13 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewService {
 
+
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final PatientService patientService;
 
@@ -99,17 +101,12 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
 
     private final SpiceConverter spiceConverter;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
-
-    @Value("${app.tb-confirmation-lab-test-id}")
-    private String tbConfirmationLabTestId;
-
     public GeneralMedicalReviewServiceImpl(FhirAssessmentMapper fhirAssessmentMapper, FhirUtils fhirUtils,
                                            PatientService patientService, HouseholdService householdService,
                                            PrescriptionRequestService prescriptionService, PatientStatusConverter patientStatusConverter,
                                            CommonConverter commonConverter, PatientConverter patientConverter, RestApiUtil restApiUtil,
-                                           InvestigationService investigationService, SpiceConverter spiceConverter) {
+                                           InvestigationService investigationService, SpiceConverter spiceConverter, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.patientService = patientService;
@@ -145,7 +142,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Observation presentingComplains = fhirAssessmentMapper.createSignsObservation(generalMedicalReviewDTO.getPresentingComplaints(), generalMedicalReviewDTO.getEncounter(),
                 Constants.PRESENTING_COMPLAINTS, generalMedicalReviewDTO.getPresentingComplaintsNotes());
         if (!Objects.isNull(presentingComplains)) {
-            String presentingComplainsRef = fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
+            fhirAssessmentMapper.addObservationToBundle(presentingComplains, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
 
@@ -153,7 +150,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 generalMedicalReviewDTO.getEncounter(),
                 Constants.SYSTEMIC_EXAMINATIONS, generalMedicalReviewDTO.getSystemicExaminationsNotes());
         if (!Objects.isNull(systemicExamination)) {
-            String systemicExaminationRef = fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
+            fhirAssessmentMapper.addObservationToBundle(systemicExamination, bundle,
                     generalMedicalReviewDTO.getEncounter().getProvenance());
         }
 
@@ -163,8 +160,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 observation,
                 bundle,
                 generalMedicalReviewDTO.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -376,7 +372,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         } else {
             processReferralTickets(summaryDTO, bundle);
         }
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         return summaryDTO;
     }
 
@@ -771,8 +767,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
             Condition confirmedMentalCondition = commonConverter.getConfirmDiagnosis(patientStatusDto.getPatientReference(), Constants.MENTAL_HEALTH);
             commonConverter.updateMentalHealthKnownStatus(patientStatusDto, bundle, confirmedMentalCondition, Objects.nonNull(confirmedMentalCondition));
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         if (Objects.isNull(patientStatusDto.getPatientReference())) {
             if (Objects.isNull(responseEntity.getBody())) {
@@ -917,7 +912,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                     .filter(type -> !requestedNcdTypes.contains(type))
                     .forEach(type -> retireLegacyPatientStatusCondition(confirmDiagnosisDTO, type, bundle, uuid));
         }
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -1115,8 +1110,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                         }
                     }
                 }
-                ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                        restApiUtil.constructRequestEntity(postBundle));
+                ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(postBundle);
                 isUpdated = responseEntity.getStatusCode().equals(HttpStatus.OK);
             }
         }
@@ -1136,7 +1130,8 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         if (Constants.LIFESTYLE_REVIEW_STATUS.equals(request.getMenuName())) {
             url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER, Constants.AMENDED,
                     FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
-                            + Constants.OBSERVATION_NUTRITION_LIFESTYLE, request.getPatientReference());
+                            + Constants.OBSERVATION_NUTRITION_LIFESTYLE,
+                    Constants.PATIENT.concat(Constants.FORWARD_SLASH).concat(request.getPatientReference()));
 
         } else if (Constants.PSYCHOLOGICAL_REVIEW_STATUS.equals(request.getMenuName())) {
             url = String.format(Constants.GET_OBSERVATION_BY_IDENTIFIER, Constants.PRELIMINARY,

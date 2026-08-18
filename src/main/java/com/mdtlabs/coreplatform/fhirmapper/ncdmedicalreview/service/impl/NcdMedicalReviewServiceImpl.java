@@ -56,17 +56,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewMetaDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalReviewRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDMedicalReviewDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdMedicalReviewResponse;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientObservationDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientStatusDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientStatusConverter;
-import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewEncounterResolver;
 import com.mdtlabs.coreplatform.fhirmapper.ncdmedicalreview.service.NcdMedicalReviewService;
@@ -85,9 +82,11 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @Service
 public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
+
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -95,13 +94,9 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     private final PatientConverter patientConverter;
 
-    private final CommonConverter commonConverter;
-
     private final PatientStatusConverter patientStatusConverter;
 
     private final PatientVisitService patientVisitService;
-
-    private final VitalSignsConverter vitalSignsConverter;
 
     private final PatientTreatmentPlanService patientTreatmentPlanService;
 
@@ -115,20 +110,19 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
     @Autowired
     public NcdMedicalReviewServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil, FhirAssessmentMapper fhirAssessmentMapper, RedRiskService redRiskService,
-                                       PatientConverter patientConverter, CommonConverter commonConverter, PatientStatusConverter patientStatusConverter,
-                                       PatientVisitService patientVisitService, VitalSignsConverter vitalSignsConverter,
+                                       PatientConverter patientConverter, PatientStatusConverter patientStatusConverter,
+                                       PatientVisitService patientVisitService,
                                        PatientTreatmentPlanService patientTreatmentPlanService, PatientService patientService,
                                        PrescriptionRequestService prescriptionRequestService, FhirMapper fhirMapper,
-                                       NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver) {
+                                       NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.redRiskService = redRiskService;
         this.patientConverter = patientConverter;
-        this.commonConverter = commonConverter;
         this.patientStatusConverter = patientStatusConverter;
         this.patientVisitService = patientVisitService;
-        this.vitalSignsConverter = vitalSignsConverter;
         this.patientTreatmentPlanService = patientTreatmentPlanService;
         this.patientService = patientService;
         this.prescriptionRequestService = prescriptionRequestService;
@@ -136,14 +130,10 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         this.ncdMedicalReviewEncounterResolver = ncdMedicalReviewEncounterResolver;
     }
 
-    private static final String GET_PATIENT_BY_ID = "Patient?_id=%s";
-    private static final String GET_PATIENT_BY_ID_WITH_RELATED_PERSON = "Patient?_id=%s&_include=Patient:link";
     private static final String GET_RELATED_PERSON_BY_ID_WITH_PATIENT = "RelatedPerson?_id=%s&_include=RelatedPerson:patient";
     private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
-    private static final String GET_PATIENT_ASSESSMENT = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_include=Observation:derived-from";
     private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything?_count=9999999";
-    private static final String GET_RELATED_PERSON = "RelatedPerson?_id=%s";
     private static final String GET_LIFESTYLE_DETAILS = "Observation?identifier=%s|%s&subject=Patient/%s";
 
     /**
@@ -185,7 +175,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
                     Bundle.HTTPVerb.PUT, encounter, transactionBundle, request.getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(transactionBundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(transactionBundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
@@ -664,49 +654,6 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
 
 
     /**
-     * Gets patient assessment details.
-     * 
-     * @param memberReference
-     * @return PatientObservationDetails
-     */
-    private PatientObservationDetails getPatientAssessmentDetails(String memberReference, Patient patient) {
-        Bundle patientObservationBundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_ASSESSMENT,
-                FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_VITAL_SIGNS, memberReference));
-        PatientObservationDetails patientObservationDetails = new PatientObservationDetails();
-        if (!patientObservationBundle.getEntry().isEmpty()) {
-            for (BundleEntryComponent entryComponent : patientObservationBundle.getEntry()) {
-                if (entryComponent.getResource() instanceof Observation) {
-                    Observation observation = (Observation) entryComponent.getResource();
-                    if (MetaCodeConstants.OBSERVATION_BP_LOG.equals(observation.getCode().getText())) {
-                        observation.getComponent().stream().forEach(component -> {
-                            if (MetaCodeConstants.AVERAGE_DIASTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())) {
-                                patientObservationDetails.setAvgDiastolic(component.getValueQuantity().getValue().doubleValue());
-                            } else if (MetaCodeConstants.AVERAGE_SYSTOLIC_BLOOD_PRESSURE.equals(component.getCode().getText())) {
-                                patientObservationDetails.setAvgSystolic(component.getValueQuantity().getValue().doubleValue());
-                            }
-                        });
-                    } else if (MetaCodeConstants.HEIGHT_KEY.equals(observation.getCode().getText())) {
-                        patientObservationDetails.setHeight(observation.getValueQuantity().getValue().doubleValue());
-                    } else if (MetaCodeConstants.WEIGHT_KEY.equals(observation.getCode().getText())) {
-                        patientObservationDetails.setWeight(observation.getValueQuantity().getValue().doubleValue());
-                    } else if (MetaCodeConstants.BMI_KEY.equals(observation.getCode().getText())) {
-                        patientObservationDetails.setBmi(observation.getValueQuantity().getValue().doubleValue());
-                    } else if (MetaCodeConstants.BLOOD_GLUCOSE_KEY.equals(observation.getCode().getText())) {
-                        if (Objects.nonNull(observation.getValueQuantity())
-                                && Objects.nonNull(observation.getValueQuantity().getValue())) {
-                            patientObservationDetails.setGlucoseValue(observation.getValueQuantity().getValue().doubleValue());
-                            patientObservationDetails.setGlucoseType(observation.getCode().getCodingFirstRep().getDisplay());
-                        }
-                    } 
-                }
-
-            }
-        }
-        patientObservationDetails.setGender(patient.getGenderElement().toString());
-        return patientObservationDetails;
-    }
-
-    /**
      * Gets NCD medical review summary.
      * 
      * @param request
@@ -807,62 +754,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     }
 
     /**
-     * <p>
-     * Creates patient red risk observation based on given risk level
-     * </p>
-     * 
-     * @param riskLevel   The patient red risk level
-     * @param request     The NCDMedicalReviewDTO entity
-     * @param bundle      Fhir bundle entity
-     */
-    private void createRedRiskObservation(String riskLevel, NCDMedicalReviewDTO request, Bundle bundle) {
-        Observation riskObservation = commonConverter.createRiskLevelObservation(riskLevel,
-                null, request.getMemberReference());
-
-        if (Objects.nonNull(request.getPatientReference())) {
-            riskObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient,
-                    request.getPatientReference()));
-        }
-        if (Objects.nonNull(request.getEncounterReference())) {
-            riskObservation.setEncounter(fhirUtils.getReferenceUrl(ResourceType.Encounter,
-                    request.getEncounterReference()));
-        }
-        commonConverter.setObservationDetailsInBundle(bundle, riskObservation,
-                FhirConstants.RED_RISK_OBSERVATION_IDENTIFIER_URL, request.getProvenance());
-        Observation vitalSignsObservation =
-                createVitalSignsObservation(bundle, request.getMemberReference(), riskObservation);
-        if (Objects.nonNull(vitalSignsObservation)
-                && Objects.nonNull(request.getPatientReference())) {
-            vitalSignsObservation.setSubject(fhirUtils.getReferenceUrl(ResourceType.Patient,
-                    request.getPatientReference()));
-        }
-        commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
-                FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, request.getProvenance());
-    }
-
-    /**
-     * <p>
-     * Create patient vital signs observation based on given red risk details
-     * </p>
      *
-     * @param bundle                      The FHIR bundle entity
-     * @param memberReference             The FHIR RelatedPerson reference
-     * @param redRiskObservation          The Observation entity
-     * @return Converted FHIR Observation entity.
-     */
-    private Observation createVitalSignsObservation(Bundle bundle, String memberReference,
-                                                    Observation redRiskObservation) {
-        VitalSignsDTO vitalSignsDTO = new VitalSignsDTO();
-        vitalSignsDTO.setRelatedPersonId(memberReference);
-        vitalSignsDTO.setRedRiskObservation(redRiskObservation);
-        Observation observation = vitalSignsConverter
-                .createOrUpdateVitalSigns(vitalSignsDTO, bundle);
-        commonConverter.setObservationText(observation, FhirConstants.VITAL_SIGNS);
-        return observation;
-    }
-
-    /**
-     * 
      * @param patientReference
      * @return
      */
@@ -940,7 +832,8 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     public List<String> getEncounterIdsByVisit(String encounterId) {
         List<String> encounterIds = new ArrayList<>();
-        Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF, encounterId));
+        Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF,
+                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounterId)));
         if (!bundleEncounters.getEntry().isEmpty()) {
             bundleEncounters.getEntry().forEach(resource -> {
                 if (resource.getResource() instanceof Encounter) {

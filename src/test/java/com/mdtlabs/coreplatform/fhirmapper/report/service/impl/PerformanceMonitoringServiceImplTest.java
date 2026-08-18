@@ -6,6 +6,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
@@ -57,17 +58,20 @@ public class PerformanceMonitoringServiceImplTest {
                 .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(village))).toList();
 
+        String practitionerReferences = filterRequestDTO.getFhirIds().stream()
+                .map(Constants.USER_PRACTIONER::concat)
+                .collect(Collectors.joining(Constants.COMMA));
         String urlHouseHoldMember = String.format(Constants.PERFORMANCE_QUERY_HOUSEHOLD_MEMBER,
-                String.join(Constants.COMMA, filterRequestDTO.getFhirIds()),
+                practitionerReferences,
                 String.join(Constants.COMMA, villageIdentifiers));
         String urlEncounter = String.format(Constants.PERFORMANCE_QUERY_ENCOUNTER,
-                String.join(Constants.COMMA, filterRequestDTO.getFhirIds()),
+                practitionerReferences,
                 String.join(Constants.COMMA, villageIdentifiers));
         String urlHouseHold = String.format(Constants.PERFORMANCE_QUERY_GROUP,
-                String.join(Constants.COMMA, filterRequestDTO.getFhirIds()),
+                practitionerReferences,
                 String.join(Constants.COMMA, villageIdentifiers));
         String urlPatientStatus = String.format(Constants.PERFORMANCE_QUERY_SERVICE_REQUEST,
-                String.join(Constants.COMMA, filterRequestDTO.getFhirIds()),
+                practitionerReferences,
                 String.join(Constants.COMMA, filterRequestDTO.getVillageIds()));
 
         Bundle bundle = new Bundle();

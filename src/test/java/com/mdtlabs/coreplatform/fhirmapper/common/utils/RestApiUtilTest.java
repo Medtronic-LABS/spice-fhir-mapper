@@ -24,10 +24,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import org.junit.jupiter.api.AfterEach;
 
 /**
  * <p>
@@ -56,6 +60,11 @@ public class RestApiUtilTest {
         ReflectionTestUtils.setField(restApiUtil, "inFlightLimiter", new Semaphore(80));
     }
 
+    @AfterEach
+    void tearDown() {
+        UserContextHolder.clear();
+    }
+
     @Test
     void postBatchRequest() {
         ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
@@ -65,6 +74,57 @@ public class RestApiUtilTest {
                 .thenReturn(new ResponseEntity<FhirResponseDTO>(HttpStatus.OK));
         ResponseEntity<FhirResponseDTO> response = restApiUtil.postBatchRequest(TestConstants.FHIR_SERVER_URL, requestEntity);
         assertNotNull(response);
+    }
+
+    @Test
+    void getReadBaseUrl_partitionModeDisabled_returnsPlainBaseUrl() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/", restApiUtil.getReadBaseUrl());
+    }
+
+    @Test
+    void getReadBaseUrl_partitionModeEnabled_insertsAllPartitionsTenant() {
+        // "_ALL" is HAPI's literal for cross-partition search under RequestTenantPartitionInterceptor
+        // - verified against a live partitioned server (UHIS-1882/UHIS-1883). Never use it for writes.
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/_ALL/", restApiUtil.getReadBaseUrl());
+    }
+
+    @Test
+    void getReadBaseUrl_partitionModeEnabled_baseWithoutTrailingSlashStillGetsExactlyOneSeparator() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/_ALL/", restApiUtil.getReadBaseUrl());
+    }
+
+    @Test
+    void getReadBaseUrlWithDistrict_partitionModeDisabled_returnsPlainBaseUrl() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/", restApiUtil.getReadBaseUrl("52"));
+    }
+
+    @Test
+    void getReadBaseUrlWithDistrict_partitionModeEnabled_blankDistrictFallsBackToAllPartitions() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/_ALL/", restApiUtil.getReadBaseUrl(null));
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/_ALL/", restApiUtil.getReadBaseUrl("  "));
+    }
+
+    @Test
+    void getReadBaseUrlWithDistrict_partitionModeEnabled_usesGivenDistrict() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+
+        org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/52/", restApiUtil.getReadBaseUrl("52"));
     }
 
     @Test
@@ -88,6 +148,93 @@ public class RestApiUtilTest {
         Bundle response = restApiUtil.getBatchRequest("Observation?_count=1");
         assertNotNull(response);
         TestDataProvider.cleanUp();
+    }
+
+    @Test
+    void getBatchRequestWithDistrict_scopesRequestUriToDistrict() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        Bundle response = restApiUtil.getBatchRequest("Observation?_count=1", "52");
+        assertNotNull(response);
+        org.mockito.Mockito.verify(restTemplate).exchange(
+                org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/Observation?_count=1"),
+                any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        TestDataProvider.cleanUp();
+    }
+
+    /**
+     * {@code getBatchRequestForCurrentUser} depends only on {@link CommonUtil} (request headers)
+     * and the real (non-mocked) {@link UserContextHolder} ThreadLocal - deliberately not using
+     * {@link TestDataProvider}'s shared {@code MockedStatic<UserContextHolder>} fixture here,
+     * since that always returns a fixed, non-district-scoped user and would mask exactly the
+     * behavior under test.
+     */
+    private org.mockito.MockedStatic<CommonUtil> mockCommonUtilHeaders() {
+        org.mockito.MockedStatic<CommonUtil> commonUtil = org.mockito.Mockito.mockStatic(CommonUtil.class);
+        commonUtil.when(CommonUtil::getClient).thenReturn(TestConstants.ADMIN);
+        commonUtil.when(CommonUtil::getAuthToken).thenReturn(TestConstants.BEARER_TEST);
+        return commonUtil;
+    }
+
+    @Test
+    void getBatchRequestForCurrentUser_userHasDistrictCode_scopesRequestUriToItsDistrict() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("52");
+        UserContextHolder.setUserDto(userDto);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+            Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
+            assertNotNull(response);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/Observation?_count=1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
+    }
+
+    @Test
+    void getBatchRequestForCurrentUser_noUserContext_fallsBackToAllPartitions() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+            Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
+            assertNotNull(response);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/_ALL/Observation?_count=1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
+    }
+
+    @Test
+    void getBatchRequestForCurrentUser_userHasNoDistrictCode_fallsBackToAllPartitions() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextHolder.setUserDto(new UserContextDTO());
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+            Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
+            assertNotNull(response);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/_ALL/Observation?_count=1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
     }
 
 }

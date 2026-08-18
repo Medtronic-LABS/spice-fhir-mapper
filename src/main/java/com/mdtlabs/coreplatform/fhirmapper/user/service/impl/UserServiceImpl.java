@@ -13,17 +13,16 @@ import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Organization;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
-import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 
 /**
@@ -38,14 +37,15 @@ import com.mdtlabs.coreplatform.fhirmapper.user.service.UserService;
 @Service
 public class UserServiceImpl implements UserService {
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+    private final FhirBundlePoster fhirBundlePoster;
+
 
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
 
-    public UserServiceImpl(FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+    public UserServiceImpl(FhirBundlePoster fhirBundlePoster, FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
     }
@@ -66,8 +66,7 @@ public class UserServiceImpl implements UserService {
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, mapPractitioner(practitioner, userDTO), bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         userDTO.setFhirId(response.get(String.valueOf(ResourceType.Practitioner)).get(Constants.ZERO));
@@ -92,8 +91,7 @@ public class UserServiceImpl implements UserService {
                         .concat(Constants.FHIR_BASE_URL)
                         .concat(uuid);
         fhirUtils.setBundle(url, fullUrl, Bundle.HTTPVerb.POST, mapOrganization(organization, healthFacilityRequestDTO), bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         Map<String, List<String>> response = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
         healthFacilityRequestDTO.setFhirId(response.get(String.valueOf(ResourceType.Organization)).get(Constants.ZERO));
@@ -152,8 +150,7 @@ public class UserServiceImpl implements UserService {
                 String.valueOf(ResourceType.Practitioner).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(practitioner.getId()));
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, mapPractitioner(practitioner, userRequestDTO), bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         return userRequestDTO;
     }
 
@@ -167,8 +164,7 @@ public class UserServiceImpl implements UserService {
                 String.valueOf(ResourceType.Organization).concat(Constants.FORWARD_SLASH)
                         .concat(fhirUtils.getIdFromHistoryUrl(organization.getId()));
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, mapOrganization(organization, healthFacilityRequestDTO), bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
         return healthFacilityRequestDTO;
     }
 
@@ -183,7 +179,7 @@ public class UserServiceImpl implements UserService {
                         .concat(practitioner.getIdPart());
         practitioner.setActive(Boolean.FALSE);
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, practitioner, bundle);
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -197,7 +193,7 @@ public class UserServiceImpl implements UserService {
                         .concat(fhirUtils.getIdFromHistoryUrl(organization.getId()));
         organization.setActive(Boolean.FALSE);
         fhirUtils.setBundle(url, Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, organization, bundle);
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
     }
 
     /**
@@ -301,7 +297,7 @@ public class UserServiceImpl implements UserService {
             });
         }
 
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+        fhirBundlePoster.post(requestBundle);
     }
 
     /**
@@ -322,7 +318,7 @@ public class UserServiceImpl implements UserService {
             });
         }
 
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+        fhirBundlePoster.post(requestBundle);
     }
 
     /**
@@ -343,7 +339,7 @@ public class UserServiceImpl implements UserService {
             });
         }
 
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(requestBundle));
+        fhirBundlePoster.post(requestBundle);
     }
 
 }

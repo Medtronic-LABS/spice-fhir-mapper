@@ -457,6 +457,17 @@ public interface PatientService {
     String checkTbPatient(String patientReference);
 
     /**
+     * Same as {@link #checkTbPatient(String)}, but scoped to {@code districtCode} - for callers
+     * whose own ambient user context has no resolvable district (e.g. the offline-sync JOB_USER
+     * account), but who already resolved one from the write's own provenance.
+     *
+     * @param patientReference
+     * @param districtCode the FHIR partition to scope the read to
+     * @return String
+     */
+    String checkTbPatient(String patientReference, String districtCode);
+
+    /**
      * Confirm TB investigation link
      *
      * @param patientReference

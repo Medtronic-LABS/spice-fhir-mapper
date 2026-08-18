@@ -24,7 +24,6 @@ import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Location;
 import org.hl7.fhir.r4.model.MedicationDispense;
-import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Observation.ObservationComponentComponent;
 import org.hl7.fhir.r4.model.Patient;
@@ -93,6 +92,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.TreatmentPlanResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -133,11 +133,13 @@ import com.mdtlabs.coreplatform.fhirmapper.immunisation.service.ImmunisationServ
 @Service
 public class AssessmentServiceImpl implements AssessmentService {
 
+
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
 
     private final MentalHealthService mentalHealthService;
 
@@ -147,8 +149,6 @@ public class AssessmentServiceImpl implements AssessmentService {
 
     private final MedicalReviewPregnancyANCService medicalReviewANCService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     @Value("${app.smart-anc}")
     private Boolean isSmartAnc;
@@ -183,7 +183,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                                  SpiceServiceApiInterface spiceServiceApiInterface, SpiceConverter spiceConverter,
                                  MedicalReviewPregnancyANCService medicalReviewANCService, TbMedicalReviewService tbMedicalReviewService,
                                  NcdMedicalReviewEncounterResolver ncdMedicalReviewEncounterResolver,
-                                 ImmunisationService immunisationService) {
+                                 ImmunisationService immunisationService, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.fhirUtils = fhirUtils;
         this.restApiUtil = restApiUtil;
@@ -234,8 +235,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.getEncounter().setId(encounterId);
             createAssessment(assessmentDTO, bundle);
             applyGeneralInformationIfApplicable(assessmentDTO, bundle, encounterId);
-            ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                    restApiUtil.constructRequestEntity(bundle));
+            ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
             if (Objects.isNull(responseEntity.getBody())) {
                 throw new Validation(1006);
             }
@@ -246,12 +246,12 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Logger.logInfo(String.format("Assessment create: type=%s, encounterId=%s, observation FHIR IDs=%s",
                         assessmentDTO.getAssessmentType(), assessmentDTO.getId(), observationIds));
             }
-            applySmartAncContactDetailsIfNeeded(assessmentDTO);
+            applySmartAncContactDetailsIfNeeded(assessmentDTO, bundle);
         }
         return assessmentDTO;
     }
 
-    private void applySmartAncContactDetailsIfNeeded(AssessmentDTO assessmentDTO) {
+    private void applySmartAncContactDetailsIfNeeded(AssessmentDTO assessmentDTO, Bundle bundle) {
         if (!Boolean.TRUE.equals(isSmartAnc) || !Constants.ANC.equals(assessmentDTO.getAssessmentType())) {
             return;
         }
@@ -262,7 +262,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         try {
             assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
                     cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
-                            CommonUtil.getClient()).getBody()));
+                            CommonUtil.getClient(), fhirBundlePoster.resolveDistrictCode(bundle)).getBody()));
         } catch (JsonProcessingException e) {
             throw new ServicesException(1005);
         }
@@ -321,9 +321,10 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, assessmentDTO.getMemberReference());
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
-        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         ProvenanceDTO provenanceDTO = assessmentDTO.getEncounter().getProvenance();
+        String districtCode = fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId());
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url, districtCode);
+        RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         provenanceDTO.setModifiedDate(assessmentDTO.getAssessmentTakenOn());
         fhirUtils.initiateCodesMap();
         Patient patient = null;
@@ -333,7 +334,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));
         } else {
             patient = restApiUtil.getPatientById(
-                    StringUtil.concatString(fhirServerUrl, FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                             assessmentDTO.getPatientReference()));
         }
 
@@ -479,8 +480,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             commonConverter.setObservationDetailsInBundle(bundle, vitalSignsObservation,
                     FhirConstants.VITAL_SIGNS_IDENTIFIER_URL, provenanceDTO);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         setResourceIds(assessmentDTO, responseEntity, relatedPerson, patient);
         if (!assessmentDTO.isOldRecord()) {
             createProvisionalTreatmentPlan(assessmentDTO);
@@ -503,7 +503,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         Condition condition = new Condition();
         boolean isConditionExists = Boolean.FALSE;
         String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, relatedPerson.getIdPart());
-        Bundle conditionBundle = restApiUtil.getBatchRequest(url);
+        Bundle conditionBundle = restApiUtil.getBatchRequest(url,
+                fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         if (!Objects.isNull(conditionBundle.getEntry()) && !conditionBundle.getEntry().isEmpty()) {
             isConditionExists = Boolean.TRUE;
             for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
@@ -781,8 +782,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                 String.format(Constants.IDENTIFIER_PARAM, StringUtil.concatString(
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_PATIENT_SYMPTOM, type)),
-                Constants.AND, String.format(Constants.ENCOUNTER_PARAM, encounter.getIdPart()));
-        Bundle existingBundle = restApiUtil.getBatchRequest(url);
+                Constants.AND, String.format(Constants.ENCOUNTER_PARAM,
+                        StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounter.getIdPart())));
+        Bundle existingBundle = restApiUtil.getBatchRequest(url,
+                fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         if (Objects.isNull(existingBundle) || existingBundle.getEntry().isEmpty()) {
             return;
         }
@@ -829,7 +832,8 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.getPregnancyAnc().setProvenance(provenanceDTO);
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                     Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), assessmentDTO.getMemberReference());
-            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url,
+                    fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
             if (pregnancyBundle.getEntry().isEmpty()) {
                 observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
             } else {
@@ -1066,7 +1070,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getSubstanceAbuse()) && !assessmentDTO.getSubstanceAbuse().isEmpty()) {
             if (Objects.nonNull(assessmentDTO.getSubstanceAbuse().get(Constants.OBSERVATION_ID))) {
-                Bundle observationBundle = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSubstanceAbuse().get(Constants.OBSERVATION_ID)));
+                Bundle observationBundle = restApiUtil.getBatchRequest(
+                        String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSubstanceAbuse().get(Constants.OBSERVATION_ID)),
+                        fhirBundlePoster.resolveDistrictCode(assessmentDTO.getEncounter().getProvenance().getOrganizationId()));
                 if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
                     for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
                         if (entry.getResource() instanceof Observation response) {
@@ -1099,7 +1105,9 @@ public class AssessmentServiceImpl implements AssessmentService {
         Observation observation = null;
         if (Objects.nonNull(assessmentDTO.getSuicideScreener()) && !assessmentDTO.getSuicideScreener().isEmpty()) {
             if (Objects.nonNull(assessmentDTO.getSuicideScreener().get(Constants.OBSERVATION_ID))) {
-                Bundle observationBundle = restApiUtil.getBatchRequest(String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSuicideScreener().get(Constants.OBSERVATION_ID)));
+                Bundle observationBundle = restApiUtil.getBatchRequest(
+                        String.format(Constants.OBSERVATION_QUERY_WITH_ID, assessmentDTO.getSuicideScreener().get(Constants.OBSERVATION_ID)),
+                        fhirBundlePoster.resolveDistrictCode(assessmentDTO.getEncounter().getProvenance().getOrganizationId()));
                 if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
                     for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
                         if (entry.getResource() instanceof Observation response) {
@@ -1985,29 +1993,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Create Medication Request for the patient
-     *
-     * @param bundle        Bundle Object
-     * @param name          Medication Name
-     * @param assessmentDTO Assessment Details
-     * @return String medicationRequest reference
-     */
-    private String createMedicationRequest(Bundle bundle, String name, AssessmentDTO assessmentDTO, String status) {
-        String uuidMedication = fhirUtils.getUniqueId();
-
-        MedicationRequest medicationRequest = fhirAssessmentMapper.setMedicationRequest(assessmentDTO, name,
-                List.of(), status);
-        String medicationUrl = StringUtil.concatString(String.valueOf(ResourceType.MedicationRequest),
-                Constants.FORWARD_SLASH,
-                Constants.FHIR_BASE_URL,
-                uuidMedication);
-        String fullMedicationUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuidMedication);
-        fhirUtils.setBundle(medicationUrl, fullMedicationUrl, Bundle.HTTPVerb.POST, medicationRequest, bundle,
-                assessmentDTO.getEncounter().getProvenance());
-        return medicationUrl;
-    }
-
-    /**
      * Create Medication Dispense for the patient
      *
      * @param bundle        Bundle Object
@@ -2704,24 +2689,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     }
 
     /**
-     * Creates Danger signs.
-     *
-     * @param dangerSigns  sign name
-     * @param encounterRef ref
-     * @param observation  Observation Object
-     * @return Observation
-     */
-    private Observation createDangerSigns(List<String> dangerSigns,
-                                          String encounterRef,
-                                          Observation observation) {
-        observation.setEncounter(new Reference(encounterRef));
-        for (String sign : dangerSigns) {
-            observation.getComponent().add(fhirAssessmentMapper.createObservationComponent(sign));
-        }
-        return observation;
-    }
-
-    /**
      * Creates ANC observation.
      *
      * @param assessment Assessment Details
@@ -3194,7 +3161,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         String url = String.format(Constants.GET_LATEST_OBSERVATION, MetaCodeConstants.BLOOD_PRESSURE_KEY,
                 StringUtil.concatString(ResourceType.RelatedPerson.toString(),
                         Constants.FORWARD_SLASH, assessmentDto.getMemberReference()));
-        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         BpLogDTO bpLogDTO = new BpLogDTO();
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();
@@ -3210,7 +3177,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         String url = String.format(Constants.GET_LATEST_OBSERVATION, MetaCodeConstants.BLOOD_GLUCOSE_KEY,
                 StringUtil.concatString(ResourceType.RelatedPerson.toString(),
                         Constants.FORWARD_SLASH, assessmentDto.getMemberReference()));
-        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         GlucoseLogDTO glucoseLogDTO = new GlucoseLogDTO();
         observationBundle.getEntry().forEach(entry -> {
             Observation observation = (Observation) entry.getResource();

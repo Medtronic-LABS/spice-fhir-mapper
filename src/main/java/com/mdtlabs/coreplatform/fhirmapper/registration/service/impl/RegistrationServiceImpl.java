@@ -36,7 +36,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
-import com.mdtlabs.coreplatform.commonservice.common.ErrorConstants;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataConflictException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -70,6 +69,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
@@ -90,7 +90,9 @@ import com.mdtlabs.coreplatform.fhirmapper.registration.service.RegistrationServ
 @Service
 public class RegistrationServiceImpl implements RegistrationService {
 
+
     private final RestApiUtil restApiUtil;
+    private final FhirBundlePoster fhirBundlePoster;
     private final FhirUtils fhirUtils;
     private final CommonConverter commonConverter;
     private PatientConverter patientConverter;
@@ -116,7 +118,8 @@ public class RegistrationServiceImpl implements RegistrationService {
                                    OrganizationRepository organizationRepository, JdbcTemplate jdbcTemplate,
                                    AdminServiceApiInterface adminServiceApiInterface,
                                    PatientStatusConverter patientStatusConverter, ConditionConverter conditionConverter,
-                                   PatientService patientService, FhirAssessmentMapper fhirAssessmentMapper) {
+                                   PatientService patientService, FhirAssessmentMapper fhirAssessmentMapper, FhirBundlePoster fhirBundlePoster) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.restApiUtil = restApiUtil;
         this.fhirUtils = fhirUtils;
         this.commonConverter = commonConverter;
@@ -178,7 +181,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             }
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                     Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), request.getMemberId());
-            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url,
+                    fhirBundlePoster.resolveDistrictCode(request.getProvenance().getOrganizationId()));
             Observation pregnancyObservation = null;
             if (pregnancyBundle.getEntry().isEmpty()) {
                 pregnancyObservation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
@@ -209,8 +213,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         createPatientStatusCondition(request, bundle, conditionMap);
         createPatientHealthHistoryCondition(request, bundle, conditionMap);
         createBioMetricObservations(request, bundle, encounter);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(
-                fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         request.setPatientReference(null); // Reset the patient reference to set the patient Id.
         setPatientId(request, responseEntity, response);
@@ -229,7 +232,7 @@ public class RegistrationServiceImpl implements RegistrationService {
      *         is the corresponding FHIR condition resource
      */
     private Map<String, Condition> getConditionsForPatient(String patientId) {
-        Bundle bundle = restApiUtil.getBatchRequest(
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(
                 String.format(FhirConstants.CONDITION_BY_PATIENT_ID, patientId));
         if (CollectionUtils.isEmpty(bundle.getEntry())) {
             return Collections.emptyMap();
@@ -600,7 +603,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             PatientValidationResponseDTO patientValidationResponse) {
         if (Objects.nonNull(relatedPersonList) && !relatedPersonList.isEmpty()) {
             RelatedPerson duplicateRelatedPerson;
-            String relatedPersonIds = String.join(",", relatedPersonList.keySet());
+            String relatedPersonIds = relatedPersonList.keySet().stream()
+                    .map(Constants.RELATED_PERSON::concat)
+                    .collect(Collectors.joining(Constants.COMMA));
             Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
                     FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING, relatedPersonIds));
             if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
@@ -637,10 +642,6 @@ public class RegistrationServiceImpl implements RegistrationService {
      * @return A {@link Map} collection of converted Related person values.
      */
     private Map<String, RelatedPerson> getRelatedPersons(BioDataDTO request, Bundle basicDetailBundle) {
-        basicDetailBundle.getEntry().stream()
-                .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> {
-                    return false;
-                });
         return basicDetailBundle.getEntry().stream()
                 .map(entry -> (RelatedPerson) entry.getResource()).filter( entry -> request.getFirstName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getFirst().toString())
                 &&  request.getLastName().equalsIgnoreCase(entry.getName().getFirst().getGiven().getLast().toString())
@@ -717,22 +718,6 @@ public class RegistrationServiceImpl implements RegistrationService {
 
     /**
      * <p>
-     * This method is used to set alert message for patient validation
-     * </p>
-     *
-     * @param patientValidationResponse {@link PatientValidationResponseDTO} - Patient validation response
-     * @param memberId                  {@link String}          - Patient member ID
-     */
-    private void setPatientValidationResponse(PatientValidationResponseDTO patientValidationResponse,
-            String memberId) {
-        patientValidationResponse.setShowAlert(Boolean.TRUE);
-         Organization organization = (Organization) restApiUtil.getSiteDetails(memberId).get(FhirConstants.ORGANIZATION);
-        String siteName = Objects.isNull(organization) ? Constants.EMPTY_STRING : organization.getName();
-        patientValidationResponse.setMessage(String.format(ErrorConstants.PATIENT_VALIDATION_ALERT_MESSAGE, siteName));
-    }
-
-    /**
-     * <p>
      * Validates a patient's enrollment status and throws Data conflict exception if the Patient is already
      * enrolled.
      * </p>
@@ -770,19 +755,19 @@ public class RegistrationServiceImpl implements RegistrationService {
         // memberId instead of a real Patient id), which must not be taken as proof no Patient exists yet.
         Bundle bundle = null;
         if (Objects.nonNull(request.getPatientId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_PATIENT_BY_ID, request.getPatientId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         if ((Objects.isNull(bundle) || bundle.getEntry().isEmpty()) && StringUtil.isNotBlank(member.getIdPart())) {
             // member already exists in FHIR (fetched, not freshly built) - a Patient may already be linked to it
             // via Patient.link (see PatientConverter#mapPatient; RelatedPerson.patient is never populated here),
             // e.g. created earlier by a referral flow or a retried/duplicate register call.
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_RELATED_PERSON, member.getIdPart())
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_PATIENT_BY_RELATED_PERSON, member.getIdPart())
                     .concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         if ((Objects.isNull(bundle) || bundle.getEntry().isEmpty()) && Objects.nonNull(request.getBioData())
                 && StringUtil.isNotBlank(request.getBioData().getIdentityValue())) {
             final String GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE = "Patient?identifier=%s|%s";
-            bundle = restApiUtil.getBatchRequest(String.format(GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE,
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE,
                             FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue())
                     .concat(Constants.PATIENT_ACTIVE_STATUS));
         }
@@ -832,10 +817,10 @@ public class RegistrationServiceImpl implements RegistrationService {
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
         if (Objects.isNull(request.getId())) {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE,
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE,
                     FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()).concat(Constants.PATIENT_ACTIVE_STATUS));
         } else {
-            bundle = restApiUtil.getBatchRequest(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
+            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             RelatedPerson member = (RelatedPerson) bundle.getEntry().getFirst().getResource();
@@ -977,7 +962,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         ResponseEntity<FhirResponseDTO> response = null;
         if (Objects.nonNull(requestDTO.getMemberId())) {
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-            Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.RELATED_PERSON_QUERY_ID, requestDTO.getMemberId()));
+            Bundle responseBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.RELATED_PERSON_QUERY_ID, requestDTO.getMemberId()));
 
             for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
                 if (entry.getResource() instanceof RelatedPerson relatedPersonResource) {
@@ -992,7 +977,7 @@ public class RegistrationServiceImpl implements RegistrationService {
                             null, requestDTO.getProvenance());
                 }
             }
-            response = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+            response = fhirBundlePoster.post(bundle);
         }
         return Objects.nonNull(response);
     }

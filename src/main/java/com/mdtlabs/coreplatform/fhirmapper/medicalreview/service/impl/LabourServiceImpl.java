@@ -22,8 +22,6 @@ import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -48,6 +46,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelationshipAlgorithm;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
@@ -64,35 +63,42 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class LabourServiceImpl implements LabourService {
 
-    @Autowired
-    private FhirAssessmentMapper fhirAssessmentMapper;
+    private final FhirBundlePoster fhirBundlePoster;
 
-    @Autowired
-    private SpiceServiceApiInterface spiceServiceApiInterface;
+    private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    private final SpiceServiceApiInterface spiceServiceApiInterface;
 
-    @Autowired
-    private HouseholdService householdService;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private RelationshipAlgorithm relationshipAlgoritham;
+    private final HouseholdService householdService;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final RelationshipAlgorithm relationshipAlgoritham;
 
-    @Autowired
-    private PatientService patientService;
+    private final RestApiUtil restApiUtil;
 
-    @Autowired
-    private PrescriptionRequestService prescriptionRequestService;
+    private final PatientService patientService;
 
-    @Autowired
-    private InvestigationService investigationService;
+    private final PrescriptionRequestService prescriptionRequestService;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+    private final InvestigationService investigationService;
+
+    public LabourServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
+                             SpiceServiceApiInterface spiceServiceApiInterface, FhirUtils fhirUtils,
+                             HouseholdService householdService, RelationshipAlgorithm relationshipAlgoritham,
+                             RestApiUtil restApiUtil, PatientService patientService,
+                             PrescriptionRequestService prescriptionRequestService, InvestigationService investigationService) {
+        this.fhirBundlePoster = fhirBundlePoster;
+        this.fhirAssessmentMapper = fhirAssessmentMapper;
+        this.spiceServiceApiInterface = spiceServiceApiInterface;
+        this.fhirUtils = fhirUtils;
+        this.householdService = householdService;
+        this.relationshipAlgoritham = relationshipAlgoritham;
+        this.restApiUtil = restApiUtil;
+        this.patientService = patientService;
+        this.prescriptionRequestService = prescriptionRequestService;
+        this.investigationService = investigationService;
+    }
 
     /**
      * Creates a medical review for a labour.
@@ -215,8 +221,7 @@ public class LabourServiceImpl implements LabourService {
                 observation.getComponent());
         fhirUtils.setBundle(urlSign, StringUtil.concatString(Constants.FHIR_BASE_URL), Bundle.HTTPVerb.POST,
                 observation, bundle, motherDTO.getEncounter().getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
@@ -310,8 +315,7 @@ public class LabourServiceImpl implements LabourService {
         neonateDTO.getEncounter()
                 .setPatientReference(fhirUtils.getIdFromResourceUrl(neonateDTO.getEncounter().getPatientReference()));
 
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirServerUrl,
-                restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
@@ -800,7 +804,7 @@ public class LabourServiceImpl implements LabourService {
      * @return A Bundle object containing all the details related to the encounter.
      */
     private Bundle getEncounterDetailsEverything(String id) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = fhirUtils.getClient(restApiUtil.getReadBaseUrl(), CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.operation()
                 .onInstance(new IdType(Constants.FHIR_RESOURCE_ENCOUNTER, id))
                 .named(Constants.EVERYTHING)

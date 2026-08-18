@@ -38,16 +38,21 @@ public interface CqlApiInterface {
      * context information.
      * </p>
      *
-     * @param encounterId The ID of the encounter to evaluate.
-     * @param token       The authorization token.
-     * @param client      The client identifier.
+     * @param encounterId  The ID of the encounter to evaluate.
+     * @param token        The authorization token.
+     * @param client       The client identifier.
+     * @param districtCode The HAPI FHIR district partition the encounter's bundle was written to
+     *                     (from {@code FhirBundlePoster.resolveDistrictCode}), so cql-service's
+     *                     {@code $everything} read can target that partition instead of scanning
+     *                     cross-partition. Null when partition mode is off.
      * @return A {@link ResponseEntity} containing a map of the evaluation results.
      */
     @PostMapping("/cql/evaluate-encounter")
     ResponseEntity<Map<String, Object>> evaluateByEncounterId(
             @RequestParam(name = Constants.ID) String encounterId,
             @RequestHeader(Constants.AUTHORIZATION_HEADER) String token,
-            @RequestHeader(Constants.HEADER_CLIENT) String client);
+            @RequestHeader(Constants.HEADER_CLIENT) String client,
+            @RequestParam(name = "districtCode", required = false) String districtCode);
 
     /**
      * Retrieves ANC (Antenatal Care) results for a specific patient.

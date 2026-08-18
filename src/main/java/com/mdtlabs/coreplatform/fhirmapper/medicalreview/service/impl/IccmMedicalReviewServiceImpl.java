@@ -30,7 +30,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ClinicalSummaryAndSignsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
@@ -55,7 +54,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.JaundiceDTO
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.NonBreastfeedingProblemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.examinationdto.VerySevereDiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
-import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
@@ -74,6 +73,8 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @Service
 public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
+    private final FhirBundlePoster fhirBundlePoster;
+
     private final FhirUtils fhirUtils;
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
@@ -82,21 +83,19 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
 
     private final HouseholdService householdService;
 
-    private final RestApiUtil restApiUtil;
-
     private final PrescriptionRequestService prescriptionService;
 
     private final InvestigationService investigationService;
 
-    public IccmMedicalReviewServiceImpl(FhirUtils fhirUtils, FhirAssessmentMapper fhirAssessmentMapper,
-                                        PatientService patientService, HouseholdService householdService,
-                                        RestApiUtil restApiUtil, PrescriptionRequestService prescriptionService,
-                                        InvestigationService investigationService) {
+    public IccmMedicalReviewServiceImpl(FhirBundlePoster fhirBundlePoster, FhirUtils fhirUtils,
+                                        FhirAssessmentMapper fhirAssessmentMapper, PatientService patientService,
+                                        HouseholdService householdService,
+                                        PrescriptionRequestService prescriptionService, InvestigationService investigationService) {
+        this.fhirBundlePoster = fhirBundlePoster;
         this.fhirUtils = fhirUtils;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.patientService = patientService;
         this.householdService = householdService;
-        this.restApiUtil = restApiUtil;
         this.prescriptionService = prescriptionService;
         this.investigationService = investigationService;
     }
@@ -117,7 +116,7 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
         request.setId(encounterId);
         checkAndCloseRmnchDetails(request, bundle);
         createAssessment(request, bundle);
-        ResponseEntity<FhirResponseDTO> responseEntity = restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(), restApiUtil.constructRequestEntity(bundle));
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }

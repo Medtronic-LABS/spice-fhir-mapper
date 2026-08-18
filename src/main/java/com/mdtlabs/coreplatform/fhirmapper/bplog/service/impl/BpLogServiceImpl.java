@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -62,7 +63,7 @@ public class BpLogServiceImpl implements BpLogService {
     private PatientBpLogsDTO constructPatientBpLogDTO(RequestDTO patientBpLogRequestData, Bundle bundle) {
         PatientBpLogsDTO bpLogsDTO = new PatientBpLogsDTO();
         constructBpLogListDTO(bpLogsDTO, bundle);
-        setLatestBpLogSymptom(bpLogsDTO, patientBpLogRequestData, bundle);
+        setLatestBpLogSymptom(bpLogsDTO, patientBpLogRequestData);
         setTotalCount(bpLogsDTO, patientBpLogRequestData);
         bpLogsDTO.setLimit(patientBpLogRequestData.getLimit());
         bpLogsDTO.setSkip(patientBpLogRequestData.getSkip());
@@ -95,7 +96,7 @@ public class BpLogServiceImpl implements BpLogService {
      * @param patientBpLogs patient bp log information
      * @param patientBpLogRequestData RequestDTO  to retrieve patient bp log information.
      */
-    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData, Bundle observationBundle) {
+    private void setLatestBpLogSymptom(PatientBpLogsDTO patientBpLogs, RequestDTO patientBpLogRequestData) {
         if (Constants.ZERO == patientBpLogRequestData.getSkip() && !patientBpLogs.getBpLogList().isEmpty()) {
             BpLogDTO bpLogList = null;
             if (patientBpLogRequestData.getSortOrder().equals(Constants.ONE)) {
@@ -198,7 +199,8 @@ public class BpLogServiceImpl implements BpLogService {
                         Constants.COMMA,
                         FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR,
                         Constants.OBSERVATION_PATIENT_SYMPTOM)),
-                        Constants.AND, String.format(Constants.ENCOUNTER_PARAM, bpLogDTO.getEncounterId()));
+                        Constants.AND, String.format(Constants.ENCOUNTER_PARAM,
+                                StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, bpLogDTO.getEncounterId())));
         return url;
     }
 }

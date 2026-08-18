@@ -38,6 +38,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 
@@ -57,6 +58,9 @@ class SearchParamBootstrapTest {
 
     @Mock
     private AuthServiceApiInterface authServiceApiInterface;
+
+    @Mock
+    private FhirBundlePoster fhirBundlePoster;
 
     @InjectMocks
     private SearchParamBootstrap searchParamBootstrap;
@@ -120,7 +124,7 @@ class SearchParamBootstrapTest {
         searchParamBootstrap.init();
 
         verify(restApiUtil, times(4)).getBatchRequest(anyString());
-        verify(restApiUtil, never()).constructRequestEntity(any());
+        verify(fhirBundlePoster, never()).post(any());
         verify(restApiUtil, never()).postBatchRequest(anyString(), any());
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
@@ -128,16 +132,18 @@ class SearchParamBootstrapTest {
     @Test
     void init_createsSearchParametersAndTriggersReindexWhenMissing() {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
+        // SearchParameter creation is master-data and now goes through FhirBundlePoster (UHIS-1882);
+        // only the reindex operation still calls restApiUtil directly.
+        when(fhirBundlePoster.post(any(Bundle.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
         when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
                 .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
 
         searchParamBootstrap.init();
 
         verify(restApiUtil, times(4)).getBatchRequest(anyString());
-        verify(restApiUtil, times(4)).constructRequestEntity(any(Bundle.class));
-        verify(restApiUtil, times(5)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(fhirBundlePoster, times(4)).post(any(Bundle.class));
         verify(restApiUtil).constructRequestEntityWithoutBundle();
         verify(restApiUtil).postBatchRequest(eq(FHIR_BASE_URL + "$mark-all-resources-for-reindexing"), any(HttpEntity.class));
     }
@@ -145,13 +151,11 @@ class SearchParamBootstrapTest {
     @Test
     void init_doesNotTriggerReindexWhenCreationFails() {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
-        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class))).thenReturn(null);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(null);
 
         searchParamBootstrap.init();
 
-        verify(restApiUtil, times(4)).constructRequestEntity(any(Bundle.class));
-        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(fhirBundlePoster, times(4)).post(any(Bundle.class));
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
 
@@ -201,12 +205,13 @@ class SearchParamBootstrapTest {
     void init_retriesWhenConnectionDropsDuringCreation() {
         ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 5);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
         // The first creation POST fails at the connection level; the whole pass must be retried
         // (not just skipped as a bad file), and the second pass completes with a reindex.
-        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
+        when(fhirBundlePoster.post(any(Bundle.class)))
                 .thenThrow(new ResourceAccessException("Failed to connect to fhirserver:8091"))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
                 .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
 
         searchParamBootstrap.init();
@@ -214,7 +219,7 @@ class SearchParamBootstrapTest {
         // Attempt 1: 1 existence check + 1 failed create. Attempt 2: one check + one create per
         // SearchParameter file (4 each) + reindex.
         verify(restApiUtil, times(5)).getBatchRequest(anyString());
-        verify(restApiUtil, times(6)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(fhirBundlePoster, times(5)).post(any(Bundle.class));
         verify(restApiUtil).constructRequestEntityWithoutBundle();
         verify(restApiUtil).postBatchRequest(eq(FHIR_BASE_URL + "$mark-all-resources-for-reindexing"), any(HttpEntity.class));
     }
@@ -268,17 +273,16 @@ class SearchParamBootstrapTest {
     void init_doesNotRetryOnNonConnectivityFileErrors() {
         ReflectionTestUtils.setField(searchParamBootstrap, "maxAttempts", 3);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         // A non-connectivity failure on a single file keeps today's lenient behavior: log, move on,
         // finish in one pass - no retry loop.
-        when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
+        when(fhirBundlePoster.post(any(Bundle.class)))
                 .thenThrow(new IllegalArgumentException("bad payload"));
 
         searchParamBootstrap.init();
 
         // Single pass: one check + one create per SearchParameter file (4 each).
         verify(restApiUtil, times(4)).getBatchRequest(anyString());
-        verify(restApiUtil, times(4)).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(fhirBundlePoster, times(4)).post(any(Bundle.class));
         verify(restApiUtil, never()).constructRequestEntityWithoutBundle();
     }
 
@@ -296,15 +300,16 @@ class SearchParamBootstrapTest {
         String bracBase = "http://uhis.brac.net/";
         ReflectionTestUtils.setField(FhirUtils.class, "fhirIdentifierUrl", bracBase);
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
+        when(fhirBundlePoster.post(any(Bundle.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
         when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))
                 .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
 
         searchParamBootstrap.init();
 
         ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
-        verify(restApiUtil, times(4)).constructRequestEntity(bundleCaptor.capture());
+        verify(fhirBundlePoster, times(4)).post(bundleCaptor.capture());
         List<SearchParameter> created = bundleCaptor.getAllValues().stream()
                 .map(bundle -> (SearchParameter) bundle.getEntryFirstRep().getResource())
                 .toList();

@@ -10,9 +10,6 @@ import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
@@ -22,7 +19,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
-import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.PatientTransferService;
 
@@ -37,20 +34,21 @@ import com.mdtlabs.coreplatform.fhirmapper.patienttransfer.service.PatientTransf
 @Service
 public class PatientTransferServiceImpl implements PatientTransferService {
 
-    @Autowired
-    PatientService patientService;
+    private final FhirBundlePoster fhirBundlePoster;
 
-    @Autowired
-    private FhirUtils fhirUtils;
+    final PatientService patientService;
 
-    @Autowired
-    private RestApiUtil restApiUtil;
+    private final FhirUtils fhirUtils;
 
-    @Autowired
-    private CommonConverter commonConverter;
+    private final RestApiUtil restApiUtil;
 
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
+    public PatientTransferServiceImpl(FhirBundlePoster fhirBundlePoster, PatientService patientService,
+                                      FhirUtils fhirUtils, RestApiUtil restApiUtil) {
+        this.fhirBundlePoster = fhirBundlePoster;
+        this.patientService = patientService;
+        this.fhirUtils = fhirUtils;
+        this.restApiUtil = restApiUtil;
+    }
 
     /**
      * {@inheritDoc}
@@ -101,7 +99,7 @@ public class PatientTransferServiceImpl implements PatientTransferService {
                 patient,
                 bundle,
                 requestDTO.getProvenance());
-        restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(bundle));
+        fhirBundlePoster.post(bundle);
 
         if (Objects.nonNull(patient.getLink())
                 && !patient.getLink().isEmpty()
@@ -131,7 +129,7 @@ public class PatientTransferServiceImpl implements PatientTransferService {
                     relatedPerson,
                     transactionBundle,
                     requestDTO.getProvenance());
-            restApiUtil.postBatchRequest(fhirServerUrl, restApiUtil.constructRequestEntity(transactionBundle));
+            fhirBundlePoster.post(transactionBundle);
         } else {
             throw new DataNotAcceptableException(2004);
         }

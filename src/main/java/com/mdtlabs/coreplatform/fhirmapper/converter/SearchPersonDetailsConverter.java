@@ -469,7 +469,7 @@ public class SearchPersonDetailsConverter {
     public void setLastRefillDetails(PatientDetailsDTO patientDetailsDTO, Patient patient) {
         String latestDispenseUrl = String.format(Constants.GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT,
                 ResourceType.Patient.name().concat(Constants.FORWARD_SLASH).concat(patient.getIdPart()));
-        Bundle latestDispenseBundle = restApiUtil.getBatchRequest(latestDispenseUrl);
+        Bundle latestDispenseBundle = restApiUtil.getBatchRequestForCurrentUser(latestDispenseUrl);
         PrescriberDetailsDTO prescriberDetailsDTO = null;
 
         if (Objects.nonNull(latestDispenseBundle) && !latestDispenseBundle.getEntry().isEmpty()) {
@@ -497,7 +497,7 @@ public class SearchPersonDetailsConverter {
     private PrescriberDetailsDTO getPrescriberDetails(PrescriberDetailsDTO prescriberDetailsDTO, Patient patient) {
         String url = String.format(Constants.GET_LATEST_MEDICATION_REQUEST_PERFORMER_BY_PATIENT,
                 ResourceType.Patient.name().concat(Constants.FORWARD_SLASH).concat(patient.getIdPart()));
-        Bundle responseBundle = restApiUtil.getBatchRequest(url);
+        Bundle responseBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         for (Bundle.BundleEntryComponent component: responseBundle.getEntry()) {
             if (component.getResource() instanceof Practitioner practitioner) {
                 prescriberDetailsDTO = Objects.isNull(prescriberDetailsDTO)

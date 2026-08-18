@@ -1350,7 +1350,7 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     public Bundle getPatientDetailsByPatientId(String id) {
-        return restApiUtil.getBatchRequest(
+        return restApiUtil.getBatchRequestForCurrentUser(
                 String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, id));
     }
 

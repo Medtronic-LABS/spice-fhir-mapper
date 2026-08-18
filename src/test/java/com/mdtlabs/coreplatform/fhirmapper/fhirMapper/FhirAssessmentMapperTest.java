@@ -896,7 +896,7 @@ class FhirAssessmentMapperTest {
         ProvenanceDTO provenanceDTO = TestDataProvider.getProvenance();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.updateVitalObservationsStatus(types, bundle, memberId, provenanceDTO);
@@ -909,7 +909,7 @@ class FhirAssessmentMapperTest {
         String patientReference = TestConstants.PATIENT_REFERENCE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         Bundle result = fhirAssessmentMapper.getPatientBasicDetails(types, patientReference);

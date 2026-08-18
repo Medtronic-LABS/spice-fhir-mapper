@@ -308,7 +308,7 @@ class PatientServiceImplTest {
         householdMemberDTO.setId(TestConstants.TWO_STR);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
         when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(null);
 
         //then
@@ -335,7 +335,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
         when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
         when(householdService.getHouseholdList(householdRequestDTO)).thenReturn(List.of(householdDTO));
         when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
@@ -368,7 +368,7 @@ class PatientServiceImplTest {
 
         Bundle emptyBundle = new Bundle();
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(patientBundle);
         when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
         when(fhirAssessmentMapper.getPatientBasicDetails(anyString(), any())).thenReturn(emptyBundle);
@@ -1354,7 +1354,7 @@ class PatientServiceImplTest {
         bundle.setEntry(entry);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         Patient response = patientService.getPatientById(TestConstants.TWO_STR);
@@ -1382,7 +1382,7 @@ class PatientServiceImplTest {
 
         //when
         when(householdService.getHouseholdMemberByPatientId(TestConstants.TWO_STR)).thenReturn(householdMemberDTO);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
         when(fhirAssessmentMapper.setPatient(new Patient(), householdMemberDTO, provenanceDTO.getUserId())).thenReturn(patient);
         when(fhirUtils.getIdFromResourceUrl(TestConstants.TWO_STR)).thenReturn(TestConstants.TWO_STR);
@@ -1412,7 +1412,7 @@ class PatientServiceImplTest {
         relatedPerson.setId(TestConstants.TWO_STR);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, patient)).thenReturn(patient);
         when(fhirAssessmentMapper.setPregnancyStatus(Boolean.TRUE, relatedPerson)).thenReturn(relatedPerson);
         when(householdService.getRelatedPersonByPatientId(eq(TestConstants.TWO_STR), any())).thenReturn(relatedPerson);
@@ -2206,7 +2206,7 @@ class PatientServiceImplTest {
 
         //when
         when(householdService.getHouseholdMemberByPatientId(any())).thenReturn(TestDataProvider.getHouseHoldMember());
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         //then
         patientService.setPatientReferenceInEncounterDetails(encounterDetails, bundle);

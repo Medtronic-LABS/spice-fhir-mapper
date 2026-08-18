@@ -2344,7 +2344,7 @@ public class FhirAssessmentMapper {
             url = url + String.format(Constants.PATIENT_BASIC_DETAILS_EPISODE_PARAM,
                     FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL, pregnancyEpisodeId);
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -2358,7 +2358,7 @@ public class FhirAssessmentMapper {
         String url = String.format(Constants.PATIENT_BASIC_DETAILS_PARAMS_USE_PATIENT,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.PATIENT_VITAL_INFORMATION, String.join(Constants.COMMA, types),
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference));
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**

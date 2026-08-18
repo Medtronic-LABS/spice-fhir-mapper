@@ -384,6 +384,9 @@ public class FhirUtils {
      * @return A map of {@link MetaCodeDetails} representing the roles, fetched or loaded into Redis.
      */
     public Map<String, MetaCodeDetails> initiateCodesMap() {
+        if (!codeDetails.isEmpty()) {
+            return codeDetails;
+        }
         List<Map<String, MetaCodeDetails>> roleListRedis = new ArrayList<>();
         try {
             roleListRedis = redisTemplate.opsForList()

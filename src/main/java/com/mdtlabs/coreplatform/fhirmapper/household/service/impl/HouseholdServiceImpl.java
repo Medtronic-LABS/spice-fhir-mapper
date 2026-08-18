@@ -893,10 +893,10 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .filter(Observation.class::isInstance)
                 .map(Observation.class::cast)
                 .forEach(observation -> observation.getPerformer().stream()
-                            .filter(performer -> performer.getReference()
-                                    .startsWith(String.valueOf(ResourceType.RelatedPerson)))
-                            .forEach(performer -> memberIds.add(fhirUtils
-                                    .getIdFromReference(observation.getPerformer().getFirst().getReference()))));
+                        .filter(performer -> performer.getReference()
+                                .startsWith(String.valueOf(ResourceType.RelatedPerson)))
+                        .forEach(performer -> memberIds.add(fhirUtils
+                                .getIdFromReference(observation.getPerformer().getFirst().getReference()))));
         return memberIds.stream().toList();
     }
 

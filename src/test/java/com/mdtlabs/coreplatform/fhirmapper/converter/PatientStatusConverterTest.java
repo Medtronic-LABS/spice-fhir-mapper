@@ -101,6 +101,38 @@ class PatientStatusConverterTest {
     }
 
     @Test
+    void createHypertensionStatus_withHypertensionDiagnosis_setsSeverity() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setHypertensionStatus(TestConstants.ACTIVE_UPPER);
+        ncdPatientStatus.setHypertensionYearOfDiagnosis("2020");
+        ncdPatientStatus.setHypertensionDiagnosis("prehypertension");
+        patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
+        Condition condition = new Condition();
+
+        //then
+        Condition response = patientStatusConverter.createHypertensionStatus(patientStatusDto, condition);
+        Assertions.assertNotNull(response);
+        Mockito.verify(fhirUtils).setCodes("prehypertension");
+    }
+
+    @Test
+    void createHypertensionStatus_withoutHypertensionDiagnosis_doesNotSetSeverity() {
+        //given
+        PatientStatusDTO patientStatusDto = new PatientStatusDTO();
+        NcdPatientStatus ncdPatientStatus = new NcdPatientStatus();
+        ncdPatientStatus.setHypertensionStatus(TestConstants.ACTIVE_UPPER);
+        patientStatusDto.setNcdPatientStatus(ncdPatientStatus);
+        Condition condition = new Condition();
+
+        //then
+        Condition response = patientStatusConverter.createHypertensionStatus(patientStatusDto, condition);
+        Assertions.assertNotNull(response);
+        Assertions.assertNull(response.getSeverity().getCodingFirstRep().getCode());
+    }
+
+    @Test
     void setReference() {
         //given
         Condition condition = new Condition();

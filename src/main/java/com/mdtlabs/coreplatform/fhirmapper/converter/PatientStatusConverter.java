@@ -84,6 +84,10 @@ public class PatientStatusConverter {
             condition = Objects.nonNull(condition) ? condition : new Condition();
             condition.setVerificationStatus(fhirUtils.setCodes(Constants.NA.equalsIgnoreCase(status) ? null : status));
             condition.setOnset(new StringType(patientStatusDto.getNcdPatientStatus().getHypertensionYearOfDiagnosis()));
+            String hypertensionSubtype = patientStatusDto.getNcdPatientStatus().getHypertensionDiagnosis();
+            if (StringUtils.isNotBlank(hypertensionSubtype)) {
+                condition.setSeverity(fhirUtils.setCodes(hypertensionSubtype));
+            }
             condition.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL).setValue(Constants.HYPERTENSION);
             condition.setClinicalStatus(fhirUtils.buildClinicalStatus(!Constants.NA.equalsIgnoreCase(status)));
             condition.setCode(fhirUtils.setCodes(Constants.HYPERTENSION.toLowerCase()));

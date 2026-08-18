@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -111,6 +112,11 @@ public class RegistrationServiceImpl implements RegistrationService {
     private final String GET_MEMBER_BY_ID = "RelatedPerson?_id=%s";
     private final String GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE = "RelatedPerson?identifier=%s|%s";
     private final String GET_MEMBER_BY_BASIC_DETAILS = "RelatedPerson?identifier=%s|%s&name=%s&telecom=%s";
+
+    // Village code is static reference data that does not change between calls for the same
+    // village. Caching it here avoids one admin-service round-trip per record for the common
+    // case where many records in a batch share the same village.
+    private final Map<Long, String> villageCodeCache = new ConcurrentHashMap<>();
 
     public RegistrationServiceImpl(RestApiUtil restApiUtil, FhirUtils fhirUtils,
                                    CommonConverter commonConverter, PregnancyConverter pregnancyConverter,
@@ -430,6 +436,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             if (Boolean.TRUE.equals(patientStatus.getIsHtnDiagnosis())) {
                 ncdPatientStatus.setHypertensionStatus(patientStatus.getHypertensionStatus());
                 ncdPatientStatus.setHypertensionYearOfDiagnosis(patientStatus.getHypertensionYearOfDiagnosis());
+                ncdPatientStatus.setHypertensionDiagnosis(patientStatus.getHypertensionDiagnosis());
             } else {
                 ncdPatientStatus.setHypertensionStatus(Constants.NA);
             }
@@ -459,8 +466,9 @@ public class RegistrationServiceImpl implements RegistrationService {
     private String generatePatientId(int chiefdomCode, int villageId, Long userId) {
         Long count = adminServiceApiInterface.getMemberSequenceByVillageId(CommonUtil.getAuthToken(),
                 CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId)));
-        String villageCode = adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
-                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId))).getCode();
+        String villageCode = villageCodeCache.computeIfAbsent(Long.valueOf(villageId),
+                id -> adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
+                        CommonUtil.getClient(), new SearchRequestDTO(id)).getCode());
         return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
                 String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, Long.valueOf(villageCode)),
                 String.valueOf(userId),

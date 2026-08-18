@@ -4021,8 +4021,6 @@ public class PatientServiceImpl implements PatientService {
         fhirBundlePoster.post(bundle);
     }
 
-
-
     /**
      * {@inheritDoc}
      */

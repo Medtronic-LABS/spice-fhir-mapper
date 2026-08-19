@@ -1,17 +1,21 @@
 package com.mdtlabs.coreplatform.fhirmapper.household.service.impl;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -31,10 +35,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
@@ -79,6 +85,37 @@ public class HouseholdServiceImpl implements HouseholdService {
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
     private final FhirBundlePoster fhirBundlePoster;
+
+    /**
+     * Max village identifier tokens per chained {@code Observation?performer.identifier=} search.
+     * Wide OR lists of village tokens are the fetch-synced-data timeout hotspot for multi-village SKs.
+     */
+    private static final int VILLAGE_IDENTIFIER_BATCH_SIZE = 5;
+
+    /**
+     * Page size while exhausting pregnancy-vital Observations inside one village chunk.
+     * Unique member ids are collected across pages, then {@code skip}/{@code limit} are applied
+     * in memory so spice-service paginates members rather than raw observations.
+     */
+    private static final int PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE = 1000;
+
+    /**
+     * Spice offline sync walks pregnancy members with skip/limit across separate HTTP calls.
+     * Discovery of the full unique-member set is cached for this TTL so later pages do not
+     * re-scan every village chunk and Observation page. Covers a single SK sync, including
+     * first sync ({@code lastSyncTime == null}).
+     */
+    private static final long MEMBER_DISCOVERY_CACHE_TTL_MS = TimeUnit.MINUTES.toMillis(10);
+
+    private static final int MEMBER_DISCOVERY_CACHE_MAX_ENTRIES = 64;
+
+    private final ConcurrentHashMap<String, CachedMemberIds> memberDiscoveryCache = new ConcurrentHashMap<>();
+
+    private record CachedMemberIds(List<String> memberIds, long expiresAtMillis) {
+        boolean isExpired() {
+            return System.currentTimeMillis() > expiresAtMillis;
+        }
+    }
 
     public HouseholdServiceImpl(AdminServiceApiInterface adminServiceApiInterface,
             SpiceServiceApiInterface spiceServiceApiInterface,
@@ -848,7 +885,9 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
-     * Get Household member by villages that has patient vitals
+     * Get Household member by villages that has patient vitals.
+     * Unique member ids for the village + sync-window are discovered once (chunked FHIR
+     * searches) and reused for later spice skip/limit pages in the same window.
      *
      * @param villages        - List of villages
      * @param lastSyncTime    - Last Sync time
@@ -861,11 +900,39 @@ public class HouseholdServiceImpl implements HouseholdService {
     public List<String> getHouseholdMemberByVillagesWithPatientVitals(List<String> villages, Date lastSyncTime,
             Date currentSyncTime, List<String> projections, int skip, int limit) {
 
-        Set<String> memberIds = new HashSet<>();
         if (Objects.isNull(villages) || villages.isEmpty()) {
-            return memberIds.stream().toList();
+            return List.of();
         }
+        List<String> memberIds = resolveMembersWithPatientVitals(villages, lastSyncTime, currentSyncTime);
+        return paginateMemberIds(memberIds, skip, limit);
+    }
 
+    private List<String> resolveMembersWithPatientVitals(List<String> villages, Date lastSyncTime,
+            Date currentSyncTime) {
+        String cacheKey = memberDiscoveryCacheKey(villages, lastSyncTime, currentSyncTime);
+        CachedMemberIds cached = memberDiscoveryCache.get(cacheKey);
+        if (cached != null && !cached.isExpired()) {
+            LoggerFactory.getLogger(HouseholdServiceImpl.class)
+                    .info("Pregnancy member discovery cache hit for {} villages ({} members)",
+                            villages.size(), cached.memberIds().size());
+            return cached.memberIds();
+        }
+        CachedMemberIds resolved = memberDiscoveryCache.compute(cacheKey, (ignoredKey, previous) -> {
+            if (previous != null && !previous.isExpired()) {
+                return previous;
+            }
+            LoggerFactory.getLogger(HouseholdServiceImpl.class)
+                    .info("Pregnancy member discovery cache miss for {} villages; scanning FHIR",
+                            villages.size());
+            List<String> discovered = List.copyOf(discoverMembersWithPatientVitals(villages, lastSyncTime, currentSyncTime));
+            return new CachedMemberIds(discovered, System.currentTimeMillis() + MEMBER_DISCOVERY_CACHE_TTL_MS);
+        });
+        evictMemberDiscoveryCache();
+        return resolved.memberIds();
+    }
+
+    private LinkedHashSet<String> discoverMembersWithPatientVitals(List<String> villages, Date lastSyncTime,
+            Date currentSyncTime) {
         List<String> villageIdentifiers = villages.stream()
                 .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(village)))
@@ -876,8 +943,67 @@ public class HouseholdServiceImpl implements HouseholdService {
                 Constants.GRAVIDA).stream().map(patientVital ->
                 StringUtil.concatString(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(patientVital))).toList();
         List<String> status = Objects.isNull(lastSyncTime) ? List.of(Constants.PRELIMINARY) : List.of(Constants.PRELIMINARY, Constants.FINAl);
-        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS, String.join(Constants.COMMA, villageIdentifiers),
-                String.join(Constants.COMMA, patientVitalsIdentifier), String.join(Constants.COMMA, status), skip, limit);
+        String vitalTokens = String.join(Constants.COMMA, patientVitalsIdentifier);
+        String statusTokens = String.join(Constants.COMMA, status);
+
+        LinkedHashSet<String> memberIds = new LinkedHashSet<>();
+        for (int i = 0; i < villageIdentifiers.size(); i += VILLAGE_IDENTIFIER_BATCH_SIZE) {
+            int end = Math.min(i + VILLAGE_IDENTIFIER_BATCH_SIZE, villageIdentifiers.size());
+            collectMembersWithPatientVitalsForVillageChunk(
+                    villageIdentifiers.subList(i, end),
+                    vitalTokens,
+                    statusTokens,
+                    lastSyncTime,
+                    currentSyncTime,
+                    memberIds);
+        }
+        return memberIds;
+    }
+
+    private static String memberDiscoveryCacheKey(List<String> villages, Date lastSyncTime, Date currentSyncTime) {
+        UserContextDTO user = UserContextHolder.getUserDto();
+        long tenantId = user == null ? 0L : user.getTenantId();
+        String userId = user == null || user.getId() == null ? "" : String.valueOf(user.getId());
+        List<String> sortedVillages = new ArrayList<>(villages);
+        sortedVillages.sort(Comparator.nullsLast(String::compareTo));
+        return tenantId + "|" + userId + "|" + String.join(Constants.COMMA, sortedVillages)
+                + "|" + epochOrNull(lastSyncTime) + "|" + epochOrNull(currentSyncTime);
+    }
+
+    private static String epochOrNull(Date date) {
+        return date == null ? "null" : String.valueOf(date.getTime());
+    }
+
+    private void evictMemberDiscoveryCache() {
+        long now = System.currentTimeMillis();
+        memberDiscoveryCache.entrySet().removeIf(entry -> entry.getValue().expiresAtMillis() <= now);
+        while (memberDiscoveryCache.size() > MEMBER_DISCOVERY_CACHE_MAX_ENTRIES) {
+            String oldestKey = null;
+            long oldestExpiry = Long.MAX_VALUE;
+            for (Map.Entry<String, CachedMemberIds> entry : memberDiscoveryCache.entrySet()) {
+                if (entry.getValue().expiresAtMillis() < oldestExpiry) {
+                    oldestExpiry = entry.getValue().expiresAtMillis();
+                    oldestKey = entry.getKey();
+                }
+            }
+            if (oldestKey == null) {
+                break;
+            }
+            memberDiscoveryCache.remove(oldestKey);
+        }
+    }
+
+    /**
+     * Exhausts pregnancy-vital Observation pages for one village-identifier chunk and adds unique
+     * RelatedPerson performer ids. Chunking keeps the chained {@code performer.identifier} OR list
+     * small; next-link paging avoids a single {@code _count=9999} scan.
+     */
+    private void collectMembersWithPatientVitalsForVillageChunk(List<String> villageIdentifierChunk,
+            String vitalTokens, String statusTokens, Date lastSyncTime, Date currentSyncTime,
+            Set<String> memberIds) {
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
+                String.join(Constants.COMMA, villageIdentifierChunk),
+                vitalTokens, statusTokens, 0, PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE);
         if (Objects.nonNull(lastSyncTime)) {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
                     lastSyncTime.toInstant().toString()));
@@ -886,18 +1012,42 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
                     currentSyncTime.toInstant().toString()));
         }
-
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
-        bundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(Observation.class::isInstance)
-                .map(Observation.class::cast)
-                .forEach(observation -> observation.getPerformer().stream()
-                        .filter(performer -> performer.getReference()
-                                .startsWith(String.valueOf(ResourceType.RelatedPerson)))
-                        .forEach(performer -> memberIds.add(fhirUtils
-                                .getIdFromReference(observation.getPerformer().getFirst().getReference()))));
-        return memberIds.stream().toList();
+        while (bundle != null && bundle.getEntry() != null && !bundle.getEntry().isEmpty()) {
+            addMemberIdsFromVitalObservations(bundle, memberIds);
+            bundle = restApiUtil.getNextPage(bundle);
+        }
+    }
+
+    private void addMemberIdsFromVitalObservations(Bundle bundle, Set<String> memberIds) {
+        if (bundle == null || bundle.getEntry() == null) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (!(entry.getResource() instanceof Observation observation)) {
+                continue;
+            }
+            for (Reference performer : observation.getPerformer()) {
+                if (performer.hasReference()
+                        && performer.getReference().startsWith(String.valueOf(ResourceType.RelatedPerson))) {
+                    memberIds.add(fhirUtils.getIdFromReference(performer.getReference()));
+                }
+            }
+        }
+    }
+
+    /**
+     * Slices the discovered unique member list. Order is village-chunk then Observation {@code _id}
+     * (not {@code _sort=-performer}), so a given skip/limit page can differ from pre-fix contents.
+     * Offline spice aggregation uses a Set, so completeness is the union of pages, not page identity.
+     */
+    private static List<String> paginateMemberIds(List<String> memberIds, int skip, int limit) {
+        int from = Math.max(skip, 0);
+        if (from >= memberIds.size()) {
+            return List.of();
+        }
+        int to = limit <= 0 ? memberIds.size() : Math.min(from + limit, memberIds.size());
+        return new ArrayList<>(memberIds.subList(from, to));
     }
 
     /**

@@ -3,8 +3,10 @@ package com.mdtlabs.coreplatform.fhirmapper.household.service;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.hl7.fhir.r4.model.Address;
 import org.hl7.fhir.r4.model.Bundle;
@@ -15,12 +17,14 @@ import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Location;
+import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -103,6 +107,15 @@ public class HouseholdServiceImplTest {
 
     @Mock
     private FhirAssessmentMapper fhirAssessmentMapper;
+
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void clearMemberDiscoveryCache() {
+        Object cache = ReflectionTestUtils.getField(householdService, "memberDiscoveryCache");
+        if (cache instanceof Map<?, ?> map) {
+            ((Map<Object, Object>) map).clear();
+        }
+    }
 
     @Test
     void createHousehold() {
@@ -1101,6 +1114,221 @@ public class HouseholdServiceImplTest {
         //then
         List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(villages, lastSyncTime, currentSyncTime, projections, skip, limit);
         Assertions.assertNotNull(result);
+    }
+
+    /**
+     * Regression for fetch-synced-data timeout: chained {@code performer.identifier} searches
+     * with 15 village tokens OR'd together stall HAPI. Village identifiers must be chunked
+     * (5 per request) and unique members paginated in memory.
+     */
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_chunksVillageIdentifiers() {
+        List<String> villages = List.of("10", "11", "12", "13", "14", "15");
+        Date lastSyncTime = new Date();
+        Date currentSyncTime = new Date();
+
+        Observation obsChunk1 = new Observation();
+        obsChunk1.addPerformer().setReference("RelatedPerson/mem-10");
+        Bundle bundle1 = new Bundle();
+        bundle1.addEntry().setResource(obsChunk1);
+
+        Observation obsChunk2 = new Observation();
+        obsChunk2.addPerformer().setReference("RelatedPerson/mem-15");
+        Bundle bundle2 = new Bundle();
+        bundle2.addEntry().setResource(obsChunk2);
+
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-10")).thenReturn("mem-10");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-15")).thenReturn("mem-15");
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")
+                    && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")) {
+                return bundle1;
+            }
+            if (url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")) {
+                return bundle2;
+            }
+            return new Bundle();
+        });
+        when(restApiUtil.getNextPage(any())).thenReturn(null);
+
+        List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                villages, lastSyncTime, currentSyncTime, List.of(Constants.ID), 0, 1000);
+
+        Assertions.assertEquals(List.of("mem-10", "mem-15"), result);
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(anyString());
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")
+                && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|14")
+                && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")
+                && url.contains("_sort=_id")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")
+                && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")));
+    }
+
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_appliesSkipLimitOnUniqueMembers() {
+        Observation obs1 = new Observation();
+        obs1.addPerformer().setReference("RelatedPerson/mem-a");
+        Observation obs2 = new Observation();
+        obs2.addPerformer().setReference("RelatedPerson/mem-b");
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(obs1);
+        bundle.addEntry().setResource(obs2);
+
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-a")).thenReturn("mem-a");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-b")).thenReturn("mem-b");
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getNextPage(any())).thenReturn(null);
+
+        List<String> page0 = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of("10"), null, null, List.of(Constants.ID), 0, 1);
+        List<String> page1 = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of("10"), null, null, List.of(Constants.ID), 1, 1);
+        List<String> page2 = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of("10"), null, null, List.of(Constants.ID), 2, 1);
+
+        Assertions.assertEquals(List.of("mem-a"), page0);
+        Assertions.assertEquals(List.of("mem-b"), page1);
+        Assertions.assertTrue(page2.isEmpty());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
+        verify(restApiUtil, times(1)).getNextPage(any());
+    }
+
+    /**
+     * Smoke: skip/limit pages partition the unique member set. Discovery order is village-chunk
+     * then Observation {@code _id} (mem-c, mem-a from chunk 1, then mem-b from chunk 2) — not
+     * {@code _sort=-performer} (which would be mem-c, mem-b, mem-a). Offline spice sync
+     * aggregates pages in a Set, so page-boundary drift is acceptable as long as the union
+     * matches the full unpaged member set with no duplicates.
+     */
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_multiPageUnionMatchesFullMemberSet() {
+        List<String> villages = List.of("10", "11", "12", "13", "14", "15");
+
+        Observation obsC = observationWithPerformer("obs-1", "RelatedPerson/mem-c");
+        Observation obsA = observationWithPerformer("obs-2", "RelatedPerson/mem-a");
+        Bundle chunk1 = new Bundle();
+        chunk1.addEntry().setResource(obsC);
+        chunk1.addEntry().setResource(obsA);
+
+        Observation obsB = observationWithPerformer("obs-3", "RelatedPerson/mem-b");
+        Bundle chunk2 = new Bundle();
+        chunk2.addEntry().setResource(obsB);
+
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-c")).thenReturn("mem-c");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-a")).thenReturn("mem-a");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-b")).thenReturn("mem-b");
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")
+                    && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")) {
+                return chunk1;
+            }
+            if (url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")) {
+                return chunk2;
+            }
+            return new Bundle();
+        });
+        when(restApiUtil.getNextPage(any())).thenReturn(null);
+
+        List<String> expectedMembers = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                villages, null, null, List.of(Constants.ID), 0, 0);
+        Assertions.assertEquals(List.of("mem-c", "mem-a", "mem-b"), expectedMembers,
+                "Order is village-chunk + _id, not -performer (mem-c, mem-b, mem-a)");
+
+        List<String> pagedUnion = new ArrayList<>();
+        int skip = 0;
+        int limit = 1;
+        while (true) {
+            List<String> page = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                    villages, null, null, List.of(Constants.ID), skip, limit);
+            if (page.isEmpty()) {
+                break;
+            }
+            pagedUnion.addAll(page);
+            skip += limit;
+        }
+
+        Assertions.assertEquals(expectedMembers, pagedUnion);
+        Assertions.assertEquals(Set.copyOf(expectedMembers), new HashSet<>(pagedUnion));
+        Assertions.assertEquals(expectedMembers.size(), new HashSet<>(pagedUnion).size(),
+                "Paged members must not duplicate across skip/limit pages");
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(anyString());
+    }
+
+    private static Observation observationWithPerformer(String observationId, String performerRef) {
+        Observation observation = new Observation();
+        observation.setId(observationId);
+        observation.addPerformer().setReference(performerRef);
+        return observation;
+    }
+
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_emptyVillagesReturnsEmpty() {
+        List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of(), null, null, List.of(Constants.ID), 0, 10);
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_nullVillagesReturnsEmpty() {
+        List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                null, null, null, null, 0, 10);
+        Assertions.assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_nonPositiveLimitReturnsAllMembers() {
+        Observation obs1 = new Observation();
+        obs1.addPerformer().setReference("RelatedPerson/mem-a");
+        Observation obs2 = new Observation();
+        obs2.addPerformer().setReference("RelatedPerson/mem-b");
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(obs1);
+        bundle.addEntry().setResource(obs2);
+
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-a")).thenReturn("mem-a");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-b")).thenReturn("mem-b");
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getNextPage(any())).thenReturn(null);
+
+        List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of("10"), null, null, List.of(Constants.ID), 0, 0);
+
+        Assertions.assertEquals(List.of("mem-a", "mem-b"), result);
+    }
+
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_followsNextPageAndSkipsNonRelatedPerson() {
+        Observation firstPageObs = new Observation();
+        firstPageObs.addPerformer().setReference("RelatedPerson/mem-page1");
+        Observation skipped = new Observation();
+        skipped.addPerformer().setReference("Practitioner/not-a-member");
+        Bundle page1 = new Bundle();
+        page1.addEntry().setResource(firstPageObs);
+        page1.addEntry().setResource(skipped);
+        page1.addEntry().setResource(new org.hl7.fhir.r4.model.Patient());
+
+        Observation secondPageObs = new Observation();
+        secondPageObs.addPerformer().setReference("RelatedPerson/mem-page2");
+        Bundle page2 = new Bundle();
+        page2.addEntry().setResource(secondPageObs);
+
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-page1")).thenReturn("mem-page1");
+        when(fhirUtils.getIdFromReference("RelatedPerson/mem-page2")).thenReturn("mem-page2");
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(page1);
+        when(restApiUtil.getNextPage(page1)).thenReturn(page2);
+        when(restApiUtil.getNextPage(page2)).thenReturn(null);
+
+        List<String> result = householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                List.of("10"), null, null, List.of(Constants.ID), 0, 10);
+
+        Assertions.assertEquals(List.of("mem-page1", "mem-page2"), result);
+        verify(restApiUtil).getNextPage(page1);
+        verify(restApiUtil).getNextPage(page2);
     }
 
     /**

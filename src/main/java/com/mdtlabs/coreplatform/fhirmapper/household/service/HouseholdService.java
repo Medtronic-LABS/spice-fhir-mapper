@@ -108,6 +108,9 @@ public interface HouseholdService {
     /**
      * Get Household member by villages that has patient vitals
      *
+     * Unique member ids are discovered once per village + sync-window and reused for later
+     * skip/limit pages in that window.
+     *
      * @param villages        - List of villages
      * @param lastSyncTime    - Last Sync time
      * @param currentSyncTime - Current Sync time

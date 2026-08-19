@@ -234,6 +234,13 @@ public class PatientServiceImpl implements PatientService {
      */
     private static final int PNC_FALLBACK_ENCOUNTERS_PER_MEMBER = 3;
 
+    /**
+     * Requested {@code _count} hint per member on the sync-time PNC_MOTHER search. This is a
+     * page size multiplier, not a completeness cap — {@link #fetchPncMotherEncountersForMembers}
+     * follows FHIR {@code next} links until the window is exhausted (the server may also return
+     * fewer than {@code _count} per page).
+     */
+    private static final int PNC_SYNC_ENCOUNTERS_PER_MEMBER = 10;
 
     private final FhirMapper fhirMapper;
 
@@ -248,10 +255,12 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirContext fhirContext;
 
-    public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirContext fhirContext, FhirMapper fhirMapper) {
+    public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirContext fhirContext, FhirMapper fhirMapper,
+            CommonConverter commonConverter) {
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirContext = fhirContext;
         this.fhirMapper = fhirMapper;
+        this.commonConverter = commonConverter;
     }
 
     @Autowired
@@ -282,8 +291,7 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private ConditionConverter conditionConverter;
 
-    @Autowired
-    private CommonConverter commonConverter;
+    private final CommonConverter commonConverter;
 
     @Autowired
     private VitalSignsConverter vitalSignsConverter;
@@ -2905,7 +2913,11 @@ public class PatientServiceImpl implements PatientService {
         // and reused by fillMissingPncFieldsFromLatestEncounters so the fallback path does not refetch
         // observations already loaded during the sync-time-filtered pass.
         Map<String, Observation> mainPncByEncounterId = new HashMap<>();
-        Bundle encounterBundle = getEncounterBundleForPregnancyInfoEnrichment(request);
+        // Member-scoped PNC_MOTHER search (chunked) instead of a village-wide Encounter
+        // query with _revinclude/_include. Village-wide scans were the fetch-synced-data
+        // timeout hotspot for SKs with many villages.
+        Bundle encounterBundle = fetchPncMotherEncountersForMembers(
+                new ArrayList<>(latestByMember.keySet()), request);
         processPncMotherEncounters(encounterBundle, byMemberEpisode, latestByMember, mainPncByEncounterId);
         fillMissingPncFieldsFromLatestEncounters(latestByMember, mainPncByEncounterId);
     }
@@ -2915,9 +2927,11 @@ public class PatientServiceImpl implements PatientService {
      * sync-time-filtered enrichment, resolves the most recent PNC_MOTHER encounter (without
      * sync-time restriction) and applies its pncIllness / highRiskMother / gapsInPnc components.
      * <p>
-     * Previously this issued two FHIR round-trips per missing member (encounter + observation). It
-     * now batches the encounter lookup across members and reuses the already-loaded main PNC
-     * observations via {@code mainPncByEncounterId}, fetching only the ids that are not cached.
+     * This fallback is for members with <em>no</em> matching encounter in the sync window (or no
+     * main PNC observation on those encounters). It does not restore truncated window visits:
+     * it ignores last/current sync time and only fills the latest pregnancy when all three
+     * fields are still null. Sync-window multi-visit completeness comes from next-link paging
+     * in {@link #fetchPncMotherEncountersForMembers}.
      * </p>
      */
     private void fillMissingPncFieldsFromLatestEncounters(Map<String, PregnancyInfo> latestByMember,
@@ -3035,13 +3049,52 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
-    private Bundle getEncounterBundleForPregnancyInfoEnrichment(RequestDTO request) {
-        String villageIdentifiers = request.getVillageIds().stream()
-                .map(v -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(v)))
-                .collect(Collectors.joining(Constants.COMMA));
-        String url = String.format(Constants.ENCOUNTER_BY_VILLAGE_QUERY, villageIdentifiers, request.getLimit(), request.getSkip());
-        url = appendSyncTimeFilters(url, request.getLastSyncTime(), request.getCurrentSyncTime());
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+    /**
+     * Loads PNC_MOTHER encounters for the given members using chunked
+     * {@code participant=RelatedPerson/a,...} searches (and optional sync-time filters).
+     * Each chunk follows FHIR {@code next} links so {@code _count} is a page size, not a hard
+     * cap — a 25-member batch can exceed {@code chunkSize × 10} matching encounters in the
+     * window, and HAPI may also return fewer than requested.
+     * Replaces the previous village-wide {@link Constants#ENCOUNTER_BY_VILLAGE_QUERY} which
+     * pulled every encounter in the village set plus ServiceRequest/_include participant.
+     */
+    private Bundle fetchPncMotherEncountersForMembers(List<String> memberIds, RequestDTO request) {
+        Bundle merged = new Bundle();
+        if (memberIds == null || memberIds.isEmpty()) {
+            return merged;
+        }
+        Date lastSyncTime = request == null ? null : request.getLastSyncTime();
+        Date currentSyncTime = request == null ? null : request.getCurrentSyncTime();
+        for (int i = 0; i < memberIds.size(); i += PNC_FALLBACK_MEMBER_BATCH_SIZE) {
+            int end = Math.min(i + PNC_FALLBACK_MEMBER_BATCH_SIZE, memberIds.size());
+            List<String> chunk = memberIds.subList(i, end);
+            String url = String.format(Constants.PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY,
+                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    Constants.PNC_MOTHER,
+                    buildRelatedPersonParticipantRefs(chunk),
+                    chunk.size() * PNC_SYNC_ENCOUNTERS_PER_MEMBER);
+            url = appendSyncTimeFilters(url, lastSyncTime, currentSyncTime);
+            collectPncMotherEncounterPages(url, merged);
+        }
+        return merged;
+    }
+
+    /**
+     * Exhausts one PNC_MOTHER search by following {@link RestApiUtil#getNextPage(Bundle)} until
+     * there is no next link (or an empty page). Prefer next-links over raising {@code _count}.
+     */
+    private void collectPncMotherEncounterPages(String url, Bundle merged) {
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        while (bundle != null && bundle.hasEntry()) {
+            addBundleEntries(bundle, merged);
+            bundle = restApiUtil.getNextPage(bundle);
+        }
+    }
+
+    private static void addBundleEntries(Bundle source, Bundle target) {
+        if (source != null && source.hasEntry()) {
+            source.getEntry().forEach(target::addEntry);
+        }
     }
 
     /**
@@ -3734,7 +3787,7 @@ public class PatientServiceImpl implements PatientService {
                                               Map<String, Map<String, PregnancyInfo>> memberEpisodeMap,
                                               String districtCode) {
         Bundle encounterBundle = fetchAncEncounters(performers, districtCode);
-        if (encounterBundle == null || !encounterBundle.hasEntry()) {
+        if (!encounterBundle.hasEntry()) {
             return;
         }
         Map<String, String> latestEncIdByMemberEpisode = findLatestEncounterPerEpisode(encounterBundle);
@@ -3747,15 +3800,23 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Fetches ANC encounters for the given performers, scoped to {@code districtCode} when non-blank.
+     * ANC encounters for the given RelatedPerson performers, chunked to bound URL length
+     * and scoped to {@code districtCode} when non-blank.
      */
     private Bundle fetchAncEncounters(List<String> performers, String districtCode) {
-        String url = String.format(Constants.ANC_ENCOUNTER_QUERY,
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
-                Constants.ANC,
-                String.join(Constants.COMMA, performers));
-        return StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
-                : restApiUtil.getBatchRequest(url, districtCode);
+        Bundle merged = new Bundle();
+        if (performers == null || performers.isEmpty()) {
+            return merged;
+        }
+        for (int i = 0; i < performers.size(); i += RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE) {
+            int end = Math.min(i + RMNCH_ENCOUNTER_MEMBER_BATCH_SIZE, performers.size());
+            String url = String.format(Constants.ANC_ENCOUNTER_QUERY,
+                    FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
+                    Constants.ANC,
+                    String.join(Constants.COMMA, performers.subList(i, end)));
+            addBundleEntries(fetchBundleForDistrict(url, districtCode), merged);
+        }
+        return merged;
     }
 
     /**
@@ -3799,33 +3860,55 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Fetches ANC weights for the given encounter IDs, scoped to {@code districtCode} when non-blank.
+     * Fetches ANC weights for the given encounter IDs, chunked to bound URL length
+     * and scoped to {@code districtCode} when non-blank.
      */
     private Map<String, Double> fetchAncWeightsByEncounterIds(Set<String> encounterIds, String districtCode) {
-        String encounterRefs = encounterIds.stream()
+        Map<String, Double> weightByEncounterId = new HashMap<>();
+        if (encounterIds == null || encounterIds.isEmpty()) {
+            return weightByEncounterId;
+        }
+        List<String> ids = new ArrayList<>(encounterIds);
+        for (int i = 0; i < ids.size(); i += RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+            int end = Math.min(i + RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE, ids.size());
+            collectAncWeightsForEncounterChunk(ids.subList(i, end), weightByEncounterId, districtCode);
+        }
+        return weightByEncounterId;
+    }
+
+    private void collectAncWeightsForEncounterChunk(List<String> encounterIdChunk,
+                                                    Map<String, Double> weightByEncounterId,
+                                                    String districtCode) {
+        String encounterRefs = encounterIdChunk.stream()
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.OBSERVATION_BY_ENCOUNTER_AND_TYPE,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
-                encounterRefs);
-        Bundle obsBundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
-                : restApiUtil.getBatchRequest(url, districtCode);
-        Map<String, Double> weightByEncounterId = new HashMap<>();
-        if (obsBundle != null && obsBundle.hasEntry()) {
-            obsBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource)
-                    .filter(Observation.class::isInstance)
-                    .map(Observation.class::cast)
-                    .forEach(obs -> {
-                        Double weight = extractWeightFromComponents(obs);
-                        if (weight != null && obs.hasEncounter()) {
-                            String encId = obs.getEncounter().getReferenceElement().getIdPart();
-                            weightByEncounterId.put(encId, weight);
-                        }
-                    });
+                encounterRefs,
+                encounterIdChunk.size());
+        Bundle obsBundle = fetchBundleForDistrict(url, districtCode);
+        if (obsBundle == null || !obsBundle.hasEntry()) {
+            return;
         }
-        return weightByEncounterId;
+        obsBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Observation.class::isInstance)
+                .map(Observation.class::cast)
+                .forEach(obs -> putAncWeightFromObservation(obs, weightByEncounterId));
+    }
+
+    private void putAncWeightFromObservation(Observation obs, Map<String, Double> weightByEncounterId) {
+        Double weight = extractWeightFromComponents(obs);
+        if (weight != null && obs.hasEncounter()) {
+            String encId = obs.getEncounter().getReferenceElement().getIdPart();
+            weightByEncounterId.put(encId, weight);
+        }
+    }
+
+    private Bundle fetchBundleForDistrict(String url, String districtCode) {
+        return StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url, districtCode);
     }
 
     private Double extractWeightFromComponents(Observation observation) {

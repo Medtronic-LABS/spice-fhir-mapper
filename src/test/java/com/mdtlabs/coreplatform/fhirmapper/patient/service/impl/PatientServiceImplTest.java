@@ -2383,7 +2383,7 @@ class PatientServiceImplTest {
 
         // 1704-1705
         Bundle fetchedEncounterBundle = ReflectionTestUtils.invokeMethod(patientService,
-                "getEncounterBundleForPregnancyInfoEnrichment", request);
+                "fetchPncMotherEncountersForMembers", List.of("member-1"), request);
         Assertions.assertNotNull(fetchedEncounterBundle);
 
         // 1726-1727
@@ -2457,10 +2457,11 @@ class PatientServiceImplTest {
     /**
      * Regression guard for the UHIS fetch-synced-data timeout introduced by
      * {@link PatientServiceImpl#enrichPncMotherJsonFieldsInPregnancyInfos}: the PNC fallback for
-     * members still missing pncIllness / highRiskMother / gapsInPnc after the village encounter pass
-     * MUST batch the encounter lookup across members and MUST NOT refetch observations already cached
-     * by the main pass. Previously this issued two FHIR calls per missing member (encounter +
-     * observation), so a village with hundreds of mothers caused the endpoint to time out.
+     * members still missing pncIllness / highRiskMother / gapsInPnc after the member-batched
+     * PNC_MOTHER encounter pass MUST batch the encounter lookup across members and MUST NOT refetch
+     * observations already cached by the main pass. Previously this issued two FHIR calls per missing
+     * member (encounter + observation), so a village with hundreds of mothers caused the endpoint
+     * to time out.
      */
     @Test
     void fillMissingPncFieldsFromLatestEncounters_batchesEncounterSearchAndReusesObservationCache() {
@@ -2540,6 +2541,243 @@ class PatientServiceImplTest {
         // Observation lookup only for encounters NOT already in the cache.
         verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Observation?encounter=")
                 && url.contains("Encounter/pnc-enc-2") && !url.contains("Encounter/pnc-enc-1")));
+    }
+
+    /**
+     * Regression: PNC enrichment must search PNC_MOTHER encounters by the members already in
+     * pregnancyInfos (chunked participant list), never the village-wide Encounter query that
+     * _revinclude's ServiceRequest and _include's participant for every encounter in the village set.
+     */
+    @Test
+    void enrichPncMotherJsonFieldsInPregnancyInfos_searchesPncMotherByMembersNotVillageWide() {
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("17528", "17517"));
+        PregnancyInfo pi = new PregnancyInfo();
+        pi.setHouseholdMemberId("mem-a");
+        pi.setPregnancyEpisodeId("ep-a");
+
+        Encounter pncEnc = new Encounter();
+        pncEnc.setId("Encounter/pnc-a");
+        pncEnc.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.PNC_MOTHER);
+        pncEnc.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-a");
+        pncEnc.addParticipant().setIndividual(new Reference("RelatedPerson/mem-a"));
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(pncEnc);
+
+        Observation pncObs = new Observation();
+        pncObs.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL).setValue(Constants.PNC);
+        pncObs.setEncounter(new Reference("Encounter/pnc-a"));
+        Observation.ObservationComponentComponent illness = new Observation.ObservationComponentComponent();
+        illness.setCode(new CodeableConcept().setText(Constants.PNC_COMPONENT_PNC_ILLNESS));
+        illness.setValue(new StringType("{\"fever\":true}"));
+        pncObs.setComponent(List.of(illness));
+        Bundle obsBundle = new Bundle();
+        obsBundle.addEntry().setResource(pncObs);
+
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String ref = invocation.getArgument(0);
+            int slash = ref.lastIndexOf('/');
+            return slash >= 0 ? ref.substring(slash + 1) : ref;
+        });
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Encounter?") && url.contains(Constants.PNC_MOTHER)
+                    && url.contains("RelatedPerson/mem-a")) {
+                return encounterBundle;
+            }
+            if (url.startsWith("Observation?encounter=") && url.contains("Encounter/pnc-a")) {
+                return obsBundle;
+            }
+            return new Bundle();
+        });
+
+        ReflectionTestUtils.invokeMethod(patientService, "enrichPncMotherJsonFieldsInPregnancyInfos",
+                request, List.of(pi));
+
+        Assertions.assertEquals("{\"fever\":true}", pi.getPncIllness());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(argThat(url -> url != null && url.startsWith("Encounter?")
+                && url.contains("RelatedPerson/mem-a") && url.contains(Constants.PNC_MOTHER)));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("_revinclude=ServiceRequest:encounter")));
+    }
+
+    /**
+     * Regression: ANC encounter lookup for pregnancyInfos ancWeight must chunk RelatedPerson
+     * performers (batch of 25) instead of joining every member into one participant URL.
+     */
+    @Test
+    void fetchAncEncounters_chunksPerformersToBoundUrlLength() {
+        List<String> performers = IntStream.range(0, 26)
+                .mapToObj(i -> "RelatedPerson/anc-m" + i)
+                .toList();
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+
+        ReflectionTestUtils.invokeMethod(patientService, "fetchAncEncounters", performers, null);
+
+        String ancIdentifier = FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + "|" + Constants.ANC;
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.startsWith("Encounter?identifier=" + ancIdentifier)
+                && url.contains("participant=")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("RelatedPerson/anc-m0")
+                && url.contains("RelatedPerson/anc-m24")
+                && !url.contains("RelatedPerson/anc-m25")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("RelatedPerson/anc-m25")
+                && !url.contains("RelatedPerson/anc-m0")));
+    }
+
+    /**
+     * Regression: ANC weight Observation lookup must chunk encounter ids the same way as
+     * RMNCH vital observations, and must send an explicit {@code _count} so HAPI's default
+     * page size of 10 cannot silently drop weights.
+     */
+    @Test
+    void fetchAncWeightsByEncounterIds_chunksEncounterIdsAndSetsCount() {
+        java.util.LinkedHashSet<String> encounterIds = new java.util.LinkedHashSet<>();
+        IntStream.range(0, 26).forEach(i -> encounterIds.add("anc-enc-" + i));
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+
+        ReflectionTestUtils.invokeMethod(patientService, "fetchAncWeightsByEncounterIds", encounterIds, null);
+
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("identifier=" + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + "|" + Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM)
+                && url.contains("encounter=")
+                && url.contains("_count=")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("Encounter/anc-enc-0")
+                && url.contains("Encounter/anc-enc-24")
+                && !url.contains("Encounter/anc-enc-25")
+                && url.contains("_count=25")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("Encounter/anc-enc-25")
+                && !url.contains("Encounter/anc-enc-0")
+                && url.contains("_count=1")));
+    }
+
+    @Test
+    void fetchAncEncounters_emptyOrNullPerformersReturnsEmptyBundle() {
+        Bundle empty = ReflectionTestUtils.invokeMethod(patientService, "fetchAncEncounters", List.of(), null);
+        Assertions.assertNotNull(empty);
+        Assertions.assertFalse(empty.hasEntry());
+
+        Bundle fromNull = ReflectionTestUtils.invokeMethod(patientService, "fetchAncEncounters",
+                new Object[] { null, null });
+        Assertions.assertNotNull(fromNull);
+        Assertions.assertFalse(fromNull.hasEntry());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    @Test
+    void fetchAncWeightsByEncounterIds_emptySetReturnsEmptyMap() {
+        @SuppressWarnings("unchecked")
+        Map<String, Double> result = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchAncWeightsByEncounterIds", Set.of(), null);
+        Assertions.assertTrue(result.isEmpty());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    @Test
+    void fetchAncWeightsByEncounterIds_extractsWeightFromObservationComponents() {
+        Observation weightObs = new Observation();
+        weightObs.setEncounter(new Reference("Encounter/anc-enc-w"));
+        Observation.ObservationComponentComponent weightComponent = new Observation.ObservationComponentComponent();
+        weightComponent.setCode(new CodeableConcept().setText(Constants.WEIGHT));
+        weightComponent.setValue(new Quantity().setValue(62.5));
+        weightObs.addComponent(weightComponent);
+        Bundle obsBundle = new Bundle();
+        obsBundle.addEntry().setResource(weightObs);
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(obsBundle);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Double> result = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchAncWeightsByEncounterIds", Set.of("anc-enc-w"), null);
+
+        Assertions.assertEquals(62.5, result.get("anc-enc-w"));
+    }
+
+    @Test
+    void fetchPncMotherEncountersForMembers_emptyMembersReturnsEmptyBundle() {
+        RequestDTO request = new RequestDTO();
+        request.setLastSyncTime(new Date());
+        request.setCurrentSyncTime(new Date());
+        Bundle empty = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchPncMotherEncountersForMembers", List.of(), request);
+        Assertions.assertNotNull(empty);
+        Assertions.assertFalse(empty.hasEntry());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    @Test
+    void fetchPncMotherEncountersForMembers_chunksMembersAndAppliesSyncFilters() {
+        List<String> memberIds = IntStream.range(0, 26).mapToObj(i -> "pnc-m" + i).toList();
+        RequestDTO request = new RequestDTO();
+        request.setLastSyncTime(new Date(1_000_000L));
+        request.setCurrentSyncTime(new Date(2_000_000L));
+
+        Encounter enc = new Encounter();
+        enc.setId("Encounter/pnc-chunk");
+        Bundle page = new Bundle();
+        page.addEntry().setResource(enc);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(page);
+
+        Bundle result = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchPncMotherEncountersForMembers", memberIds, request);
+
+        Assertions.assertEquals(2, result.getEntry().size());
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains(Constants.PNC_MOTHER)
+                && url.contains("_lastUpdated=")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("RelatedPerson/pnc-m0")
+                && url.contains("RelatedPerson/pnc-m24")
+                && !url.contains("RelatedPerson/pnc-m25")));
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("RelatedPerson/pnc-m25")
+                && !url.contains("RelatedPerson/pnc-m0")));
+        verify(restApiUtil, times(2)).getNextPage(any());
+    }
+
+    @Test
+    void fetchPncMotherEncountersForMembers_followsNextLinkUntilWindowExhausted() {
+        RequestDTO request = new RequestDTO();
+        request.setLastSyncTime(new Date(1_000_000L));
+        request.setCurrentSyncTime(new Date(2_000_000L));
+
+        Encounter first = new Encounter();
+        first.setId("Encounter/pnc-page-1");
+        Bundle page1 = new Bundle();
+        page1.addEntry().setResource(first);
+
+        Encounter second = new Encounter();
+        second.setId("Encounter/pnc-page-2");
+        Bundle page2 = new Bundle();
+        page2.addEntry().setResource(second);
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(page1);
+        when(restApiUtil.getNextPage(page1)).thenReturn(page2);
+        when(restApiUtil.getNextPage(page2)).thenReturn(null);
+
+        Bundle result = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchPncMotherEncountersForMembers", List.of("member-busy"), request);
+
+        Assertions.assertEquals(2, result.getEntry().size());
+        Assertions.assertEquals("Encounter/pnc-page-1", result.getEntry().get(0).getResource().getId());
+        Assertions.assertEquals("Encounter/pnc-page-2", result.getEntry().get(1).getResource().getId());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
+        verify(restApiUtil).getNextPage(page1);
+        verify(restApiUtil).getNextPage(page2);
+    }
+
+    @Test
+    void fetchAncEncounters_skipsNullBatchResponse() {
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(null);
+        Bundle result = ReflectionTestUtils.invokeMethod(patientService,
+                "fetchAncEncounters", List.of("RelatedPerson/m1"), null);
+        Assertions.assertNotNull(result);
+        Assertions.assertFalse(result.hasEntry());
     }
 
     @Test

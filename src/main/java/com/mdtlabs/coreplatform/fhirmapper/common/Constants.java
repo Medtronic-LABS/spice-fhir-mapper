@@ -834,8 +834,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String OR = "or";
     public static final String AND_STRING = "and";
     public static final String ORGANIZATION_FILTER = "organization eq %s";
+    /**
+     * Village-scoped pregnancy-vital Observation search used to discover household members.
+     * {@code performer.identifier} is a chained search; callers MUST chunk village tokens
+     * (wide OR lists are the fetch-synced-data timeout hotspot) and page via {@code _getpagesoffset}
+     * / next-link rather than relying on {@code _sort=-performer}, which is expensive on chained
+     * searches. {@code _sort=_id} is a cheap stable order for offset paging inside a village chunk.
+     * Unique member ids are then sliced in memory ({@code skip}/{@code limit}); page boundaries can
+     * differ from the old {@code _sort=-performer} order, but the full unique member set does not.
+     */
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
-            "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=-performer";
+            "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=_id";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&identifier=%s&active=true&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
     public static final String MENTAL_HEALTH_OBSERVATION_QUERY = "Observation?identifier=%s&performer=%s&_sort=-_lastUpdated&_count=1&_include=Observation:has-member";
     public static final String GET_RED_RISK_DETAILS = "Observation?identifier=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
@@ -976,7 +985,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS =
             "Observation?identifier=%s|%s&status=preliminary&encounter=%s&_count=9999";
     public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=9999";
-    public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s";
+    public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s&_count=%s";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s";
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
@@ -1085,7 +1094,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_ENCOUNTER_BY_MEMBER_ID = "Encounter?identifier=%s|%s&participant=%s";
     /**
      * PNC_MOTHER encounters for a comma-separated list of RelatedPerson participants, sorted latest-first.
-     * Used to batch-fetch fallback PNC encounters in a single FHIR round-trip instead of one per member.
+     * {@code _count} is a page-size hint; callers that need every match in a sync window must follow
+     * FHIR {@code next} links (the server may also cap below the requested count).
      */
     public static final String PNC_MOTHER_ENCOUNTERS_BY_MEMBERS_QUERY =
             "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=%s";

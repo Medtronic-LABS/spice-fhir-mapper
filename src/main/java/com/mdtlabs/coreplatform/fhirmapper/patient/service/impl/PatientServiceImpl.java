@@ -8619,22 +8619,31 @@ public class PatientServiceImpl implements PatientService {
      * {@link #searchPatient(PatientRequestDTO)} (national id / phone / name).
      */
     private List<String> buildFollowUpSearchQueryUrls(String baseUrl, String searchText) {
-        List<String> urls = new ArrayList<>();
         if (CommonUtil.isAllNumeric(searchText)) {
+            return List.of(
+                    StringUtil.concatString(baseUrl, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)),
+                    StringUtil.concatString(baseUrl, String.format(Constants.PATIENT_PARAMS_TELECOM, searchText)));
+        }
+        if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+            return List.of(StringUtil.concatString(baseUrl,
+                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+        }
+        return buildAlphaNumericFollowUpSearchUrls(baseUrl, searchText);
+    }
+
+    /**
+     * Builds RelatedPerson search URLs for alpha-numeric free text (name, and national id when
+     * the value has no spaces).
+     */
+    private List<String> buildAlphaNumericFollowUpSearchUrls(String baseUrl, String searchText) {
+        if (CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+            return List.of();
+        }
+        List<String> urls = new ArrayList<>();
+        urls.add(StringUtil.concatString(baseUrl, String.format(Constants.PATIENT_PARAMS_NAME, searchText)));
+        if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
             urls.add(StringUtil.concatString(baseUrl,
                     String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
-            urls.add(StringUtil.concatString(baseUrl,
-                    String.format(Constants.PATIENT_PARAMS_TELECOM, searchText)));
-        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
-            urls.add(StringUtil.concatString(baseUrl,
-                    String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
-        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
-            urls.add(StringUtil.concatString(baseUrl,
-                    String.format(Constants.PATIENT_PARAMS_NAME, searchText)));
-            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
-                urls.add(StringUtil.concatString(baseUrl,
-                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
-            }
         }
         return urls;
     }

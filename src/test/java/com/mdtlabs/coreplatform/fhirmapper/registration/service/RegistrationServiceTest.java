@@ -159,6 +159,28 @@ public class RegistrationServiceTest {
         }
     }
 
+    @Test
+    void registerPatientAndMember_passesProvenanceDistrictCodeAsWritePartitionOverride() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.getProvenance().setDistrictCode(TestConstants.TWO_STR);
+            stubRegistrationDependencies(request);
+            doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
+            doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class), any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
+            when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(), request.getDateOfEnrollment())).thenReturn(new Observation());
+
+            registrationService.registerPatientAndMember(request);
+
+            ArgumentCaptor<String> districtCodeCaptor = ArgumentCaptor.forClass(String.class);
+            verify(fhirBundlePoster).post(any(Bundle.class), districtCodeCaptor.capture());
+            Assertions.assertEquals(TestConstants.TWO_STR, districtCodeCaptor.getValue());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
     private EnrollmentRequestDTO buildEnrollmentRequest() {
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         request.getBioData().setNationalId(request.getBioData().getIdentityValue());
@@ -191,7 +213,7 @@ public class RegistrationServiceTest {
         when(fhirUtils.getFhirBaseUrl()).thenReturn(Constants.LINK_FHIR_BASE);
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(new Bundle()));
         when(restApiUtil.postBatchRequest(anyString(), any())).thenReturn(responseEntity);
-        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class), any())).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(new HashMap<>());
         when(fhirUtils.createCodeableConcept(anyString())).thenReturn(new CodeableConcept());
 
@@ -581,7 +603,7 @@ public class RegistrationServiceTest {
         Observation observation = new Observation();
         when(vitalSignsConverter.createOrUpdateVitalSigns(any(),any())).thenReturn(observation);
         when(restApiUtil.postBatchRequest(null, null)).thenReturn(responseEntity);
-        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class), any())).thenReturn(responseEntity);
         when(commonConverter.createHumanName(request.getBioData().getFirstName(), request.getBioData().getMiddleName(),
                 request.getBioData().getLastName(), null)).thenReturn(new HumanName());
         when(converter.createPregnancyObservation(any(PregnancyDetailsDTO.class))).thenReturn(new Observation());

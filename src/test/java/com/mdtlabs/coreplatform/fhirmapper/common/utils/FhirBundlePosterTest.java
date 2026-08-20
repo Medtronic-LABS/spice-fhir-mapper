@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -206,6 +207,70 @@ class FhirBundlePosterTest {
         when(districtPartitionResolver.resolveDistrictCode(ORGANIZATION_ID)).thenReturn(DISTRICT_CODE);
 
         Assertions.assertEquals(DISTRICT_CODE, fhirBundlePoster.resolveDistrictCode(ORGANIZATION_ID));
+    }
+
+    @Test
+    void districtCodeOverride_takesPriorityOverFacilityResolution() throws Exception {
+        // FO whose health facility is in one district registering into a village in another -
+        // the override must win and the facility/organizationId path must not even be consulted.
+        ReflectionTestUtils.setField(fhirBundlePoster, "partitionModeEnabled", true);
+        when(fhirUtils.getFhirBaseUrl()).thenReturn(BASE_URL);
+        stubPost();
+        Bundle bundle = bundleWith(Patient.class);
+        addProvenance(bundle, ORGANIZATION_ID);
+
+        fhirBundlePoster.post(bundle, DISTRICT_CODE);
+
+        verify(restApiUtil).postBatchRequest(eq(BASE_URL + "/" + DISTRICT_CODE), any());
+        verify(districtPartitionResolver, org.mockito.Mockito.never()).resolveDistrictCode(any());
+    }
+
+    @Test
+    void blankDistrictCodeOverride_fallsBackToFacilityResolution() throws Exception {
+        ReflectionTestUtils.setField(fhirBundlePoster, "partitionModeEnabled", true);
+        when(fhirUtils.getFhirBaseUrl()).thenReturn(BASE_URL);
+        when(fhirUtils.getIdFromReference("Organization/" + ORGANIZATION_ID)).thenReturn(ORGANIZATION_ID);
+        when(districtPartitionResolver.resolveDistrictCode(ORGANIZATION_ID)).thenReturn(DISTRICT_CODE);
+        stubPost();
+        Bundle bundle = bundleWith(Patient.class);
+        addProvenance(bundle, ORGANIZATION_ID);
+
+        fhirBundlePoster.post(bundle, "  ");
+
+        verify(districtPartitionResolver).resolveDistrictCode(ORGANIZATION_ID);
+        verify(restApiUtil).postBatchRequest(eq(BASE_URL + "/" + DISTRICT_CODE), any());
+    }
+
+    @Test
+    void resolveDistrictCodeByProvenance_partitionModeDisabled_returnsNull() {
+        ReflectionTestUtils.setField(fhirBundlePoster, "partitionModeEnabled", false);
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setDistrictCode(DISTRICT_CODE);
+
+        Assertions.assertNull(fhirBundlePoster.resolveDistrictCode(provenance));
+        verify(districtPartitionResolver, org.mockito.Mockito.never()).resolveDistrictCode(any());
+    }
+
+    @Test
+    void resolveDistrictCodeByProvenance_districtCodePresent_usesItDirectly() {
+        ReflectionTestUtils.setField(fhirBundlePoster, "partitionModeEnabled", true);
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setDistrictCode(DISTRICT_CODE);
+        provenance.setOrganizationId(ORGANIZATION_ID);
+
+        Assertions.assertEquals(DISTRICT_CODE, fhirBundlePoster.resolveDistrictCode(provenance));
+        verify(districtPartitionResolver, org.mockito.Mockito.never()).resolveDistrictCode(any());
+    }
+
+    @Test
+    void resolveDistrictCodeByProvenance_districtCodeBlank_fallsBackToOrganizationId() {
+        ReflectionTestUtils.setField(fhirBundlePoster, "partitionModeEnabled", true);
+        when(districtPartitionResolver.resolveDistrictCode(ORGANIZATION_ID)).thenReturn(DISTRICT_CODE);
+        ProvenanceDTO provenance = new ProvenanceDTO();
+        provenance.setOrganizationId(ORGANIZATION_ID);
+
+        Assertions.assertEquals(DISTRICT_CODE, fhirBundlePoster.resolveDistrictCode(provenance));
+        verify(districtPartitionResolver).resolveDistrictCode(ORGANIZATION_ID);
     }
 
     @Test

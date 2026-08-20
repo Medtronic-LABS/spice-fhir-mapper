@@ -2,6 +2,7 @@ package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import java.util.Objects;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Reference;
@@ -16,6 +17,7 @@ import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirPartitionConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,7 +52,21 @@ public class FhirBundlePoster {
     private boolean partitionModeEnabled;
 
     public ResponseEntity<FhirResponseDTO> post(Bundle bundle) {
-        String baseUrl = partitionModeEnabled ? partitionedBaseUrl(bundle) : fhirUtils.getFhirBaseUrl();
+        return post(bundle, null);
+    }
+
+    /**
+     * Same as {@link #post(Bundle)}, but {@code districtCodeOverride} - when non-blank - is used
+     * directly as the write's target partition instead of resolving it from the acting facility.
+     * For a Field Organizer whose health facility sits in one district but who is registering a
+     * record for a village in another, the facility-based resolution alone would write into the
+     * wrong partition; the caller resolves the correct district from the record's own village
+     * (e.g. {@code ProvenanceDTO.districtCode}, populated by the client - see UHIS-2073/UHIS-2075)
+     * and passes it here. This value is never persisted anywhere in the FHIR resource/bundle
+     * itself - it only ever affects which partition URL this specific write is POSTed to.
+     */
+    public ResponseEntity<FhirResponseDTO> post(Bundle bundle, String districtCodeOverride) {
+        String baseUrl = partitionModeEnabled ? partitionedBaseUrl(bundle, districtCodeOverride) : fhirUtils.getFhirBaseUrl();
         return restApiUtil.postBatchRequest(baseUrl, restApiUtil.constructRequestEntity(bundle));
     }
 
@@ -83,7 +99,24 @@ public class FhirBundlePoster {
         return districtPartitionResolver.resolveDistrictCode(organizationId);
     }
 
-    private String partitionedBaseUrl(Bundle bundle) {
+    /**
+     * Same resolution {@link #post(Bundle, String)} applies, exposed for a read that needs to
+     * stay consistent with a create it's immediately following (e.g. reading back a household
+     * right after creating it) - prefers {@code provenance.districtCode} when present, otherwise
+     * falls back to the organizationId-derived facility district exactly as {@link
+     * #resolveDistrictCode(String)} does. Returns {@code null} when partition mode is off.
+     */
+    public String resolveDistrictCode(ProvenanceDTO provenance) {
+        if (!partitionModeEnabled) {
+            return null;
+        }
+        if (StringUtils.isNotBlank(provenance.getDistrictCode())) {
+            return provenance.getDistrictCode();
+        }
+        return resolveDistrictCode(provenance.getOrganizationId());
+    }
+
+    private String partitionedBaseUrl(Bundle bundle, String districtCodeOverride) {
         boolean hasMasterData = false;
         boolean hasClinical = false;
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
@@ -102,7 +135,9 @@ public class FhirBundlePoster {
                     "FHIR bundle mixes master-data and clinical resource types; it cannot be assigned a single partition - split into separate bundles before posting");
         }
         if (hasClinical) {
-            String districtCode = districtPartitionResolver.resolveDistrictCode(getOrganizationId(bundle));
+            String districtCode = StringUtils.isNotBlank(districtCodeOverride)
+                    ? districtCodeOverride
+                    : districtPartitionResolver.resolveDistrictCode(getOrganizationId(bundle));
             return StringUtil.concatString(baseUrlWithoutTrailingSlash(), Constants.FORWARD_SLASH, districtCode);
         }
         return StringUtil.concatString(baseUrlWithoutTrailingSlash(), Constants.FORWARD_SLASH, FhirPartitionConstants.DEFAULT_PARTITION);

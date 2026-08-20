@@ -152,12 +152,13 @@ public class HouseholdServiceImpl implements HouseholdService {
                 group,
                 bundle,
                 householdDTO.getProvenance());
-        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
+        String districtCode = fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance());
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle, districtCode);
         if (Objects.isNull(responseEntity.getBody())) {
             throw new Validation(1006);
         }
-        constructHouseholdResponse(householdDTO, responseEntity.getBody());
-        updateHouseholdIdInMemberResource(householdDTO);
+        constructHouseholdResponse(householdDTO, responseEntity.getBody(), districtCode);
+        updateHouseholdIdInMemberResource(householdDTO, districtCode);
         return householdDTO;
     }
 
@@ -166,14 +167,17 @@ public class HouseholdServiceImpl implements HouseholdService {
      *
      * @param householdDTO    HouseHold and member Details
      * @param fhirResponseDTO Fhir household create Response
+     * @param districtCode    partition to read the just-written household back from - callers
+     *                        resolve this once (see {@link FhirBundlePoster#resolveDistrictCode})
+     *                        so a create using a village-derived district override still reads
+     *                        back from the same partition it wrote to
      * @return householdDTO - with FHIR id
      */
-    private HouseholdDTO constructHouseholdResponse(HouseholdDTO householdDTO, FhirResponseDTO fhirResponseDTO) {
+    private HouseholdDTO constructHouseholdResponse(HouseholdDTO householdDTO, FhirResponseDTO fhirResponseDTO, String districtCode) {
         if (Objects.isNull(householdDTO.getId())) {
             householdDTO.setId(getIdFromFhirResponse(fhirResponseDTO, String.valueOf(ResourceType.Group)));
         }
-        Bundle groupBundle = getHouseholdByIds(List.of(householdDTO.getId()),
-                fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
+        Bundle groupBundle = getHouseholdByIds(List.of(householdDTO.getId()), districtCode);
         Map<String, String> memberMap = new HashMap<>();
         groupBundle.getEntry().forEach(entry -> {
             Group groupRes = (Group) entry.getResource();
@@ -197,13 +201,13 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Update household ID in Member resource
      *
      * @param householdDTO HouseHold and member Details
+     * @param districtCode partition the household this member belongs to was just written to
      */
-    private void updateHouseholdIdInMemberResource(HouseholdDTO householdDTO) {
+    private void updateHouseholdIdInMemberResource(HouseholdDTO householdDTO, String districtCode) {
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             List<String> memberIds = householdDTO.getHouseholdMembers().stream().map(HouseholdMemberDTO::getId).toList();
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-            Bundle memberBundle = getHouseholdMemberByIds(memberIds,
-                    fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
+            Bundle memberBundle = getHouseholdMemberByIds(memberIds, districtCode);
             memberBundle.getEntry().forEach(entry -> {
                 RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
                 String id = fhirUtils.getIdFromHistoryUrl(relatedPerson.getId());
@@ -215,7 +219,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                         StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), id),
                         Bundle.HTTPVerb.PUT, relatedPerson, bundle, householdDTO.getProvenance());
             });
-            fhirBundlePoster.post(bundle);
+            fhirBundlePoster.post(bundle, districtCode);
         }
     }
 
@@ -394,8 +398,11 @@ public class HouseholdServiceImpl implements HouseholdService {
     @Override
     public HouseholdDTO updateHousehold(HouseholdDTO householdDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Bundle groupValue = getHouseholdByIds(List.of(householdDTO.getId()),
-                fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
+        // Existing household - deliberately organizationId-only (no districtCode override): the
+        // record already lives in whatever partition it was created in, and this must keep
+        // targeting that same partition rather than a fresh per-request hint.
+        String districtCode = fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId());
+        Bundle groupValue = getHouseholdByIds(List.of(householdDTO.getId()), districtCode);
         groupValue.getEntry().forEach(entry -> {
             Group group = (Group) entry.getResource();
             group = fhirMapper.setGroup(householdDTO, group);
@@ -409,8 +416,8 @@ public class HouseholdServiceImpl implements HouseholdService {
                     bundle,
                     householdDTO.getProvenance());
         });
-        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
-        constructHouseholdResponse(householdDTO, responseEntity.getBody());
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle, districtCode);
+        constructHouseholdResponse(householdDTO, responseEntity.getBody(), districtCode);
         return householdDTO;
     }
 

@@ -133,8 +133,6 @@ class SearchParamBootstrapTest {
     void init_createsSearchParametersAndTriggersReindexWhenMissing() {
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle());
         when(restApiUtil.constructRequestEntityWithoutBundle()).thenReturn(new HttpEntity<>(""));
-        // SearchParameter creation is master-data and now goes through FhirBundlePoster (UHIS-1882);
-        // only the reindex operation still calls restApiUtil directly.
         when(fhirBundlePoster.post(any(Bundle.class)))
                 .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
         when(restApiUtil.postBatchRequest(anyString(), any(HttpEntity.class)))

@@ -9,6 +9,7 @@ import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Meta;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,8 +76,52 @@ class FhirUtilsTest {
     }
 
     @Test
+    void setBundle_mergesProvenanceAcrossMultipleWritesOnSameBundle() {
+        Bundle bundle = new Bundle();
+        ProvenanceDTO actor = new ProvenanceDTO();
+        actor.setUserId("67");
+        actor.setOrganizationId("11");
+
+        fhirUtils.setBundle("Observation/1", "obs1", Bundle.HTTPVerb.POST, new Encounter(), bundle, actor);
+        fhirUtils.setBundle("Observation/2", "obs2", Bundle.HTTPVerb.POST, new Encounter(), bundle, actor);
+
+        List<Provenance> provenances = bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Provenance.class::isInstance)
+                .map(Provenance.class::cast)
+                .toList();
+
+        Assertions.assertEquals(1, provenances.size(),
+                "setBundle - the method every real call site uses - must merge onto one Provenance across calls, not just setCreatedBy called directly");
+        Assertions.assertEquals(2, provenances.get(0).getTarget().size());
+        Assertions.assertEquals(3, bundle.getEntry().size(),
+                "2 resource entries + 1 shared Provenance entry, not 2 resource entries + 2 Provenance entries");
+    }
+
+    @Test
     void setBundleUsingId() {
         fhirUtils.setBundleUsingId("url", "value", Bundle.HTTPVerb.POST, new Encounter(), new Bundle(), new ProvenanceDTO());
+    }
+
+    @Test
+    void setBundleUsingId_mergesOntoProvenanceFromPriorSetBundleCall() {
+        Bundle bundle = new Bundle();
+        ProvenanceDTO actor = new ProvenanceDTO();
+        actor.setUserId("67");
+        actor.setOrganizationId("11");
+
+        fhirUtils.setBundle("Observation/1", "obs1", Bundle.HTTPVerb.POST, new Encounter(), bundle, actor);
+        fhirUtils.setBundleUsingId("2", "patient2", Bundle.HTTPVerb.PUT, new Encounter(), bundle, actor);
+
+        List<Provenance> provenances = bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Provenance.class::isInstance)
+                .map(Provenance.class::cast)
+                .toList();
+
+        Assertions.assertEquals(1, provenances.size(),
+                "setBundleUsingId must merge onto the same actor's Provenance from an earlier setBundle call, not create a second one");
+        Assertions.assertEquals(2, provenances.get(0).getTarget().size());
     }
 
     @Test
@@ -85,6 +130,39 @@ class FhirUtilsTest {
 
     @Test
     void setCreatedBy() {
+        Bundle bundle = new Bundle();
+        ProvenanceDTO actorA = new ProvenanceDTO();
+        actorA.setUserId("67");
+        actorA.setOrganizationId("11");
+
+        ProvenanceDTO actorB = new ProvenanceDTO();
+        actorB.setUserId("99");
+        actorB.setOrganizationId("22");
+
+        fhirUtils.setCreatedBy("Observation/1", bundle, actorA, Bundle.HTTPVerb.POST, "1");
+        fhirUtils.setCreatedBy("Observation/2", bundle, actorA, Bundle.HTTPVerb.POST, "1");
+        fhirUtils.setCreatedBy("Patient/3", bundle, actorA, Bundle.HTTPVerb.PUT, "2");
+        fhirUtils.setCreatedBy("Encounter/4", bundle, actorB, Bundle.HTTPVerb.POST, "1");
+
+        List<Provenance> provenances = bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Provenance.class::isInstance)
+                .map(Provenance.class::cast)
+                .toList();
+
+        Assertions.assertEquals(2, provenances.size(), "writes from the same actor should merge onto one Provenance");
+
+        Provenance actorAProvenance = provenances.stream()
+                .filter(provenance -> "Practitioner/67".equals(provenance.getAgent().get(0).getWho().getReference()))
+                .findFirst().orElseThrow();
+        Assertions.assertEquals(3, actorAProvenance.getTarget().size(),
+                "all three actor-A writes should land as targets on the same Provenance");
+
+        Provenance actorBProvenance = provenances.stream()
+                .filter(provenance -> "Practitioner/99".equals(provenance.getAgent().get(0).getWho().getReference()))
+                .findFirst().orElseThrow();
+        Assertions.assertEquals(1, actorBProvenance.getTarget().size(),
+                "a different actor must not merge onto actor A's Provenance");
     }
 
     @Test

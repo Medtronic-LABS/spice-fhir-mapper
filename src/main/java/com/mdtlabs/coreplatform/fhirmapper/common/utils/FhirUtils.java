@@ -309,35 +309,48 @@ public class FhirUtils {
     }
 
     /**
-     * Creates and adds a Provenance resource to a FHIR Bundle.
-     * This method constructs a Provenance resource for a given operation, identified by the HTTP verb,
-     * and adds it to the specified FHIR Bundle. The Provenance resource includes details such as the
-     * operation's target, the acting agent, and the operation's role, based on the provided parameters.
+     * Attaches the given resource to a Provenance record in the bundle, creating one if this is
+     * the first write in the bundle for this actor.
+     * <p>
+     * UHIS-2088/2090: a bundle previously got one brand-new Provenance entry per resource
+     * written, inflating FHIR resource volume ~2x. Since a bundle is always attributable to a
+     * single actor (confirmed UHIS-2089), all targets sharing the same organization/user within
+     * one bundle are consolidated onto a single Provenance entry instead - only the first write
+     * for a given actor in this bundle creates a new Provenance; later writes just add a target
+     * to it. Per-target {@code activity} (versionId) and {@code role} (HTTP verb) are dropped as
+     * part of this consolidation - confirmed unused both internally and by report-etl (UHIS-2091).
      *
      * @param url               The URL of the resource the Provenance is associated with.
      * @param bundle            The FHIR Bundle object to which the Provenance resource is being added.
      * @param provenanceDetails The details of the provenance, including modified date, organization ID, and user ID.
      * @param verb              The HTTP verb (e.g., POST, PUT) indicating the action performed on the resource.
+     *                          Retained for call-site signature stability; no longer recorded (UHIS-2091).
      */
     public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb, String versionId) {
+        String organizationReference = StringUtil.concatString(String.valueOf(ResourceType.Organization),
+                Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId());
+        String practitionerReference = StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
+                Constants.FORWARD_SLASH, provenanceDetails.getUserId());
+
+        Optional<Provenance> existingProvenance = bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Provenance.class::isInstance)
+                .map(Provenance.class::cast)
+                .filter(provenance -> !provenance.getAgent().isEmpty()
+                        && organizationReference.equals(provenance.getAgent().get(0).getOnBehalfOf().getReference())
+                        && practitionerReference.equals(provenance.getAgent().get(0).getWho().getReference()))
+                .findFirst();
+
+        if (existingProvenance.isPresent()) {
+            existingProvenance.get().addTarget(new Reference(url));
+            return;
+        }
+
         Provenance provenance = new Provenance();
         String uuid = getUniqueId();
-        Map<String, MetaCodeDetails> codes = getCodeDetails();
-        versionId = Objects.isNull(versionId) ? Constants.ZERO_STRING : versionId;
-        List<Coding> coding = new ArrayList<>();
-        if (!Objects.isNull(codes.get(verb.toString()))) {
-            codes.get(verb.toString()).getCodes().forEach(code -> {
-                coding.add(new Coding()
-                        .setCode(code.getCode()).setDisplay(code.getDisplay()).setSystem(code.getSystem()));
-            });
-        }
-        provenance.getActivity().setText(versionId);
         provenance.setRecorded(nonNull(provenanceDetails.getModifiedDate()) ? provenanceDetails.getModifiedDate() : new Date());
         provenance.addTarget(new Reference(url));
-        provenance.addAgent().setOnBehalfOf(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Organization),
-                        Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId())))
-                .setWho(new Reference(StringUtil.concatString(String.valueOf(ResourceType.Practitioner),
-                        Constants.FORWARD_SLASH, provenanceDetails.getUserId()))).setRole(List.of(new CodeableConcept().setCoding(coding).setText(verb.toString())));
+        provenance.addAgent().setOnBehalfOf(new Reference(organizationReference)).setWho(new Reference(practitionerReference));
         bundle.addEntry()
                 .setFullUrl(StringUtil.concatString(Constants.FHIR_BASE_URL, uuid))
                 .setResource(provenance)

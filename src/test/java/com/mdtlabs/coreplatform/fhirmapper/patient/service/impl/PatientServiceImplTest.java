@@ -30,6 +30,7 @@ import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Extension;
+import org.hl7.fhir.r4.model.Group;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Immunization;
 import org.hl7.fhir.r4.model.IntegerType;
@@ -8403,6 +8404,122 @@ class PatientServiceImplTest {
                     .setValue(Constants.NCD);
         }
         return serviceRequest;
+    }
+
+    @Test
+    void enableContactTracingKeepsTBConfirmedMemberWhenRelatedPersonLinkIsNotFirst() {
+        // The batched RelatedPerson search returns the household's patients together, so each patient has
+        // to be mapped back to its own member id. Patient.link is a list and the RelatedPerson pulled in
+        // by _revinclude need not be first - here a seealso link to another Patient precedes it. Reading
+        // only the first link filed the TB status under "OTHER", left M2 unmapped, and so treated a
+        // TB-confirmed member as unconfirmed and flipped its contact tracing to YES.
+        Patient tbConfirmedPatient = new Patient();
+        tbConfirmedPatient.addIdentifier().setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
+                .setValue(Constants.YES);
+        tbConfirmedPatient.addLink().setOther(new Reference("Patient/OTHER"));
+        tbConfirmedPatient.addLink().setOther(new Reference("RelatedPerson/M2"));
+
+        stubContactTracingLookups("HH1", List.of("M1", "M2"), List.of("M2"), tbConfirmedPatient);
+
+        patientService.enableContactTracing("HH1", "M1", new Bundle(), new ProvenanceDTO());
+
+        // M2 is TB-confirmed, so its contact tracing must be left alone. updateTBContactTracingStatus is
+        // the only thing that reads a member with the single-id SEARCH_RELATED_PERSON query, so never
+        // issuing that query is exactly "M2 was not touched".
+        verify(restApiUtil, never())
+                .getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, "M2")), any());
+    }
+
+    @Test
+    void enableContactTracingEnablesMemberThatIsNotTBConfirmed() {
+        // Positive control for the test above: the same link shape, but no TB-confirmed identifier, must
+        // still enable contact tracing - the fix must not suppress the YES path.
+        Patient unconfirmedPatient = new Patient();
+        unconfirmedPatient.addLink().setOther(new Reference("Patient/OTHER"));
+        unconfirmedPatient.addLink().setOther(new Reference("RelatedPerson/M2"));
+
+        stubContactTracingLookups("HH1", List.of("M1", "M2"), List.of("M2"), unconfirmedPatient);
+
+        patientService.enableContactTracing("HH1", "M1", new Bundle(), new ProvenanceDTO());
+
+        verify(restApiUtil).getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, "M2")), any());
+    }
+
+    @Test
+    void enableContactTracingDoesNotAttributeTBStatusAcrossASeeAlsoLink() {
+        // seealso means "may be the same person" and can point at a DIFFERENT household member. Treating
+        // it as equivalent to the primary link would mark M3 confirmed off M2's identifier and silently
+        // suppress M3's contact tracing - a missed TB contact, the worse direction to get wrong.
+        Patient tbConfirmedPatient = new Patient();
+        tbConfirmedPatient.addIdentifier().setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
+                .setValue(Constants.YES);
+        tbConfirmedPatient.addLink().setOther(new Reference("RelatedPerson/M2"));
+        tbConfirmedPatient.addLink().setOther(new Reference("RelatedPerson/M3"))
+                .setType(Patient.LinkType.SEEALSO);
+
+        stubContactTracingLookups("HH1", List.of("M1", "M2", "M3"), List.of("M2", "M3"), tbConfirmedPatient);
+
+        patientService.enableContactTracing("HH1", "M1", new Bundle(), new ProvenanceDTO());
+
+        // M2 owns the status and is left alone; M3 must still be enabled.
+        verify(restApiUtil, never()).getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, "M2")), any());
+        verify(restApiUtil).getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, "M3")), any());
+    }
+
+    @Test
+    void enableContactTracingUsesASeeAlsoLinkWhenItIsTheOnlyMatch() {
+        // Guards the fallback: members whose sole link is seealso must still resolve a TB status, or a
+        // confirmed member would be re-flagged on every call - exactly the bug being fixed.
+        Patient tbConfirmedPatient = new Patient();
+        tbConfirmedPatient.addIdentifier().setSystem(FhirIdentifierConstants.TB_CONFIRM_PATIENT)
+                .setValue(Constants.YES);
+        tbConfirmedPatient.addLink().setOther(new Reference("RelatedPerson/M2"))
+                .setType(Patient.LinkType.SEEALSO);
+
+        stubContactTracingLookups("HH1", List.of("M1", "M2"), List.of("M2"), tbConfirmedPatient);
+
+        patientService.enableContactTracing("HH1", "M1", new Bundle(), new ProvenanceDTO());
+
+        verify(restApiUtil, never()).getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, "M2")), any());
+    }
+
+    /**
+     * Stubs the two reads {@code enableContactTracing} makes - the household Group and the batched
+     * RelatedPerson search - plus the per-member read that {@code updateTBContactTracingStatus} issues.
+     *
+     * @param householdId     household being traced
+     * @param allMemberIds    every RelatedPerson id the household Group references
+     * @param batchedIds      member ids expected in the batched search, excluding the index member
+     * @param revIncludedPatients patients the batched search returns via {@code _revinclude}
+     */
+    private void stubContactTracingLookups(String householdId, List<String> allMemberIds,
+                                           List<String> batchedIds, Patient... revIncludedPatients) {
+        Group household = new Group();
+        allMemberIds.forEach(memberId -> household.addCharacteristic()
+                .setCode(new CodeableConcept().setText("member"))
+                .setValue(new Reference("RelatedPerson/" + memberId)));
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(household);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, householdId, Constants.ONE)), any()))
+                .thenReturn(groupBundle);
+
+        Bundle relatedPersonBundle = new Bundle();
+        for (Patient patient : revIncludedPatients) {
+            relatedPersonBundle.addEntry().setResource(patient);
+        }
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON_BATCH,
+                String.join(Constants.COMMA, batchedIds))), any())).thenReturn(relatedPersonBundle);
+
+        // updateTBContactTracingStatus reads one member at a time; an empty bundle is enough, since the
+        // assertions only care whether the read happened.
+        allMemberIds.forEach(memberId ->
+                when(restApiUtil.getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON, memberId)), any()))
+                        .thenReturn(new Bundle()));
+
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.substring(reference.lastIndexOf(Constants.FORWARD_SLASH) + 1);
+        });
     }
 
     private PatientRequestDTO buildOverdueReferredSiteFilterRequest(String referredSite) {

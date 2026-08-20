@@ -12,10 +12,12 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.DiagnosticReport;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Meta;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
@@ -43,6 +45,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -659,9 +663,12 @@ class InvestigationServiceImplTest {
         LabTestDTO labTestDTO= TestDataProvider.getLabTestDTO();
         labTestDTO.setId(TestConstants.STRING_THREE);
         labTestRequestDTO.setLabTests(List.of(labTestDTO, labTestDTO));
+        Bundle diagnosticReportBundle = TestDataProvider.getDiagnosticReportBundle();
+        ((DiagnosticReport) diagnosticReportBundle.getEntry().get(0).getResource()).setId(TestConstants.STRING_THREE);
 
         //when
         when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(diagnosticReportBundle);
 
         //then
         investigationService.updateInvestigationResult(labTestRequestDTO);
@@ -703,9 +710,13 @@ class InvestigationServiceImplTest {
         labTest.setPerformedName("Dr. John Doe");
         labTestDTO.setLabTestResults(Arrays.asList(labTest, labTest));
         labTestRequestDTO.setLabTests(Arrays.asList(labTestDTO, labTestDTO));
+        Bundle diagnosticReportBundle = TestDataProvider.getDiagnosticReportBundle();
+        ((DiagnosticReport) diagnosticReportBundle.getEntry().get(0).getResource()).setId(TestConstants.STRING_THREE);
 
         //when
-        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getDiagnosticReportBundle());
+        // The batched read is keyed by getIdPart(), so the stubbed bundle has to be the one carrying the
+        // report id under test - not a fresh bundle whose report keeps its default id.
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(diagnosticReportBundle);
 
         //then
         investigationService.updateInvestigationResult(labTestRequestDTO);
@@ -821,6 +832,160 @@ class InvestigationServiceImplTest {
         List<LabTestDTO> response = investigationService.getListOfInvestigatedDetails(requestDTO);
         TestDataProvider.cleanUp();
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getInvestigationsByEncounterSkipsHistoryForFirstVersionReport() {
+        // A report on its first version has no earlier encounter for _history to find, so the request is
+        // skipped entirely. This is the shortcut that removes most of the per-report _history traffic.
+        DiagnosticReport report = investigatedReport("R1", "Encounter/OTHER", "1");
+        stubInvestigationSearch(report);
+
+        List<LabTestDTO> response = investigationService.getInvestigationsByEncounter("E1",
+                TestConstants.PATIENT_REFERENCE);
+
+        Assertions.assertTrue(response.isEmpty());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_HISTORY, "R1"));
+    }
+
+    @Test
+    void getInvestigationsByEncounterSkipsHistoryWhenCurrentVersionIsOnTheEncounter() {
+        // _history is ordered newest-first, so when the current version already points at the encounter it
+        // is exactly the version the history scan would have picked - no request needed.
+        DiagnosticReport report = investigatedReport("R2", "Encounter/E1", "7");
+        stubInvestigationSearch(report);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRACTIIONER_PARAMS, "P1")))
+                .thenReturn(new Bundle());
+
+        List<LabTestDTO> response = investigationService.getInvestigationsByEncounter("E1",
+                TestConstants.PATIENT_REFERENCE);
+
+        Assertions.assertEquals(1, response.size());
+        Assertions.assertEquals("R2", response.getFirst().getId());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_HISTORY, "R2"));
+    }
+
+    @Test
+    void getInvestigationsByEncounterReadsHistoryWhenAnEarlierVersionMayMatch() {
+        // Contrast to the two shortcuts above: a report that is not on the encounter but has been updated
+        // before must still fall through to _history, or a reassigned report would be lost.
+        DiagnosticReport report = investigatedReport("R3", "Encounter/OTHER", "4");
+        stubInvestigationSearch(report);
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_HISTORY, "R3")))
+                .thenReturn(new Bundle());
+
+        investigationService.getInvestigationsByEncounter("E1", TestConstants.PATIENT_REFERENCE);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_HISTORY, "R3"));
+    }
+
+    @Test
+    void updateInvestigationResultReadsEveryReportInOneBatchedRequest() {
+        // The per-report GET is now one _id= search for the whole request. A qualified id is reduced to the
+        // bare form the search and the getIdPart-keyed lookup both expect.
+        LabTestRequestDTO labTestRequest = TestDataProvider.getLabTestRequestDTO();
+        labTestRequest.setEncounter(TestDataProvider.getEncounterDTO());
+        LabTestDTO bareId = TestDataProvider.getLabTestDTO();
+        bareId.setId("R1");
+        bareId.setLabTestResults(null);
+        LabTestDTO qualifiedId = TestDataProvider.getLabTestDTO();
+        qualifiedId.setId("DiagnosticReport/R2");
+        qualifiedId.setLabTestResults(null);
+        labTestRequest.setLabTests(List.of(bareId, qualifiedId));
+
+        Bundle reports = new Bundle();
+        reports.addEntry().setResource(new DiagnosticReport().setId("R1"));
+        reports.addEntry().setResource(new DiagnosticReport().setId("R2"));
+        String batchedQuery = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID, "R1,R2");
+        when(restApiUtil.getBatchRequestForCurrentUser(batchedQuery)).thenReturn(reports);
+
+        investigationService.updateInvestigationResult(labTestRequest);
+
+        // One request for both reports, and neither id fell through to a 1014.
+        verify(restApiUtil).getBatchRequestForCurrentUser(batchedQuery);
+    }
+
+    @Test
+    void updateInvestigationResultSplitsIdsAcrossRequestsAtTheBatchSize() {
+        // 26 ids exceed DIAGNOSTIC_REPORT_BATCH_SIZE (25), so the read must split into two requests -
+        // 25 then 1 - rather than one oversized _id= list that the server would reject or truncate.
+        LabTestRequestDTO labTestRequest = TestDataProvider.getLabTestRequestDTO();
+        labTestRequest.setEncounter(TestDataProvider.getEncounterDTO());
+        List<LabTestDTO> labTests = new ArrayList<>();
+        List<String> firstChunk = new ArrayList<>();
+        for (int index = 1; index <= 26; index++) {
+            String reportId = "R" + index;
+            LabTestDTO labTestDTO = TestDataProvider.getLabTestDTO();
+            labTestDTO.setId(reportId);
+            labTestDTO.setLabTestResults(null);
+            labTests.add(labTestDTO);
+            if (index <= 25) {
+                firstChunk.add(reportId);
+            }
+        }
+        labTestRequest.setLabTests(labTests);
+
+        String firstQuery = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
+                String.join(Constants.COMMA, firstChunk));
+        String secondQuery = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID, "R26");
+        Bundle firstBundle = new Bundle();
+        firstChunk.forEach(reportId -> firstBundle.addEntry().setResource(new DiagnosticReport().setId(reportId)));
+        Bundle secondBundle = new Bundle();
+        secondBundle.addEntry().setResource(new DiagnosticReport().setId("R26"));
+        when(restApiUtil.getBatchRequestForCurrentUser(firstQuery)).thenReturn(firstBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(secondQuery)).thenReturn(secondBundle);
+
+        investigationService.updateInvestigationResult(labTestRequest);
+
+        // Exactly two reads, and every id resolved - no 1014 from an id stranded outside a chunk.
+        verify(restApiUtil).getBatchRequestForCurrentUser(firstQuery);
+        verify(restApiUtil).getBatchRequestForCurrentUser(secondQuery);
+    }
+
+    /**
+     * Builds a report as the investigation search returns it - current version, with the encounter it
+     * currently points at and the {@code meta.versionId} that decides whether {@code _history} is read.
+     *
+     * @param reportId           bare DiagnosticReport id
+     * @param encounterReference encounter the current version points at
+     * @param versionId          value of {@code meta.versionId}
+     * @return the report
+     */
+    private DiagnosticReport investigatedReport(String reportId, String encounterReference, String versionId) {
+        DiagnosticReport report = new DiagnosticReport();
+        report.setId(reportId);
+        report.setMeta(new Meta().setVersionId(versionId));
+        report.setEncounter(new Reference(encounterReference));
+        report.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
+        report.setSubject(new Reference("Patient/PAT1"));
+        report.setPerformer(List.of(new Reference("Practitioner/P1")));
+        report.setIdentifier(List.of(new Identifier()
+                .setSystem(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL).setValue("Blood Test")));
+        report.setEffective(new DateTimeType(new Date()));
+        return report;
+    }
+
+    /**
+     * Stubs the investigation search that {@code getInvestigationsByEncounter} issues, and makes the mocked
+     * {@code fhirUtils} resolve references the way the real one does so encounter matching is exercised.
+     *
+     * @param reports reports the search returns
+     */
+    private void stubInvestigationSearch(DiagnosticReport... reports) {
+        Bundle searchResult = new Bundle();
+        for (DiagnosticReport report : reports) {
+            searchResult.addEntry().setResource(report);
+        }
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
+                StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH,
+                        TestConstants.PATIENT_REFERENCE),
+                String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)))))
+                .thenReturn(searchResult);
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.substring(reference.lastIndexOf(Constants.FORWARD_SLASH) + 1);
+        });
     }
 
 }

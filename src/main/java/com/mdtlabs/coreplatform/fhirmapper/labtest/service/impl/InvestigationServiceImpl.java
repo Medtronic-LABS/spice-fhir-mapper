@@ -26,7 +26,6 @@ import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Quantity;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +37,7 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestExcepti
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -75,6 +75,7 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Service
 public class InvestigationServiceImpl implements InvestigationService {
 
+    private static final int DIAGNOSTIC_REPORT_BATCH_SIZE = 25;
 
     private final PatientService patientService;
 
@@ -556,18 +557,23 @@ public class InvestigationServiceImpl implements InvestigationService {
      * @return labTestDTO
      */
     private LabTestDTO mapDiagnosticReportToLabTestDTO(DiagnosticReport diagnosticReport, boolean showResult,
-                                                       Bundle investigationBundle) {
+                                                       Bundle investigationBundle,
+                                                       Map<String, String> practitionerNames) {
         LabTestDTO labTestDTO = new LabTestDTO();
         if (Objects.nonNull(diagnosticReport) && diagnosticReport.hasStatus()
                 && !diagnosticReport.getStatus().equals(DiagnosticReport.DiagnosticReportStatus.CANCELLED)) {
+            Practitioner recommendedName = getPractitionerById(investigationBundle, fhirUtils.getIdFromReference
+                    (diagnosticReport.getPerformer().getFirst().getReference()));
             labTestDTO.setId(diagnosticReport.getIdPart());
             labTestDTO.setRecommendedOn(diagnosticReport.getIssued());
             labTestDTO.setTestName(diagnosticReport.getIdentifier().getFirst().getValue());
             labTestDTO.setTestedOn(diagnosticReport.getEffectiveDateTimeType().getValue());
+            labTestDTO.setRecommendedName(Objects.nonNull(recommendedName) ?
+                    recommendedName.getName().getFirst().getText() : null);
             labTestDTO.setComments(diagnosticReport.getConclusion());
             labTestDTO.setRecommendedBy(fhirUtils.getIdFromReference(
                     diagnosticReport.getPerformer().getFirst().getReference()));
-            labTestDTO.setRecommendedName(getPractitionerName(labTestDTO.getRecommendedBy()));
+            labTestDTO.setRecommendedName(resolvePractitionerName(labTestDTO.getRecommendedBy(), practitionerNames));
             labTestDTO.setPatientId(fhirUtils.getIdFromReference(diagnosticReport.getSubject().getReference()));
             diagnosticReport.getIdentifier().forEach(identifier -> {
                 if (FhirIdentifierConstants.IS_REVIEW_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -586,7 +592,7 @@ public class InvestigationServiceImpl implements InvestigationService {
                     String observationId = fhirUtils.getIdFromReference(id.getReference());
                     investigationBundle.getEntry().forEach(entry -> {
                         if (entry.getResource() instanceof Observation observation && observation.getIdPart().equals(observationId)) {
-                            results.add(mapInvestigationResult(observation));
+                            results.add(mapInvestigationResult(observation, practitionerNames));
                         }
                     });
                 });
@@ -628,6 +634,29 @@ public class InvestigationServiceImpl implements InvestigationService {
      * @param recommendedBy id of the practitioner
      * @return String name of the practitioner
      */
+    /**
+     * <p>
+     * Resolves a practitioner name through {@code practitionerNames}, which memoizes the lookup for the
+     * duration of one mapping pass. The same practitioner recommends most of a patient's investigations,
+     * so the uncached path issued one identical {@code Practitioner?_id=} request per report - 896 of them
+     * for a single investigation-history screen load on a patient with 1024 reports. Returns exactly what
+     * {@link #getPractitionerName(String)} returns, including {@code null}, which is cached too so a
+     * missing practitioner does not re-request on every row.
+     * </p>
+     *
+     * @param recommendedBy      id of the practitioner
+     * @param practitionerNames  per-request memo, keyed by practitioner id
+     * @return String name of the practitioner
+     */
+    private String resolvePractitionerName(String recommendedBy, Map<String, String> practitionerNames) {
+        if (practitionerNames.containsKey(recommendedBy)) {
+            return practitionerNames.get(recommendedBy);
+        }
+        String practitionerName = getPractitionerName(recommendedBy);
+        practitionerNames.put(recommendedBy, practitionerName);
+        return practitionerName;
+    }
+
     private String getPractitionerName(String recommendedBy) {
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRACTIIONER_PARAMS, recommendedBy));
         String practitionerName = null;
@@ -646,15 +675,15 @@ public class InvestigationServiceImpl implements InvestigationService {
      * @param observation investigated result details
      * @return labTestResultDetails
      */
-    private  LabTestResultDTO mapInvestigationResult(Observation observation) {
+    private  LabTestResultDTO mapInvestigationResult(Observation observation, Map<String, String> practitionerNames) {
         LabTestResultDTO labTestResult = new LabTestResultDTO();
         labTestResult.setId(observation.getId());
         labTestResult.setName(observation.getIdentifier().getFirst().getValue());
         labTestResult.setPatientId(fhirUtils.getIdFromReference(observation.getSubject().getReference()));
         labTestResult.setPerformedBy(fhirUtils.getIdFromReference(observation.getPerformer().getFirst().getReference()));
-        labTestResult.setPerformedName(getPractitionerName(labTestResult.getPerformedBy()));
+        labTestResult.setPerformedName(resolvePractitionerName(labTestResult.getPerformedBy(), practitionerNames));
         labTestResult.setTestedOn(observation.getIssued());
-        labTestResult.setValue(extractObservationValue(observation));
+        labTestResult.setValue(getObservationValue(observation));
         labTestResult.setUnit(observation.hasValueQuantity() ? observation.getValueQuantity().getUnit() : null);
         CodeableConcept code = observation.getCode();
         if (Objects.nonNull(code) && code.hasCoding()) {
@@ -664,12 +693,16 @@ public class InvestigationServiceImpl implements InvestigationService {
     }
 
     /**
-     * Extracts the observation value as a string from the first supported FHIR value type.
+     * <p>
+     * Reads an observation's value as a string, taking the first value type the observation actually
+     * carries. The order of the checks is significant and matches the order these types are written -
+     * quantity, boolean, integer, codeable concept, dateTime, then string.
+     * </p>
      *
-     * @param observation FHIR observation
-     * @return stringified value, or {@code null} when none of the supported types are present
+     * @param observation observation whose value is read
+     * @return the value as a string, or {@code null} when the observation carries none of these types
      */
-    private String extractObservationValue(Observation observation) {
+    private String getObservationValue(Observation observation) {
         if (observation.hasValueQuantity()) {
             return String.valueOf(observation.getValueQuantity().getValue());
         }
@@ -713,9 +746,11 @@ public class InvestigationServiceImpl implements InvestigationService {
                                 List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
             }
             Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(encounterUrl);
+            Map<String, String> practitionerNames = new HashMap<>();
             investigationBundle.getEntry().forEach(resource -> {
                 if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                    investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigationBundle));
+                    investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE,
+                            investigationBundle, practitionerNames));
                 }
             });
         }
@@ -837,9 +872,11 @@ public class InvestigationServiceImpl implements InvestigationService {
                 ResourceType.Encounter.name().concat(Constants.FORWARD_SLASH).concat(ncdMedicalReviewEncounterId.get()))
                 .concat(Constants.STATUS_NOT_CANCELLED);
         Bundle investigationHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(investigationHistoryUrl);
+        Map<String, String> historyPractitionerNames = new HashMap<>();
         investigationHistoryBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE, investigationHistoryBundle);
+                LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE,
+                        investigationHistoryBundle, historyPractitionerNames);
                 labTests.add(labTestDTO);
             }
         });
@@ -870,38 +907,97 @@ public class InvestigationServiceImpl implements InvestigationService {
                 StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
-        List<String> investigationIds = investigationBundle.getEntry().stream()
+        List<DiagnosticReport> investigationReports = investigationBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
-                .map(Resource::getIdPart)
+                .map(DiagnosticReport.class::cast)
                 .collect(Collectors.toList());
-        labTestHistoryDTO.setInvestigations(getInvestigationHistoryByInvestigatedIds(investigationIds, requestDTO.getEncounterId()));
+        labTestHistoryDTO.setInvestigations(
+                getInvestigationHistoryByInvestigatedReports(investigationReports, requestDTO.getEncounterId()));
 
         return labTestHistoryDTO;
     }
 
     /**
-     * Get investigation history by medication ids
+     * <p>
+     * Selects, for each of {@code investigatedReports}, the version of that report that belongs to
+     * {@code encounterId}. Reports are processed in the caller's order and matches appended in that
+     * order, so the result ordering is unchanged.
+     * </p>
      *
-     * @param investigatedIds
-     * @param encounterId
+     * @param investigatedReports current versions of the patient's reports, as returned by the search
+     * @param encounterId         encounter whose investigations are wanted
      * @return List of investigation details
      */
-    private List<LabTestDTO> getInvestigationHistoryByInvestigatedIds(List<String> investigatedIds, String encounterId) {
+    private List<LabTestDTO> getInvestigationHistoryByInvestigatedReports(List<DiagnosticReport> investigatedReports,
+                                                                         String encounterId) {
         List<LabTestDTO> investigations = new ArrayList<>();
-        for (String diagnosticReportId : investigatedIds) {
-            String diagnosticReportUrl = String.format(Constants.INVESTIGATION_HISTORY, diagnosticReportId);
-            Bundle diagnosticReportBundle = restApiUtil.getBatchRequestForCurrentUser(diagnosticReportUrl);
-            for (Bundle.BundleEntryComponent component : diagnosticReportBundle.getEntry()) {
-                if (component.getResource() instanceof DiagnosticReport diagnosticReport
-                        && encounterId.equals(fhirUtils.getIdFromReference(diagnosticReport.getEncounter().getReference()))) {
-                    LabTestDTO labTestDTO = mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.FALSE, null);
-                    investigations.add(labTestDTO);
-                break;
-                }
+        // Memoized across the whole loop: the same practitioner recommends most of a patient's
+        // investigations, so this collapses one identical Practitioner?_id= request per matched
+        // report into one request per distinct practitioner.
+        Map<String, String> practitionerNames = new HashMap<>();
+        for (DiagnosticReport currentVersion : investigatedReports) {
+            DiagnosticReport versionOnEncounter = resolveVersionOnEncounter(currentVersion, encounterId);
+            if (Objects.nonNull(versionOnEncounter)) {
+                investigations.add(mapDiagnosticReportToLabTestDTO(versionOnEncounter, Boolean.FALSE, null,
+                        practitionerNames));
             }
         }
         return investigations;
+    }
+
+    /**
+     * <p>
+     * Returns the version of {@code currentVersion} that belongs to {@code encounterId}, or {@code null}
+     * when the report never belonged to it.
+     * </p>
+     * <p>
+     * A DiagnosticReport can be reassigned to a different encounter over its lifetime (see
+     * updateInvestigationRequest), so the match cannot always be answered from the current version -
+     * and FHIR's per-resource {@code _history} endpoint has no multi-id batch form, so a report that
+     * genuinely needs its history costs one request. Two cases avoid that request entirely:
+     * </p>
+     * <ul>
+     *   <li>the current version is already on this encounter - {@code _history} is ordered
+     *       newest-first, so the current version is exactly the one the history scan would have
+     *       selected;</li>
+     *   <li>the report only ever had one version, so there is no earlier encounter for
+     *       {@code _history} to find.</li>
+     * </ul>
+     *
+     * @param currentVersion current version of the report, as returned by the search
+     * @param encounterId    encounter being matched
+     * @return the matching version, or {@code null} when there is none
+     */
+    private DiagnosticReport resolveVersionOnEncounter(DiagnosticReport currentVersion, String encounterId) {
+        if (isOnEncounter(currentVersion, encounterId)) {
+            return currentVersion;
+        }
+        if (!FhirUtils.hasEarlierVersions(currentVersion)) {
+            return null;
+        }
+        String diagnosticReportUrl = String.format(Constants.INVESTIGATION_HISTORY, currentVersion.getIdPart());
+        Bundle diagnosticReportBundle = restApiUtil.getBatchRequestForCurrentUser(diagnosticReportUrl);
+        return diagnosticReportBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(DiagnosticReport.class::isInstance)
+                .map(DiagnosticReport.class::cast)
+                .filter(diagnosticReport -> isOnEncounter(diagnosticReport, encounterId))
+                .findFirst().orElse(null);
+    }
+
+    /**
+     * <p>
+     * Whether {@code diagnosticReport} points at {@code encounterId}. Extracted so the current-version
+     * shortcut and the {@code _history} scan apply one predicate and can never drift apart.
+     * </p>
+     *
+     * @param diagnosticReport report version under test
+     * @param encounterId      encounter being matched
+     * @return true when the report belongs to that encounter
+     */
+    private boolean isOnEncounter(DiagnosticReport diagnosticReport, String encounterId) {
+        return encounterId.equals(fhirUtils.getIdFromReference(diagnosticReport.getEncounter().getReference()));
     }
 
     /**
@@ -951,29 +1047,65 @@ public class InvestigationServiceImpl implements InvestigationService {
                 StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, patientReference),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
-        List<String> investigatedIds = investigatedBundle.getEntry().stream()
+        List<DiagnosticReport> investigatedReports = investigatedBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(DiagnosticReport.class::isInstance)
-                .map(Resource::getIdPart)
+                .map(DiagnosticReport.class::cast)
                 .collect(Collectors.toList());
-        return getInvestigationHistoryByInvestigatedIds(investigatedIds, encounterId);
+        return getInvestigationHistoryByInvestigatedReports(investigatedReports, encounterId);
+    }
+
+    /**
+     * <p>
+     * Reduces a client-supplied lab test id to the bare FHIR id, so the batched {@code _id=} search, the
+     * lookup keyed by {@code getIdPart()} and the PUT url all agree on one form. Bare ids - which is what
+     * clients send - pass through untouched. A qualified {@code DiagnosticReport/<id>} would otherwise
+     * miss the search and raise 1014 even though the resource exists, and build a doubled-prefix PUT url.
+     * </p>
+     *
+     * @param labTestId id as supplied on the request, may be null
+     * @return the bare id, or null when {@code labTestId} is null
+     */
+    private static String toBareDiagnosticReportId(String labTestId) {
+        if (Objects.isNull(labTestId)) {
+            return null;
+        }
+
+
+        int lastSlash = labTestId.lastIndexOf(Constants.FORWARD_SLASH);
+        return lastSlash < Constants.ZERO
+                ? labTestId
+                : labTestId.substring(lastSlash + Constants.FORWARD_SLASH.length());
     }
 
     @Override
     public void updateInvestigationResult(LabTestRequestDTO labTestRequest) {
+        long startTime = System.currentTimeMillis();
         String patientReference = labTestRequest.getEncounter().getPatientReference();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        for (LabTestDTO labTestDTO : labTestRequest.getLabTests()) {
+        Map<String, DiagnosticReport> diagnosticReportsById = new HashMap<>();
+        List<String> diagnosticReportIds = labTestRequest.getLabTests().stream()
+                .map(labTestDTO -> toBareDiagnosticReportId(labTestDTO.getId()))
+                .toList();
+        for (List<String> chunk : FhirUtils.partition(diagnosticReportIds, DIAGNOSTIC_REPORT_BATCH_SIZE)) {
             String investigationUrl = String.format(Constants.DIAGNOSIS_REPORT_QUERY_WITH_ID,
-                    labTestDTO.getId());
+                    String.join(Constants.COMMA, chunk));
             Bundle investigatedBundleResult = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
-            if (investigatedBundleResult.getEntry().isEmpty()) {
+            investigatedBundleResult.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(DiagnosticReport.class::isInstance)
+                    .map(DiagnosticReport.class::cast)
+                    .forEach(diagnosticReport -> diagnosticReportsById.put(diagnosticReport.getIdPart(), diagnosticReport));
+        }
+        for (LabTestDTO labTestDTO : labTestRequest.getLabTests()) {
+            String diagnosticReportId = toBareDiagnosticReportId(labTestDTO.getId());
+            DiagnosticReport diagnosticReport = diagnosticReportsById.get(diagnosticReportId);
+            if (Objects.isNull(diagnosticReport)) {
                 throw new DataNotAcceptableException(1014);
             }
             String patientId = StringUtil.concatString(String.valueOf(ResourceType.Patient),
                     Constants.FORWARD_SLASH, patientReference);
             labTestRequest.getEncounter().setPatientReference(patientId);
-            DiagnosticReport diagnosticReport = (DiagnosticReport) investigatedBundleResult.getEntry().getFirst().getResource();
             if (Objects.nonNull(labTestDTO.getLabTestResults())) {
                 setResultInterpreter(diagnosticReport, labTestRequest.getEncounter().getProvenance());
                 diagnosticReport.setStatus(DiagnosticReport.DiagnosticReportStatus.FINAL);
@@ -991,10 +1123,12 @@ public class InvestigationServiceImpl implements InvestigationService {
                 diagnosticReport.setConclusion(labTestDTO.getComments());
             }
             fhirUtils.setBundle(Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT.concat(Constants.FORWARD_SLASH)
-                            .concat(labTestDTO.getId()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
+                            .concat(diagnosticReportId), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT,
                     diagnosticReport, bundle, labTestRequest.getEncounter().getProvenance());
-            fhirBundlePoster.post(bundle);
         }
+        fhirBundlePoster.post(bundle);
+        Logger.logInfo(StringUtil.concatString("[updateInvestigationResult] completed in ",
+                String.valueOf(System.currentTimeMillis() - startTime), " ms"));
     }
 
     /**
@@ -1029,9 +1163,11 @@ public class InvestigationServiceImpl implements InvestigationService {
                 StringUtil.concatString(ResourceType.Patient.name(), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, names),String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
         Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
+        Map<String, String> practitionerNames = new HashMap<>();
         investigationBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
-                investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigationBundle));
+                investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE,
+                        investigationBundle, practitionerNames));
             }
         });
         return investigations;
@@ -1055,13 +1191,15 @@ public class InvestigationServiceImpl implements InvestigationService {
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, requestDTO.getPatientReference(),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.ONE));
         Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
+        Map<String, String> practitionerNames = new HashMap<>();
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
                 boolean identifierExists = diagnosticReport.getIdentifier().stream()
                         .anyMatch(identifier -> FhirIdentifierConstants.TB_RECOVERED_INVESTIGATION_URL
                                 .equals(identifier.getSystem()));
                 if (!identifierExists) {
-                    investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE, investigatedBundle));
+                    investigations.add(mapDiagnosticReportToLabTestDTO(diagnosticReport, Boolean.TRUE,
+                            investigatedBundle, practitionerNames));
                 }
             }
         });

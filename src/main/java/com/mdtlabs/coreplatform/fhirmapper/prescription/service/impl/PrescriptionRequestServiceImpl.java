@@ -24,9 +24,9 @@ import org.hl7.fhir.r4.model.MedicationRequest;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
-import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -75,7 +75,6 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     private final FhirUtils fhirUtils;
 
     private final RestApiUtil restApiUtil;
-
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -749,33 +748,53 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         String prescriptionUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, withPatientTypePrefix(requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE)));
         Bundle prescriptionBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionUrl);
-        List<String> medicationIds = prescriptionBundle.getEntry().stream()
+        List<MedicationRequest> currentPrescriptions = prescriptionBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
-                .map(Resource::getIdPart)
+                .map(MedicationRequest.class::cast)
                 .collect(Collectors.toList());
-        prescriptionHistory.setPrescriptions(getPrescriptionHistoryByMedicationIds(medicationIds, requestDTO.getEncounterId()));
+        prescriptionHistory.setPrescriptions(
+                getPrescriptionHistoryByMedicationIds(currentPrescriptions, requestDTO.getEncounterId()));
         return prescriptionHistory;
     }
 
     /**
-     * Get prescription history by medication ids
+     * <p>
+     * Selects, for each of {@code currentPrescriptions}, the version of that MedicationRequest that
+     * belongs to {@code encounterId}.
+     * </p>
+     * <p>
+     * A MedicationRequest can be reassigned to a different encounter over its lifetime, so the match
+     * cannot always be answered from the current version - and FHIR's per-resource {@code _history}
+     * endpoint has no multi-id batch form, so a prescription that genuinely needs its history costs one
+     * request. Two cases avoid that request entirely: the current version is already on this encounter
+     * ({@code _history} is ordered newest-first, so it is exactly the version the history scan would
+     * have picked), or the prescription only ever had one version and so has no earlier encounter to
+     * find.
+     * </p>
      *
-     * @param medicationIds
-     * @param encounterId
+     * @param currentPrescriptions current versions of the patient's prescriptions, as returned by the search
+     * @param encounterId          encounter whose prescriptions are wanted
      * @return List of PrescriptionDTO
      */
-    private List<PrescriptionDTO> getPrescriptionHistoryByMedicationIds(List<String> medicationIds, String encounterId) {
+    private List<PrescriptionDTO> getPrescriptionHistoryByMedicationIds(List<MedicationRequest> currentPrescriptions,
+                                                                       String encounterId) {
         List<PrescriptionDTO> prescriptions = new ArrayList<>();
-        for (String medicationId : medicationIds) {
-            String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY, medicationId);
-            Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionHistoryUrl);
-            MedicationRequest latestMedication = (MedicationRequest) prescriptionHistoryBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource)
-                    .filter(MedicationRequest.class::isInstance)
-                    .filter(medicationRequest -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                            Constants.FORWARD_SLASH, encounterId).equals(((MedicationRequest) medicationRequest)
-                            .getEncounter().getReference())).findFirst().orElse(null);
+        for (MedicationRequest currentVersion : currentPrescriptions) {
+            MedicationRequest latestMedication = null;
+            if (isOnEncounter(currentVersion, encounterId)) {
+                latestMedication = currentVersion;
+            } else if (FhirUtils.hasEarlierVersions(currentVersion)) {
+                String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY,
+                        currentVersion.getIdPart());
+                Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionHistoryUrl);
+                latestMedication = prescriptionHistoryBundle.getEntry().stream()
+                        .map(Bundle.BundleEntryComponent::getResource)
+                        .filter(MedicationRequest.class::isInstance)
+                        .map(MedicationRequest.class::cast)
+                        .filter(medicationRequest -> isOnEncounter(medicationRequest, encounterId))
+                        .findFirst().orElse(null);
+            }
             if (Objects.nonNull(latestMedication)) {
                 PrescriptionDTO prescriptionDTO = fhirMapper.mapPrescriptionDTO(latestMedication);
                 prescriptionDTO.setPrescriptionId(latestMedication.getIdPart());
@@ -787,21 +806,41 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
 
     /**
      * <p>
+     * Whether {@code medicationRequest} points at {@code encounterId}. Extracted so the current-version
+     * shortcut and the {@code _history} scan can never drift apart.
+     * </p>
+     *
+     * @param medicationRequest prescription version under test
+     * @param encounterId       encounter being matched
+     * @return true when the prescription belongs to that encounter
+     */
+    private boolean isOnEncounter(MedicationRequest medicationRequest, String encounterId) {
+        return StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounterId)
+                .equals(medicationRequest.getEncounter().getReference());
+    }
+
+    /**
+     * <p>
      * Gets prescription history using prescription ids
      * </p>
      *
-     * @param prescriptionIds   it contains list of prescription ids
+     * @paramprescriptionIds   it contains list of prescription ids
      * @param encounterId      it contains the encounter id
      * @return The List of PrescriptionDTO entity
      */
-    private List<PrescriptionDTO> getPrescriptionHistoryByPrescriptionIds(List<String> prescriptionIds,
+    private List<PrescriptionDTO> getPrescriptionHistoryByPrescriptionIds(List<MedicationRequest> currentPrescriptions,
                                                                           String encounterId) {
         List<MedicationRequest> medicationRequests = new ArrayList<>();
         List<PrescriptionDTO> prescriptions = new ArrayList<>();
-        for (String prescriptionId : prescriptionIds) {
-            String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY, prescriptionId);
-            Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionHistoryUrl);
-            filterByEncounterIds(prescriptionHistoryBundle, encounterId, medicationRequests);
+        for (MedicationRequest currentVersion : currentPrescriptions) {
+            if (isPrescribedOnEncounter(currentVersion, encounterId)) {
+                medicationRequests.add(currentVersion);
+            } else if (FhirUtils.hasEarlierVersions(currentVersion)) {
+                String prescriptionHistoryUrl = String.format(Constants.MEDICATION_REQUEST_HISTORY,
+                        currentVersion.getIdPart());
+                Bundle prescriptionHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionHistoryUrl);
+                filterByEncounterIds(prescriptionHistoryBundle, encounterId, medicationRequests);
+            }
         }
         medicationRequests.sort(Comparator.comparing(medicationRequest
                 -> medicationRequest.getMeta().getLastUpdated()));
@@ -828,18 +867,32 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
                 .map(MedicationRequest.class::cast)
-                .filter(medicationRequest -> {
-                    String encounterReference = medicationRequest.getEncounter().getReference();
-                    if (checkIsPrescribed(medicationRequest) &&
-                            encounterReference != null && encounterReference.contains(Constants.FORWARD_SLASH)) {
-                        String encounterId = encounterReference.split(Constants.FORWARD_SLASH)[Constants.ONE];
-                        return visitId.equals(encounterId);
-                    }
-                    return false;
-                }).findFirst().orElse(null);
+                .filter(medicationRequest -> isPrescribedOnEncounter(medicationRequest, visitId))
+                .findFirst().orElse(null);
         if (Objects.nonNull(prescription)) {
             medicationRequests.add(prescription);
         }
+    }
+
+    /**
+     * <p>
+     * Whether {@code medicationRequest} was prescribed on {@code visitId}. Extracted from
+     * {@link #filterByEncounterIds} so the current-version shortcut and the {@code _history} scan apply
+     * one predicate and can never drift apart.
+     * </p>
+     *
+     * @param medicationRequest prescription version under test
+     * @param visitId           encounter being matched
+     * @return true when the prescription was prescribed on that encounter
+     */
+    private boolean isPrescribedOnEncounter(MedicationRequest medicationRequest, String visitId) {
+        String encounterReference = medicationRequest.getEncounter().getReference();
+        if (checkIsPrescribed(medicationRequest)
+                && encounterReference != null && encounterReference.contains(Constants.FORWARD_SLASH)) {
+            String encounterId = encounterReference.split(Constants.FORWARD_SLASH)[Constants.ONE];
+            return visitId.equals(encounterId);
+        }
+        return false;
     }
 
     /**
@@ -849,12 +902,12 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         String prescriptionUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, withPatientTypePrefix(patientReference),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE)));
         Bundle prescriptionBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionUrl);
-        List<String> medicationIds = prescriptionBundle.getEntry().stream()
+        List<MedicationRequest> currentPrescriptions = prescriptionBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
-                .map(Resource::getIdPart)
+                .map(MedicationRequest.class::cast)
                 .collect(Collectors.toList());
-        return getPrescriptionHistoryByMedicationIds(medicationIds, encounterId);
+        return getPrescriptionHistoryByMedicationIds(currentPrescriptions, encounterId);
     }
 
     /**
@@ -1260,12 +1313,12 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         String prescribedHistoryUrl = String.format(Constants.GET_PRESCRIPTION_BY_PATIENT_AND_ENCOUNTER,
                 withPatientTypePrefix(request.getPatientReference()));
         Bundle prescribeHistoryBundle = restApiUtil.getBatchRequestForCurrentUser(prescribedHistoryUrl);
-        List<String> medicationIds = prescribeHistoryBundle.getEntry().stream()
+        List<MedicationRequest> currentPrescriptions = prescribeHistoryBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
-                .map(Resource::getIdPart)
+                .map(MedicationRequest.class::cast)
                 .collect(Collectors.toList());
-        List<PrescriptionDTO> prescriptionDTOList = getPrescriptionHistoryByPrescriptionIds(medicationIds, encounterId);
+        List<PrescriptionDTO> prescriptionDTOList = getPrescriptionHistoryByPrescriptionIds(currentPrescriptions, encounterId);
         setMedicationDetails(prescriptionDTOList);
         prescriptionHistoryDTO.setPrescriptions(prescriptionDTOList);
         return prescriptionHistoryDTO;

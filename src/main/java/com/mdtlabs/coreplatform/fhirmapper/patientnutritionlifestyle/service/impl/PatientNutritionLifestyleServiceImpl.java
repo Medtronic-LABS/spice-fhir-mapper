@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.patientnutritionlifestyle.service.impl;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -85,6 +87,12 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
 
     private final String LIFESTYLE_LIST_NOT_ASSESSED = LIFESTYLE_LIST
             + Constants.AND + Observation.SP_STATUS + Constants.EQUAL_SYMBOL + Observation.ObservationStatus.REGISTERED.toCode();
+
+    /**
+     * Max lifestyle (Observation) ids per {@code Observation?_id=a,...} request when reading the
+     * Observations behind an update.
+     */
+    private static final int LIFESTYLE_BATCH_SIZE = 25;
 
     private final String LIFESTYLE_BY_ID =
             ResourceType.Observation + Constants.QUESTION_MARK + Observation.SP_RES_ID + Constants.EQUAL_SYMBOL + Constants.STRING_FORMAT_SPECIFIER;
@@ -168,13 +176,43 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
      * {@inheritDoc}
      */
     public PatientNutritionLifestyleUpdateDTO updatePatientNutritionLifestyle(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO) {
+        long startTime = System.currentTimeMillis();
+        applySharedUpdateFields(patientNutritionLifestyleUpdateDTO);
+        List<String> lifestyleIds = patientNutritionLifestyleUpdateDTO.getLifestyles().stream()
+                .map(PatientNutritionLifestyle::getId).toList();
+        Map<String, Observation> observationsById = fetchLifestyleObservationsById(lifestyleIds);
+        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
+        List<String> missingLifestyleIds = new ArrayList<>();
         for (PatientNutritionLifestyle patientNutritionLifestyle : patientNutritionLifestyleUpdateDTO.getLifestyles()) {
-            if (Objects.isNull(patientNutritionLifestyle.getId())) {
-                throw new DataNotFoundException(1009);
+            Observation observation = observationsById.get(patientNutritionLifestyle.getId());
+            if (Objects.isNull(observation)) {
+                // Skipping is long-standing behaviour, kept so one unknown id cannot fail the whole
+                // update. Logged because the batched read returns every id in one response, which makes
+                // a silently dropped lifestyle much harder to notice than it was per-id.
+                missingLifestyleIds.add(patientNutritionLifestyle.getId());
+            } else {
+                patientNutritionLifestyle.setVisitId(patientNutritionLifestyleUpdateDTO.getPatientVisitId());
+                convertToObservation(patientNutritionLifestyle, observation);
+                fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
+                                .concat(observation.getIdPart()),
+                        Constants.EMPTY_SPACE,
+                        Bundle.HTTPVerb.PUT,
+                        observation,
+                        postBundle,
+                        patientNutritionLifestyle.getProvenance());
             }
-            applyLifestyleUpdates(patientNutritionLifestyleUpdateDTO, patientNutritionLifestyle);
-            postLifestyleObservationUpdate(patientNutritionLifestyle, patientNutritionLifestyleUpdateDTO.getPatientVisitId());
         }
+        if (!missingLifestyleIds.isEmpty()) {
+            Logger.logWarn(StringUtil.concatString("[updatePatientNutritionLifestyle] no Observation returned for ",
+                    String.valueOf(missingLifestyleIds.size()), " of ", String.valueOf(lifestyleIds.size()),
+                    " lifestyle ids, these were not updated: ",
+                    String.join(Constants.COMMA, missingLifestyleIds)));
+        }
+        if (!postBundle.getEntry().isEmpty()) {
+            fhirBundlePoster.post(postBundle);
+        }
+        Logger.logInfo(StringUtil.concatString("[updatePatientNutritionLifestyle] completed in ",
+                String.valueOf(System.currentTimeMillis() - startTime), " ms"));
         return patientNutritionLifestyleUpdateDTO;
     }
 
@@ -212,34 +250,42 @@ public class PatientNutritionLifestyleServiceImpl implements PatientNutritionLif
     }
 
     /**
-     * <p>
-     * Fetches the lifestyle's Observation, applies the update, and posts it back as a
-     * transaction bundle.
-     * </p>
+     * Copies the request-level fields that apply to every lifestyle onto each entry, skipping any the
+     * caller left null so an absent field does not overwrite a populated one.
      *
-     * @param patientNutritionLifestyle the lifestyle entity carrying the updated fields
-     * @param patientVisitId the visit ID to stamp onto the Observation
+     * @param patientNutritionLifestyleUpdateDTO the update request
+     * @throws DataNotFoundException when any lifestyle carries no id
      */
-    private void postLifestyleObservationUpdate(PatientNutritionLifestyle patientNutritionLifestyle, String patientVisitId) {
-        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(LIFESTYLE_BY_ID,
-                patientNutritionLifestyle.getId()));
-        Bundle postBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
-            for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
-                if (entry.getResource() instanceof Observation observation) {
-                    patientNutritionLifestyle.setVisitId(patientVisitId);
-                    convertToObservation(patientNutritionLifestyle, observation);
-                    fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
-                                    .concat(observation.getIdPart()),
-                            Constants.EMPTY_SPACE,
-                            Bundle.HTTPVerb.PUT,
-                            observation,
-                            postBundle,
-                            patientNutritionLifestyle.getProvenance());
-                }
+    private void applySharedUpdateFields(PatientNutritionLifestyleUpdateDTO patientNutritionLifestyleUpdateDTO) {
+        for (PatientNutritionLifestyle patientNutritionLifestyle : patientNutritionLifestyleUpdateDTO.getLifestyles()) {
+            if (Objects.isNull(patientNutritionLifestyle.getId())) {
+                throw new DataNotFoundException(1009);
             }
-            fhirBundlePoster.post(postBundle);
+            applyLifestyleUpdates(patientNutritionLifestyleUpdateDTO, patientNutritionLifestyle);
         }
+    }
+
+    /**
+     * Reads the Observations behind {@code lifestyleIds} in batches of {@value #LIFESTYLE_BATCH_SIZE}
+     * rather than one request per id, and keys them by bare Observation id.
+     *
+     * @param lifestyleIds lifestyle (Observation) ids to read
+     * @return Observations by id; ids the FHIR server did not return are simply absent
+     */
+    private Map<String, Observation> fetchLifestyleObservationsById(List<String> lifestyleIds) {
+        Map<String, Observation> observationsById = new HashMap<>();
+        for (List<String> chunk : FhirUtils.partition(lifestyleIds, LIFESTYLE_BATCH_SIZE)) {
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(LIFESTYLE_BY_ID,
+                    String.join(Constants.COMMA, chunk)));
+            if (Objects.nonNull(bundle)) {
+                bundle.getEntry().stream()
+                        .map(Bundle.BundleEntryComponent::getResource)
+                        .filter(Observation.class::isInstance)
+                        .map(Observation.class::cast)
+                        .forEach(observation -> observationsById.put(observation.getIdPart(), observation));
+            }
+        }
+        return observationsById;
     }
 
     /**

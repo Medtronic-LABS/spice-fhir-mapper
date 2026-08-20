@@ -867,6 +867,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String SEARCH_RELATED_PERSON = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
+    public static final String SEARCH_RELATED_PERSON_BATCH = "RelatedPerson?active=true&_id=%s&_count=999&_revinclude=Patient:link";
     public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&&_count=%s&_getpagesoffset=%s";

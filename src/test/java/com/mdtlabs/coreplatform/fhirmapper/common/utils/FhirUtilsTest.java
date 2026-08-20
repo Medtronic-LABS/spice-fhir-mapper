@@ -9,6 +9,7 @@ import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Meta;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -202,5 +203,87 @@ class FhirUtilsTest {
                 System.setProperty("app.fhir-identifier-url", originalProperty);
             }
         }
+    }
+
+    @Test
+    void partitionSplitsIntoChunksOfAtMostChunkSize() {
+        List<String> ids = List.of("1", "2", "3", "4", "5", "6", "7");
+
+        List<List<String>> chunks = FhirUtils.partition(ids, 3);
+
+        // Last chunk carries the remainder; order and membership are preserved end to end.
+        Assertions.assertEquals(3, chunks.size());
+        Assertions.assertEquals(List.of("1", "2", "3"), chunks.get(0));
+        Assertions.assertEquals(List.of("4", "5", "6"), chunks.get(1));
+        Assertions.assertEquals(List.of("7"), chunks.get(2));
+        Assertions.assertEquals(ids, chunks.stream().flatMap(List::stream).toList());
+    }
+
+    @Test
+    void partitionSplitsEvenlyWhenSizeIsAnExactMultiple() {
+        List<List<String>> chunks = FhirUtils.partition(List.of("1", "2", "3", "4"), 2);
+
+        Assertions.assertEquals(2, chunks.size());
+        Assertions.assertEquals(List.of("1", "2"), chunks.get(0));
+        Assertions.assertEquals(List.of("3", "4"), chunks.get(1));
+    }
+
+    @Test
+    void partitionReturnsSingleChunkWhenChunkSizeExceedsSize() {
+        List<List<String>> chunks = FhirUtils.partition(List.of("1", "2"), 25);
+
+        Assertions.assertEquals(1, chunks.size());
+        Assertions.assertEquals(List.of("1", "2"), chunks.getFirst());
+    }
+
+    @Test
+    void partitionReturnsNoChunksForEmptyOrNullIds() {
+        // A caller's for-each simply does not run, so no request is issued for an empty id list.
+        Assertions.assertTrue(FhirUtils.partition(List.of(), 25).isEmpty());
+        Assertions.assertTrue(FhirUtils.partition(null, 25).isEmpty());
+    }
+
+    @Test
+    void partitionRejectsNonPositiveChunkSize() {
+        List<String> ids = List.of("1", "2");
+
+        // Zero would loop forever and a negative size would index backwards.
+        Assertions.assertThrows(IllegalArgumentException.class, () -> FhirUtils.partition(ids, 0));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> FhirUtils.partition(ids, -1));
+    }
+
+    @Test
+    void partitionReturnsChunksIndependentOfTheSourceList() {
+        List<String> ids = new ArrayList<>(List.of("1", "2", "3"));
+
+        List<List<String>> chunks = FhirUtils.partition(ids, 2);
+        ids.clear();
+
+        // Copies, not subList views - clearing the source must not empty an already-returned chunk.
+        Assertions.assertEquals(List.of("1", "2"), chunks.get(0));
+        Assertions.assertEquals(List.of("3"), chunks.get(1));
+    }
+
+    @Test
+    void hasEarlierVersionsIsFalseOnlyForTheFirstVersion() {
+        // versionId 1 means the resource has never been updated, so a _history request cannot find an
+        // earlier state and is skipped.
+        Assertions.assertFalse(FhirUtils.hasEarlierVersions(encounterWithVersion("1")));
+        Assertions.assertTrue(FhirUtils.hasEarlierVersions(encounterWithVersion("2")));
+        Assertions.assertTrue(FhirUtils.hasEarlierVersions(encounterWithVersion("17")));
+    }
+
+    @Test
+    void hasEarlierVersionsFallsBackToTrueWhenVersionIsUnusable() {
+        // Unknown version must still fall through to _history rather than silently drop the resource.
+        Assertions.assertTrue(FhirUtils.hasEarlierVersions(null));
+        Assertions.assertTrue(FhirUtils.hasEarlierVersions(new Encounter()));
+        Assertions.assertTrue(FhirUtils.hasEarlierVersions(encounterWithVersion("not-a-number")));
+    }
+
+    private Encounter encounterWithVersion(String versionId) {
+        Encounter encounter = new Encounter();
+        encounter.setMeta(new Meta().setVersionId(versionId));
+        return encounter;
     }
 }

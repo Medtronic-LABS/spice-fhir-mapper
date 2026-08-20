@@ -169,6 +169,12 @@ public class PatientServiceImpl implements PatientService {
      */
     private static final int RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE = 25;
 
+    /**
+     * Max household member ids per {@code RelatedPerson?_id=a,...} request when checking TB contact
+     * tracing status in {@link #enableContactTracing}.
+     */
+    private static final int CONTACT_TRACING_BATCH_SIZE = 25;
+
     private static final Set<String> FACILITY_NAME_ENRICHMENT_TYPES = Set.of(
             Constants.ENROLLMENT,
             Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
@@ -6366,9 +6372,11 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Bundle enableContactTracing(String householdId, String memberId, Bundle bundle, ProvenanceDTO provenanceDTO) {
+        long startTime = System.currentTimeMillis();
         String districtCode = fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId());
         Bundle groupBundle = restApiUtil.getBatchRequest(
                 String.format(Constants.GET_HOUSEHOLD_PARAMS, householdId, Constants.ONE), districtCode);
+        List<String> otherHouseholdMemberIds = new ArrayList<>();
         groupBundle.getEntry().forEach(entry -> {
             Group groupRes = (Group) entry.getResource();
             groupRes.getCharacteristic().forEach(charV -> {
@@ -6377,26 +6385,7 @@ public class PatientServiceImpl implements PatientService {
                     String householdMemberId = parts[1];
                     if (parts[0].startsWith(String.valueOf(ResourceType.RelatedPerson))) {
                         if (!householdMemberId.equals(memberId)) {
-                            String searchRelatedPersonQuery = String.format(
-                                    Constants.SEARCH_RELATED_PERSON,
-                                    householdMemberId);
-                            AtomicReference<String> tbPatientStatus = new AtomicReference<>(null);
-                            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery, districtCode);
-                            relatedPersonBundle.getEntry().stream()
-                                    .map(Bundle.BundleEntryComponent::getResource)
-                                    .filter(Patient.class::isInstance)
-                                    .map(Patient.class::cast)
-                                    .forEach(patient -> {
-                                        Optional<String> matchingIdentifier = patient.getIdentifier().stream()
-                                                .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
-                                                .map(Identifier::getValue)
-                                                .findFirst();
-
-                                        matchingIdentifier.ifPresent(tbPatientStatus::set);
-                                    });
-                            if (Objects.isNull(tbPatientStatus.get()) || !tbPatientStatus.get().equals(Constants.YES)) {
-                                updateTBContactTracingStatus(householdMemberId, provenanceDTO, bundle, Constants.YES);
-                            }
+                            otherHouseholdMemberIds.add(householdMemberId);
                         } else {
                             updateTBContactTracingStatus(householdMemberId, provenanceDTO, bundle, Constants.NA);
                         }
@@ -6404,7 +6393,117 @@ public class PatientServiceImpl implements PatientService {
                 }
             });
         });
+        Map<String, String> tbPatientStatusByMemberId = new HashMap<>();
+        for (List<String> chunk : FhirUtils.partition(otherHouseholdMemberIds, CONTACT_TRACING_BATCH_SIZE)) {
+            String searchRelatedPersonQuery = String.format(
+                    Constants.SEARCH_RELATED_PERSON_BATCH, String.join(Constants.COMMA, chunk));
+            Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery, districtCode);
+            Set<String> requestedMemberIds = new HashSet<>(chunk);
+            relatedPersonBundle.getEntry().stream()
+                    .map(Bundle.BundleEntryComponent::getResource)
+                    .filter(Patient.class::isInstance)
+                    .map(Patient.class::cast)
+                    .forEach(patient -> collectTBContactTracingStatus(patient, requestedMemberIds,
+                            tbPatientStatusByMemberId));
+        }
+        otherHouseholdMemberIds.forEach(householdMemberId -> {
+            String tbPatientStatus = tbPatientStatusByMemberId.get(householdMemberId);
+            if (Objects.isNull(tbPatientStatus) || !tbPatientStatus.equals(Constants.YES)) {
+                updateTBContactTracingStatus(householdMemberId, provenanceDTO, bundle, Constants.YES);
+            }
+        });
+        Logger.logInfo(StringUtil.concatString("[enableContactTracing] completed in ",
+                String.valueOf(System.currentTimeMillis() - startTime), " ms"));
         return bundle;
+    }
+
+    /**
+     * <p>
+     * Records {@code patient}'s TB-confirmed status against every household member in
+     * {@code requestedMemberIds} that the patient links to.
+     * </p>
+     * <p>
+     * {@code Patient.link} is a list and the RelatedPerson pulled in by {@code _revinclude} is not
+     * guaranteed to be its first entry - a patient may also carry {@code seealso}/{@code replaces} links
+     * to other resources. Reading only {@code getLink().getFirst()} therefore filed the status under the
+     * wrong id whenever another link came first, which left the real member absent from the map, treated
+     * as not TB-confirmed, and flipped a confirmed member's contact tracing to YES. Matching against the
+     * ids actually requested in this chunk keys the status correctly whatever the link order, and covers
+     * a patient linked to more than one member of the same household.
+     * </p>
+     * <p>
+     * An untyped link is preferred over a typed one ({@code seealso}, {@code replaces}, ...), and typed
+     * links are used only when no untyped link matches. {@code seealso} means "this other record may be
+     * the same person", so it can point at a <em>different</em> household member; attributing this
+     * patient's TB status to that member would mark them confirmed and silently suppress their contact
+     * tracing, which is the worse direction to get wrong. The typed fallback still matters: a member whose
+     * only link is {@code seealso} would otherwise never resolve a status and would be re-flagged on every
+     * call, which is the very bug this method exists to fix.
+     * </p>
+     *
+     * @param patient                   patient returned by the batched RelatedPerson search
+     * @param requestedMemberIds        household member ids requested in the current chunk
+     * @param tbPatientStatusByMemberId accumulator, keyed by household member id
+     */
+    private void collectTBContactTracingStatus(Patient patient, Set<String> requestedMemberIds,
+                                               Map<String, String> tbPatientStatusByMemberId) {
+        Optional<String> tbPatientStatus = patient.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.TB_CONFIRM_PATIENT.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst();
+        if (tbPatientStatus.isEmpty() || Objects.isNull(patient.getLink())) {
+            return;
+        }
+        List<String> primaryMemberIds = new ArrayList<>();
+        List<String> secondaryMemberIds = new ArrayList<>();
+        for (Patient.PatientLinkComponent link : patient.getLink()) {
+            String relatedPersonId = requestedMemberIdFromLink(link, requestedMemberIds);
+            if (Objects.nonNull(relatedPersonId)) {
+                if (link.hasType()) {
+                    secondaryMemberIds.add(relatedPersonId);
+                } else {
+                    primaryMemberIds.add(relatedPersonId);
+                }
+            }
+        }
+        List<String> memberIds = primaryMemberIds.isEmpty() ? secondaryMemberIds : primaryMemberIds;
+        memberIds.forEach(relatedPersonId ->
+                tbPatientStatusByMemberId.put(relatedPersonId, tbPatientStatus.get()));
+    }
+
+    /**
+     * Resolves {@code link} to the household member id it points at, but only when that id is one of
+     * {@code requestedMemberIds} and the link can denote a RelatedPerson.
+     *
+     * @param link                 patient link under test
+     * @param requestedMemberIds   household member ids requested in the current chunk
+     * @return the matching household member id, or {@code null} when the link does not resolve to one
+     */
+    private String requestedMemberIdFromLink(Patient.PatientLinkComponent link,
+                                            Set<String> requestedMemberIds) {
+        Reference other = link.getOther();
+        if (Objects.isNull(other) || Objects.isNull(other.getReference())
+                || !isRelatedPersonReference(other)) {
+            return null;
+        }
+        String relatedPersonId = fhirUtils.getIdFromReference(other.getReference());
+        return requestedMemberIds.contains(relatedPersonId) ? relatedPersonId : null;
+    }
+
+    /**
+     * <p>
+     * Whether {@code reference} can denote a RelatedPerson. An untyped reference is accepted, since a
+     * bare id carries no type to contradict; a reference typed as anything else is rejected so a
+     * {@code Patient} link cannot claim a household member id that happens to collide with it.
+     * </p>
+     *
+     * @param reference link target under test
+     * @return true when the reference is a RelatedPerson or carries no resource type
+     */
+    private boolean isRelatedPersonReference(Reference reference) {
+        String resourceType = reference.getReferenceElement().getResourceType();
+        return Objects.isNull(resourceType)
+                || String.valueOf(ResourceType.RelatedPerson).equals(resourceType);
     }
 
     /**

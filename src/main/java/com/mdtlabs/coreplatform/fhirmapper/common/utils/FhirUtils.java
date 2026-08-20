@@ -127,6 +127,65 @@ public class FhirUtils {
         return fhirIdentifierUrl;
     }
 
+    /**
+     * <p>
+     * Splits {@code ids} into consecutive chunks of at most {@code chunkSize} elements, so callers can
+     * batch a FHIR search (e.g. {@code _id=a,b,c}) instead of issuing one request per id.
+     * </p>
+     * <p>
+     * A null or empty {@code ids} yields no chunks, so a caller's loop simply does not run. Chunks are
+     * copies rather than {@code subList} views, so a chunk stays valid independently of {@code ids}.
+     * </p>
+     *
+     * @param ids       ids to split; may be null or empty
+     * @param chunkSize maximum ids per chunk; must be positive
+     * @return chunks in the order the ids were given, never null
+     * @throws IllegalArgumentException when {@code chunkSize} is not positive, which would otherwise
+     *                                  loop forever or index backwards
+     */
+    public static List<List<String>> partition(List<String> ids, int chunkSize) {
+        if (chunkSize <= Constants.ZERO) {
+            throw new IllegalArgumentException("chunkSize must be positive, but was " + chunkSize);
+        }
+        List<List<String>> chunks = new ArrayList<>();
+        if (Objects.isNull(ids) || ids.isEmpty()) {
+            return chunks;
+        }
+        for (int index = 0; index < ids.size(); index += chunkSize) {
+            chunks.add(new ArrayList<>(ids.subList(index, Math.min(index + chunkSize, ids.size()))));
+        }
+        return chunks;
+    }
+
+    /**
+     * <p>
+     * Whether {@code resource} has any version older than the one in hand, read from {@code meta.versionId}
+     * as returned by a search. Lets a caller skip a {@code _history} request for a resource that has only
+     * ever had one version, since there is no earlier state for that request to find.
+     * </p>
+     * <p>
+     * Defaults to {@code true} when the version is absent or unparseable, so an unknown version still
+     * falls through to the {@code _history} lookup rather than silently dropping the resource.
+     * </p>
+     *
+     * @param resource resource whose meta version is inspected
+     * @return true if earlier versions may exist
+     */
+    public static boolean hasEarlierVersions(Resource resource) {
+        if (Objects.isNull(resource) || Objects.isNull(resource.getMeta())) {
+            return Boolean.TRUE;
+        }
+        String versionId = resource.getMeta().getVersionId();
+        if (Objects.isNull(versionId)) {
+            return Boolean.TRUE;
+        }
+        try {
+            return Long.parseLong(versionId) > Constants.ONE;
+        } catch (NumberFormatException numberFormatException) {
+            return Boolean.TRUE;
+        }
+    }
+
     @Value("${app.fhir-server-url}")
     private String fhirServerUrl;
 

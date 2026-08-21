@@ -255,7 +255,7 @@ public class HouseholdServiceImplTest {
         doNothing().when(fhirMapper).setGroupCharacteristicComponent(any(), any(), any());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
-        when(fhirBundlePoster.post(any(Bundle.class), any())).thenReturn(responseEntity);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
         when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
         when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(bundle);
@@ -278,64 +278,6 @@ public class HouseholdServiceImplTest {
 
         //then
         householdService.createHousehold(householdDTO);
-        TestDataProvider.cleanUp();
-    }
-
-    @Test
-    void createHousehold_passesResolvedDistrictCodeAsWritePartitionOverride() {
-        //given
-        TestDataProvider.init();
-        HouseholdDTO householdDTO = new HouseholdDTO();
-        householdDTO.setName(TestConstants.NAME);
-        householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
-        householdDTO.setVillage(TestConstants.NAME);
-        householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
-        householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
-        householdDTO.setVillageId(TestConstants.STRING_THREE);
-        householdDTO.setProvenance(TestDataProvider.getProvenance());
-
-        Group group = new Group();
-        group.setActive(Boolean.TRUE);
-        group.setName(householdDTO.getName());
-        group.setType(Group.GroupType.PERSON);
-        group.setActual(Boolean.TRUE);
-        group.setQuantity(householdDTO.getNoOfPeople());
-
-        Location location = new Location();
-        location.setName(householdDTO.getName());
-
-        FhirResponseDTO fhirResponse = new FhirResponseDTO();
-        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
-
-        String bundleDto = new String();
-        HttpHeaders headers = new HttpHeaders();
-
-        String resolvedDistrictCode = "27";
-
-        //when
-        TestDataProvider.getStaticMock();
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
-        when(fhirMapper.setGroup(any(), any())).thenReturn(group);
-        when(adminServiceApiInterface.getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
-        when(fhirMapper.setLocation(new Location(), householdDTO)).thenReturn(location);
-        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
-        when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
-        when(fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance())).thenReturn(resolvedDistrictCode);
-        when(fhirBundlePoster.post(any(Bundle.class), any())).thenReturn(responseEntity);
-        Map<String, List<String>> idsByResourceType = new HashMap<>();
-        idsByResourceType.put(String.valueOf(ResourceType.Group), List.of(TestConstants.STRING_THREE));
-        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(idsByResourceType);
-        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
-        when(restApiUtil.getBatchRequest(anyString(), any())).thenReturn(new Bundle());
-
-        //then
-        householdService.createHousehold(householdDTO);
-
-        ArgumentCaptor<String> districtCodeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(fhirBundlePoster).post(any(Bundle.class), districtCodeCaptor.capture());
-        Assertions.assertEquals(resolvedDistrictCode, districtCodeCaptor.getValue());
-        verify(restApiUtil).getBatchRequest(anyString(), eq(resolvedDistrictCode));
         TestDataProvider.cleanUp();
     }
 
@@ -596,7 +538,7 @@ public class HouseholdServiceImplTest {
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(
                 responseEntity);
-        when(fhirBundlePoster.post(any(Bundle.class), any())).thenReturn(
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(
                 responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
 

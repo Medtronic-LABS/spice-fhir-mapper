@@ -188,7 +188,7 @@ public class RegistrationServiceImpl implements RegistrationService {
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                     Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), request.getMemberId());
             Bundle pregnancyBundle = restApiUtil.getBatchRequest(url,
-                    fhirBundlePoster.resolveDistrictCode(request.getProvenance()));
+                    fhirBundlePoster.resolveDistrictCode(request.getProvenance().getOrganizationId()));
             Observation pregnancyObservation = null;
             if (pregnancyBundle.getEntry().isEmpty()) {
                 pregnancyObservation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
@@ -219,7 +219,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         createPatientStatusCondition(request, bundle, conditionMap);
         createPatientHealthHistoryCondition(request, bundle, conditionMap);
         createBioMetricObservations(request, bundle, encounter);
-        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle, request.getProvenance().getDistrictCode());
+        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         request.setPatientReference(null); // Reset the patient reference to set the patient Id.
         setPatientId(request, responseEntity, response);

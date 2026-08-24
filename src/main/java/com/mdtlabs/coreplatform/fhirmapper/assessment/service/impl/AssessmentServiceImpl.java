@@ -503,7 +503,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         Condition condition = new Condition();
         boolean isConditionExists = Boolean.FALSE;
         String url = String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, relatedPerson.getIdPart());
-        Bundle conditionBundle = restApiUtil.getBatchRequest(url,
+        Bundle conditionBundle = restApiUtil.getAllPages(url,
                 fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         if (!Objects.isNull(conditionBundle.getEntry()) && !conditionBundle.getEntry().isEmpty()) {
             isConditionExists = Boolean.TRUE;
@@ -3323,7 +3323,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS,
                 buildReferralFacilityObservationIdentifierTokens(), encounterRefs);
-        Bundle obsBundle = restApiUtil.getBatchRequest(url);
+        Bundle obsBundle = restApiUtil.getAllPages(url);
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
         }

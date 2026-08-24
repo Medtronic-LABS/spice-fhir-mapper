@@ -133,7 +133,12 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private static final String GET_RELATED_PERSON_BY_ID_WITH_PATIENT = "RelatedPerson?_id=%s&_include=RelatedPerson:patient";
     private static final String GET_PATIENT_DIAGNOSIS = "Condition?identifier=%s|&subject=Patient/%s";
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s|%s";
-    private static final String GET_ENCOUNTER_DETAILS = "Encounter/%s/$everything?_count=9999999";
+    /**
+     * {@code $everything} returns the encounter plus every resource hanging off it, so the fan-out per
+     * page is unbounded in the same way a {@code _revinclude} search is — hence the include page size.
+     */
+    private static final String GET_ENCOUNTER_DETAILS =
+            "Encounter/%s/$everything?_count=" + Constants.FHIR_INCLUDE_SEARCH_PAGE_SIZE;
     private static final String GET_LIFESTYLE_DETAILS = "Observation?identifier=%s|%s&subject=Patient/%s";
 
     /**
@@ -661,7 +666,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     public NcdMedicalReviewResponse ncdMedicalReviewSummary(MedicalReviewRequestDTO request) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_ENCOUNTER_DETAILS, request.getEncounterReference()));
+        Bundle bundle = restApiUtil.getAllPages(String.format(GET_ENCOUNTER_DETAILS, request.getEncounterReference()));
 
         NcdMedicalReviewResponse response = new NcdMedicalReviewResponse();
         if (!bundle.getEntry().isEmpty()) {
@@ -857,7 +862,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, String encounterId) {
         if (!encounterId.isEmpty()) {
-            Bundle batchRequest = restApiUtil.getBatchRequest(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, encounterId,
+            Bundle batchRequest = restApiUtil.getAllPages(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, encounterId,
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
 
             if (!batchRequest.getEntry().isEmpty()) {

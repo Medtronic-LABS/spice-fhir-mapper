@@ -366,7 +366,8 @@ public class PatientServiceImpl implements PatientService {
         List<String> excludedServiceRequestList = new ArrayList<>();
         String url = buildBasePatientUrl(patientRequestDTO, villageIdentifiers, excludedServiceRequestList);
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
-        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle);
+        // The list query carries the caller's own _count/_getpagesoffset, so fetch just that page.
+        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle, false);
         List<PatientDTO> patientList = bundle.getEntry().stream()
                 .filter(entry -> ResourceType.Patient.equals(entry.getResource().getResourceType()))
                 .map(entry -> {
@@ -448,7 +449,9 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER, subVillageIdentifier));
         }
         Bundle bundle = new Bundle();
-        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle);
+        // Every match is needed, not just a page: the count is the size of the de-duplicated id set,
+        // and a patient can be matched by more than one of the sub-queries above.
+        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle, true);
         Set<String> patientIds = new HashSet<>();
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof Patient patient) {
@@ -476,7 +479,8 @@ public class PatientServiceImpl implements PatientService {
         for (String queryUrl : buildSearchQueryUrls(patientRequestDTO, Constants.RELATED_PERSON_TOTAL_PARAMS,
                 searchFilters)) {
             String countUrl = StringUtil.concatString(queryUrl, Constants.AND, Constants.TOTAL_COUNT_PARAM);
-            Bundle bundle = getPatientListByUrl(countUrl);
+            // _summary=count returns the tally in Bundle.total with no entries, so nothing to page.
+            Bundle bundle = getPatientListByUrl(countUrl, false);
             if (Objects.nonNull(bundle)) {
                 total += bundle.getTotal();
             }
@@ -491,7 +495,8 @@ public class PatientServiceImpl implements PatientService {
      * @param patientRequestDTO request Details
      * @param bundle            Bundle Object
      */
-    private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle) {
+    private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle,
+            boolean fetchAllPages) {
         if (!Objects.isNull(patientRequestDTO.getSearchText())) {
             String searchText = patientRequestDTO.getSearchText();
             if (CommonUtil.isAllNumeric(searchText)) {
@@ -499,23 +504,23 @@ public class PatientServiceImpl implements PatientService {
                         StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
                 String phoneUrl =
                         StringUtil.concatString(url, String.format(Constants.PATIENT_PHONE_SEARCH_PARAM, searchText));
-                getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
-                getMergedBundle(getPatientListByUrl(phoneUrl), bundle);
+                getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
+                getMergedBundle(getPatientListByUrl(phoneUrl, fetchAllPages), bundle);
             } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
                 String nationalIdUrl = StringUtil.concatString(url,
                         String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
-                getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
+                getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
             } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
                 String nameUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText));
-                getMergedBundle(getPatientListByUrl(nameUrl), bundle);
+                getMergedBundle(getPatientListByUrl(nameUrl, fetchAllPages), bundle);
                 if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
                     String nationalIdUrl = StringUtil.concatString(url,
                             String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
-                    getMergedBundle(getPatientListByUrl(nationalIdUrl), bundle);
+                    getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
                 }
             }
         } else {
-            getMergedBundle(getPatientListByUrl(url), bundle);
+            getMergedBundle(getPatientListByUrl(url, fetchAllPages), bundle);
         }
     }
 
@@ -714,8 +719,17 @@ public class PatientServiceImpl implements PatientService {
      * @param url url details
      * @return Bundle
      */
-    private Bundle getPatientListByUrl(String url) {
-        return restApiUtil.getBatchRequest(url);
+    /**
+     * Runs a patient/member search.
+     * <p>
+     * {@code fetchAllPages} distinguishes the two kinds of caller. A caller rendering one page of
+     * results already carries {@code _count}/{@code _getpagesoffset} for the page it wants, and must
+     * fetch exactly that page. A caller that has to see every match - counting distinct ids, for
+     * instance - passes true and gets the pages walked and unioned for it.
+     * </p>
+     */
+    private Bundle getPatientListByUrl(String url, boolean fetchAllPages) {
+        return fetchAllPages ? restApiUtil.getAllPages(url) : restApiUtil.getBatchRequest(url);
     }
 
 
@@ -885,7 +899,7 @@ public class PatientServiceImpl implements PatientService {
      */
     private ConfirmDiagnosisDTO getConfirmDiagnosisFromDiagnosisUpdate(String patientReference) {
         String identifiers = String.join(Constants.COMMA, FhirConstants.CONFIRM_DIAGNOSIS_TYPE_MAP.values());
-        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(String.format(
                 Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, patientReference, identifiers));
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             return new ConfirmDiagnosisDTO();
@@ -1285,7 +1299,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId,
                 StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, patientReference),
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl,
+        Bundle investigatedBundle = restApiUtil.getAllPages(investigationUrl,
                 fhirBundlePoster.resolveDistrictCode(provenanceDTO.getOrganizationId()));
         investigatedBundle.getEntry().forEach(resource -> {
             if (resource.getResource() instanceof DiagnosticReport diagnosticReport) {
@@ -1626,7 +1640,7 @@ public class PatientServiceImpl implements PatientService {
         String listUrl = String.format(Constants.RELATED_PERSON_LIST_PARAMS, patientRequestDTO.getLimit(),
                 patientRequestDTO.getSkip());
         for (String queryUrl : buildSearchQueryUrls(patientRequestDTO, listUrl, searchFilters)) {
-            getMergedBundle(getPatientListByUrl(queryUrl), groupValue);
+            getMergedBundle(getPatientListByUrl(queryUrl, false), groupValue);
         }
 
         List<PatientDTO> filteredPatient = deduplicate(mapRelatedPersonSearchResults(groupValue));
@@ -2632,7 +2646,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.SERVICE_REQUEST_STATUS_REQUISITION_QUERY,
                     FhirIdentifierConstants.TICKET_TYPE_SYSTEM_URL, type));
         }
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -2771,9 +2785,9 @@ public class PatientServiceImpl implements PatientService {
         fhirUtils.initiateCodesMap();
         Bundle bundle;
         if (!Objects.isNull(request.getType()) && request.getType().equals(Constants.TB)) {
-            bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, request.getType()));
+            bundle = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, request.getPatientReference(), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, request.getType()));
         } else {
-            bundle = restApiUtil.getBatchRequestForCurrentUser(!Objects.isNull(request.getType()) ?
+            bundle = restApiUtil.getAllPagesForCurrentUser(!Objects.isNull(request.getType()) ?
                     String.format(Constants.CONDITION_QUERY, request.getPatientReference(), request.getType()) :
                     String.format(Constants.CONDITION_QUERY_WITHOUT_TYPE, request.getPatientReference()));
         }
@@ -2811,8 +2825,8 @@ public class PatientServiceImpl implements PatientService {
      * @return Map<String, Condition>
      */
     private Map<String, Condition> getPatientConditions(String patientId, String type) {
-        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type)) :
-                restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY, patientId, type));
+        Bundle bundle = Constants.TB.equals(type) ? restApiUtil.getAllPagesForCurrentUser(String.format(Constants.CONDITION_QUERY_FOR_TB, patientId, Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type)) :
+                restApiUtil.getAllPagesForCurrentUser(String.format(Constants.CONDITION_QUERY, patientId, type));
         Map<String, Condition> patientConditions = new HashMap<>();
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             bundle.getEntry().forEach(resource -> {
@@ -3194,7 +3208,7 @@ public class PatientServiceImpl implements PatientService {
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
-        Bundle obsBundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        Bundle obsBundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
         }
@@ -3822,7 +3836,7 @@ public class PatientServiceImpl implements PatientService {
                     FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                     Constants.ANC,
                     String.join(Constants.COMMA, performers.subList(i, end)));
-            addBundleEntries(fetchBundleForDistrict(url, districtCode), merged);
+            addBundleEntries(fetchAllPagesForDistrict(url, districtCode), merged);
         }
         return merged;
     }
@@ -3919,6 +3933,15 @@ public class PatientServiceImpl implements PatientService {
                 : restApiUtil.getBatchRequest(url, districtCode);
     }
 
+    /**
+     * Paged counterpart of {@link #fetchBundleForDistrict(String, String)}, for a bounded search whose
+     * full result set is needed. Keeps the same district scoping on every page.
+     */
+    private Bundle fetchAllPagesForDistrict(String url, String districtCode) {
+        return StringUtils.isBlank(districtCode) ? restApiUtil.getAllPagesForCurrentUser(url)
+                : restApiUtil.getAllPages(url, districtCode);
+    }
+
     private Double extractWeightFromComponents(Observation observation) {
         if (!observation.hasComponent()) {
             return null;
@@ -3967,7 +3990,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 String.join(Constants.COMMA, toPerformerReferences(memberIds)));
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -3980,7 +4003,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 String.join(Constants.COMMA, toPerformerReferences(memberIds)));
-        return restApiUtil.getBatchRequest(url, districtCode);
+        return restApiUtil.getAllPages(url, districtCode);
     }
 
     /**
@@ -4022,8 +4045,7 @@ public class PatientServiceImpl implements PatientService {
             String url = String.format(Constants.RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS,
                     RMNCH_ENCOUNTER_TYPE_QUERY_VALUE,
                     String.join(Constants.COMMA, performerRefs.subList(i, end)));
-            Bundle bundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
-                    : restApiUtil.getBatchRequest(url, districtCode);
+            Bundle bundle = fetchAllPagesForDistrict(url, districtCode);
             if (bundle == null || bundle.getEntry() == null) {
                 continue;
             }
@@ -4050,8 +4072,7 @@ public class PatientServiceImpl implements PatientService {
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION,
                 encounterRefs);
-        Bundle bundle = StringUtils.isBlank(districtCode) ? restApiUtil.getBatchRequestForCurrentUser(url)
-                : restApiUtil.getBatchRequest(url, districtCode);
+        Bundle bundle = fetchAllPagesForDistrict(url, districtCode);
         if (bundle == null || bundle.getEntry() == null) {
             return List.of();
         }
@@ -5199,7 +5220,7 @@ public class PatientServiceImpl implements PatientService {
     private List<String> getProvisionalDiagnosisDetails(String memberId) {
         List<String> provisionalDiagnosis = new ArrayList<>();
         String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, memberId);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getAllPages(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             provisionalDiagnosis = fhirAssessmentMapper.getProvisionalDiagnosisDetails(bundle);
         }
@@ -5301,7 +5322,7 @@ public class PatientServiceImpl implements PatientService {
             createPatientStatus(pregnancyDetailsDTO, bundle);
         }
         if (Objects.nonNull(pregnancyDetailsDTO.getActualDeliveryDate())) {
-            Bundle conditionBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, pregnancyDetailsDTO.getPatientReference()));
+            Bundle conditionBundle = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, pregnancyDetailsDTO.getPatientReference()));
             for (Bundle.BundleEntryComponent resource : conditionBundle.getEntry()) {
                 Condition condition = (Condition) resource.getResource();
                 condition.getIdentifier().forEach(identifier -> {
@@ -5727,7 +5748,7 @@ public class PatientServiceImpl implements PatientService {
         } else {
             url =  String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS, request.getPatientReference());
         }
-        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             confirmDiagnosisDTO = fhirAssessmentMapper.mapToDiagnosis(bundle);
         }
@@ -6075,7 +6096,7 @@ public class PatientServiceImpl implements PatientService {
                 .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id))
                 .collect(Collectors.joining(Constants.COMMA));
         String medicationUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientIdQuery, Constants.ACTIVE);
-        return restApiUtil.getBatchRequestForCurrentUser(medicationUrl);
+        return restApiUtil.getAllPagesForCurrentUser(medicationUrl);
     }
 
     private void applyMedicationBundle(Bundle medicationBundle, Map<String, Map<String, Object>> resultMap) {
@@ -6398,7 +6419,7 @@ public class PatientServiceImpl implements PatientService {
         Map<String, String> tbPatientStatusByMemberId = new HashMap<>();
         for (List<String> chunk : FhirUtils.partition(otherHouseholdMemberIds, CONTACT_TRACING_BATCH_SIZE)) {
             String searchRelatedPersonQuery = String.format(
-                    Constants.SEARCH_RELATED_PERSON_BATCH, String.join(Constants.COMMA, chunk));
+                    Constants.SEARCH_RELATED_PERSON_BATCH, String.join(Constants.COMMA, chunk), chunk.size());
             Bundle relatedPersonBundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery, districtCode);
             Set<String> requestedMemberIds = new HashSet<>(chunk);
             relatedPersonBundle.getEntry().stream()
@@ -6623,7 +6644,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeImmunizationsFromChunk(List<String> chunk, Map<String, List<Immunization>> result) {
         String encounterRefs = buildEncounterRefs(chunk);
         String url = String.format(Constants.GET_IMMUNIZATION_BY_ENCOUNTER_REFS, encounterRefs);
-        mergeImmunizationsFromBundle(restApiUtil.getBatchRequestForCurrentUser(url), result);
+        mergeImmunizationsFromBundle(restApiUtil.getAllPagesForCurrentUser(url), result);
     }
 
     private String buildEncounterRefs(List<String> encounterIds) {
@@ -6805,7 +6826,7 @@ public class PatientServiceImpl implements PatientService {
         if (facilityIds.isEmpty()) {
             return facilityNameById;
         }
-        Bundle organizationBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.ORGANIZATION_PARAMS,
+        Bundle organizationBundle = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, facilityIds)));
         if (Objects.isNull(organizationBundle) || Objects.isNull(organizationBundle.getEntry())
                 || organizationBundle.getEntry().isEmpty()) {
@@ -7018,7 +7039,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeObservationsFromEncounterChunk(List<String> chunk, Map<String, List<Observation>> result) {
         String encounterRefs = buildEncounterRefs(chunk);
         String url = String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs);
-        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (bundle == null || bundle.getEntry() == null) {
             return;
         }
@@ -7299,7 +7320,7 @@ public class PatientServiceImpl implements PatientService {
     private void mergeConditionsFromChunk(List<String> chunk, Map<String, List<Condition>> result) {
         String patientRefs = buildPatientRefs(chunk);
         String url = String.format(Constants.GET_CONDITIONS_BY_PATIENT_REFS, patientRefs);
-        mergeConditionsFromBundle(restApiUtil.getBatchRequestForCurrentUser(url), result);
+        mergeConditionsFromBundle(restApiUtil.getAllPagesForCurrentUser(url), result);
     }
 
     private String buildPatientRefs(List<String> patientIds) {
@@ -8187,6 +8208,23 @@ public class PatientServiceImpl implements PatientService {
         return bundle;
     }
 
+    /**
+     * Paged counterpart of {@link #followUpFhirGet(String)}, for the follow-up batch searches whose
+     * bounded {@code _count} means one response no longer carries the whole result set. The elapsed
+     * time covers the entire page walk; {@code fhirCallCount} counts the logical query rather than
+     * each page, since paging happens inside {@link RestApiUtil}.
+     */
+    private Bundle followUpFhirGetAllPages(String url) {
+        FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
+        long startMs = System.currentTimeMillis();
+        Bundle bundle = restApiUtil.getAllPages(url);
+        if (Objects.nonNull(metrics)) {
+            metrics.fhirCallCount++;
+            metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;
+        }
+        return bundle;
+    }
+
     private Bundle followUpFhirNext(Bundle current) {
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         long startMs = System.currentTimeMillis();
@@ -8984,7 +9022,7 @@ public class PatientServiceImpl implements PatientService {
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_APPOINTMENTS_BY_ACTORS, actorRefs);
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ", url));
-        Bundle bundle = followUpFhirGet(url);
+        Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
         }
@@ -9111,7 +9149,7 @@ public class PatientServiceImpl implements PatientService {
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
             Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
                     serviceRequestUrl));
-            Bundle serviceRequestBundle = followUpFhirGet(serviceRequestUrl);
+            Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;
             }
@@ -9149,7 +9187,7 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
 
-        Bundle organizationBundle = followUpFhirGet(String.format(Constants.ORGANIZATION_PARAMS,
+        Bundle organizationBundle = followUpFhirGetAllPages(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, organizationIds)));
         if (Objects.isNull(organizationBundle.getEntry()) || organizationBundle.getEntry().isEmpty()) {
             return;
@@ -9280,7 +9318,7 @@ public class PatientServiceImpl implements PatientService {
                 .map(patientId -> StringUtil.concatString(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL,
                         Constants.VERTICAL_BAR, patientId))
                 .collect(Collectors.joining(Constants.COMMA));
-        Bundle patientBundle = followUpFhirGet(
+        Bundle patientBundle = followUpFhirGetAllPages(
                 String.format(Constants.GET_PATIENTS_BY_IDENTIFIERS, identifiers));
         if (Objects.isNull(patientBundle) || Objects.isNull(patientBundle.getEntry())) {
             return;
@@ -9564,7 +9602,7 @@ public class PatientServiceImpl implements PatientService {
                     .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
                             Constants.FORWARD_SLASH, id))
                     .collect(Collectors.joining(Constants.COMMA));
-            Bundle observationBundle = followUpFhirGet(
+            Bundle observationBundle = followUpFhirGetAllPages(
                     String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
             Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
             mergeObservationsFromBundle(observationBundle, observationsByEncounter);
@@ -9855,7 +9893,7 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS, patientRefs,
                 Constants.DIABETES, Constants.HYPERTENSION);
         Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ", url));
-        Bundle bundle = followUpFhirGet(url);
+        Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
         }
@@ -10015,7 +10053,7 @@ public class PatientServiceImpl implements PatientService {
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
             Logger.logInfo(StringUtil.concatString(
                     "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ", serviceRequestUrl));
-            Bundle serviceRequestBundle = followUpFhirGet(serviceRequestUrl);
+            Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;
             }

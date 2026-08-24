@@ -23,6 +23,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -47,6 +48,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
@@ -80,6 +82,24 @@ import com.mdtlabs.coreplatform.fhirmapper.registration.service.impl.Registratio
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class RegistrationServiceTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     @InjectMocks
     private RegistrationServiceImpl registrationService;

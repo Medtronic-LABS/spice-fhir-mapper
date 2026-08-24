@@ -25,6 +25,7 @@ import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -47,6 +48,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
@@ -87,6 +89,24 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class InvestigationServiceImplTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     private static final Logger log = LoggerFactory.getLogger(InvestigationServiceImplTest.class);
     @InjectMocks
@@ -640,7 +660,7 @@ class InvestigationServiceImplTest {
         Bundle  investigationHistoryBundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?_sort=-date&subject=Patient/Patient/urn:uuid:null&identifier=nullinvestigation-status|Investigated&_count=9999"))
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?_sort=-date&subject=Patient/Patient/urn:uuid:null&identifier=nullinvestigation-status|Investigated&_count=500"))
                 .thenReturn(TestDataProvider.getEncounterBundle());
         when(restApiUtil.getBatchRequestForCurrentUser("Encounter?part-of=Encounter/Patient/urn:uuid:null&subject=Patient/Patient/urn:uuid:null&identifier=Investigated&_sort=-_lastUpdated"))
                 .thenReturn(TestDataProvider.getEncounterBundle());

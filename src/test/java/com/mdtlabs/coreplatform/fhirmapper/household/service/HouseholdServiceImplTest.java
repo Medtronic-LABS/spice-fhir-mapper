@@ -48,6 +48,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
@@ -86,6 +87,24 @@ import com.mdtlabs.coreplatform.fhirmapper.household.service.impl.HouseholdServi
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class HouseholdServiceImplTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     @Mock
     private FhirUtils fhirUtils;

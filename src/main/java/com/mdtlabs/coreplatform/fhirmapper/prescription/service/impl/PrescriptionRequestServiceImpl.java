@@ -327,14 +327,14 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      */
     private Bundle getPrescriptionBundleWithoutStatus(RequestDTO requestDTO) {
         String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
-                withPatientTypePrefix(requestDTO.getPatientReference()), Constants.NINE_NINE_NINE_NINE);
+                withPatientTypePrefix(requestDTO.getPatientReference()), Constants.FHIR_SEARCH_PAGE_SIZE);
         if (Objects.nonNull(requestDTO.getCategory())) {
             url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
                     StringUtil.concatString(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL,
                             Constants.VERTICAL_BAR,
                             requestDTO.getCategory())));
         }
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -560,17 +560,21 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
      * @return Bundle which is the result of the operation.
      */
     private Bundle getPrescriptionBundle(RequestDTO requestDTO) {
+        // A limit of zero means "every prescription", which is walked a page at a time. An explicit
+        // limit is a single page the caller has already sized, so it stays one request.
+        boolean fetchAllPages = Objects.equals(requestDTO.getLimit(), Constants.ZERO);
         String patientReference = withPatientTypePrefix(requestDTO.getPatientReference());
         String url = String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT, patientReference,
                 Boolean.FALSE.equals(requestDTO.getIsActive()) ? Constants.COMPLETED_SMALLER_CASE : Constants.ACTIVE,
-                Objects.equals(requestDTO.getLimit(), Constants.ZERO) ? Constants.NINE_NINE_NINE_NINE : requestDTO.getLimit());
+                fetchAllPages ? Constants.FHIR_SEARCH_PAGE_SIZE : requestDTO.getLimit());
         if (Objects.nonNull(requestDTO.getCategory())) {
             url = StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY,
                     StringUtil.concatString(FhirIdentifierConstants.PRESCRIBED_CATEGORY_URL,
                             Constants.VERTICAL_BAR,
                             requestDTO.getCategory())));
         }
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return fetchAllPages ? restApiUtil.getAllPagesForCurrentUser(url)
+                : restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
     /**
@@ -607,7 +611,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
             url = String.format(Constants.PRESCRIPTION_LIST_PARAMS, patientReference,
                     MedicationRequest.MedicationRequestStatus.CANCELLED.toString().toLowerCase());
         }
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -631,7 +635,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         List<Map<String, Object>> encounterList = new ArrayList<>();
         String url = String.format(Constants.GET_PRESCRIPTION_ENCOUNTER_QUERY, request.getPatientReference(),
                 StringUtil.concatString(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.PRESCRIBED));
-        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
         bundle.getEntry().stream().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounterList.add(Map.of(Constants.ID, encounter.getIdPart(), Constants.DATE, encounter.getPeriod().getStart()));
@@ -746,7 +750,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         });
         String prescriptionUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, withPatientTypePrefix(requestDTO.getPatientReference()),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE)));
-        Bundle prescriptionBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionUrl);
+        Bundle prescriptionBundle = restApiUtil.getAllPagesForCurrentUser(prescriptionUrl);
         List<MedicationRequest> currentPrescriptions = prescriptionBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
@@ -900,7 +904,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     public List<PrescriptionDTO> getPrescriptionsByEncounter(String encounterId, String patientReference) {
         String prescriptionUrl = String.format(Constants.PRESCRIPTION_LIST_PARAMS, withPatientTypePrefix(patientReference),
                 String.join(Constants.COMMA, List.of(Constants.COMPLETED_SMALLER_CASE, Constants.ACTIVE)));
-        Bundle prescriptionBundle = restApiUtil.getBatchRequestForCurrentUser(prescriptionUrl);
+        Bundle prescriptionBundle = restApiUtil.getAllPagesForCurrentUser(prescriptionUrl);
         List<MedicationRequest> currentPrescriptions = prescriptionBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(MedicationRequest.class::isInstance)
@@ -1405,7 +1409,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     private Bundle getPrescriptionBundleByMemberId(String memberId) {
         String url = String.format(Constants.ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON,
                 FhirConstants.RELATED_PERSON + Constants.FORWARD_SLASH + memberId);
-        return restApiUtil.getBatchRequestForCurrentUser(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**

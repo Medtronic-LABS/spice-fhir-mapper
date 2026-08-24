@@ -1,6 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Semaphore;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
@@ -20,13 +25,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
@@ -262,4 +271,218 @@ public class RestApiUtilTest {
         }
     }
 
+    /** Reads back the offset the production code strided to, so stubs can be keyed on it. */
+    private static final Pattern OFFSET_PATTERN = Pattern.compile("_getpagesoffset=(\\d+)");
+
+    /**
+     * The regression this guards: terminating on a short page. The offset=2 page here carries fewer
+     * entries than the requested _count but is NOT the last page, which is exactly what HAPI is allowed
+     * to do since _count is only a hint. Anything that breaks on {@code size < pageLimit} loses obs-3 on.
+     */
+    @Test
+    void getAllPagesWalksEveryPageIncludingAPartialMiddleOne() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        stubPagesByOffset(Map.of(
+                0, page("obs-1", "obs-2"),
+                2, page("obs-3"),
+                4, page("obs-4", "obs-5"),
+                6, page()));
+
+        Bundle merged = restApiUtil.getAllPages("Observation?_count=2");
+        TestDataProvider.cleanUp();
+
+        assertEquals(List.of("Observation/obs-1", "Observation/obs-2", "Observation/obs-3",
+                "Observation/obs-4", "Observation/obs-5"), idsOf(merged));
+    }
+
+    /**
+     * A single unpaged response returns an _include'd resource once, because the server de-duplicates
+     * within a page. Paging strides over matched resources only, so a shared included resource comes
+     * back on every page that references it. Paging must not start returning it twice.
+     */
+    @Test
+    void getAllPagesDeduplicatesResourcesRepeatedAcrossPages() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        stubPagesByOffset(Map.of(
+                0, page("obs-1", "shared-practitioner"),
+                2, page("obs-2", "shared-practitioner"),
+                4, page()));
+
+        Bundle merged = restApiUtil.getAllPages("Observation?_count=2&_include=Observation:performer");
+        TestDataProvider.cleanUp();
+
+        assertEquals(List.of("Observation/obs-1", "Observation/shared-practitioner", "Observation/obs-2"),
+                idsOf(merged));
+    }
+
+    /** A server that never returns an empty page must not hold the request thread indefinitely. */
+    @Test
+    void getAllPagesStopsAtThePageCapWhenTheServerNeverReportsExhaustion() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        // Always answers with the same single entry, whatever offset is asked for.
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(page("obs-1"));
+
+        Bundle merged = restApiUtil.getAllPages("Observation?_count=1");
+        TestDataProvider.cleanUp();
+
+        // Deduplication collapses the repeats, and the cap bounds the number of requests.
+        assertEquals(1, merged.getEntry().size());
+        verify(restTemplate, times(Constants.FHIR_MAX_SEARCH_PAGES)).exchange(any(String.class),
+                any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+    }
+
+    /**
+     * A reported total the offset has already passed is a reliable end-of-results, so a result that
+     * fits in one page must still cost exactly the one GET it cost before paging existed.
+     */
+    @Test
+    void getAllPagesDoesNotSpendAnExtraRequestWhenTheServerReportsTheResultIsComplete() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(pageWithTotal(2, "obs-1", "obs-2"));
+
+        Bundle merged = restApiUtil.getAllPages("Observation?_count=500");
+        TestDataProvider.cleanUp();
+
+        assertEquals(2, merged.getEntry().size());
+        verify(restTemplate, times(1)).exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class),
+                any(Class.class));
+    }
+
+    /**
+     * Callers that paginate for themselves (the patient/member list endpoints) already carry their own
+     * _count and _getpagesoffset. Striding those would silently fetch everything instead of one page.
+     */
+    @Test
+    void getAllPagesFetchesASinglePageWhenTheCallerAlreadyPinnedTheWindow() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(page("pat-1", "pat-2"));
+
+        Bundle merged = restApiUtil.getAllPages("Patient?_count=2&_getpagesoffset=40&active=true");
+        TestDataProvider.cleanUp();
+
+        assertEquals(2, merged.getEntry().size());
+        verify(restTemplate, times(1)).exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class),
+                any(Class.class));
+    }
+
+    /** An empty first page ends the walk, and the server's reported total is carried through. */
+    @Test
+    void getAllPagesHandlesAnEmptyFirstPage() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(page());
+
+        Bundle merged = restApiUtil.getAllPages("Observation?_count=100");
+        TestDataProvider.cleanUp();
+
+        assertEquals(0, merged.getEntry().size());
+        verify(restTemplate, times(1)).exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class),
+                any(Class.class));
+    }
+
+    /**
+     * A search with no {@code _count} cannot be strided by offset, so it stays a single request rather
+     * than looping. Guards the {@code pageSize <= 0} branch.
+     */
+    @Test
+    void getAllPagesFetchesASinglePageWhenTheUrlCarriesNoCount() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(page("obs-1"));
+
+        Bundle merged = restApiUtil.getAllPages("Observation?subject=Patient/1");
+        TestDataProvider.cleanUp();
+
+        assertEquals(1, merged.getEntry().size());
+        verify(restTemplate, times(1)).exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class),
+                any(Class.class));
+    }
+
+    /**
+     * Paging must not widen a district-scoped read back to cross-partition: the district segment has to
+     * be on the URL of *every* page, not just the first.
+     */
+    @Test
+    void getAllPagesWithDistrictKeepsTheDistrictOnEveryPage() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        stubPagesByOffset(Map.of(
+                0, page("obs-1"),
+                1, page()));
+
+        restApiUtil.getAllPages("Observation?_count=1", "52");
+        TestDataProvider.cleanUp();
+
+        verify(restTemplate).exchange(
+                org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/Observation?_count=1&_getpagesoffset=0"),
+                any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        verify(restTemplate).exchange(
+                org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/Observation?_count=1&_getpagesoffset=1"),
+                any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+    }
+
+    /**
+     * Routes each request to its stubbed page by the {@code _getpagesoffset} in the requested URL, which
+     * is what lets a test assert the walk rather than just the first request.
+     */
+    private void stubPagesByOffset(Map<Integer, ResponseEntity<String>> pagesByOffset) {
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenAnswer(invocation -> {
+                    String url = invocation.getArgument(0);
+                    Matcher matcher = OFFSET_PATTERN.matcher(url);
+                    int offset = matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
+                    return pagesByOffset.getOrDefault(offset, page());
+                });
+    }
+
+    /** A FHIR search-set page holding one Observation per given id, with no reported total. */
+    private static ResponseEntity<String> page(String... ids) {
+        return buildPage(null, ids);
+    }
+
+    /** A FHIR search-set page that also reports {@code total}. */
+    private static ResponseEntity<String> pageWithTotal(int total, String... ids) {
+        return buildPage(total, ids);
+    }
+
+    private static ResponseEntity<String> buildPage(Integer total, String... ids) {
+        StringBuilder json = new StringBuilder("{\"resourceType\":\"Bundle\",\"type\":\"searchset\"");
+        if (total != null) {
+            json.append(",\"total\":").append(total);
+        }
+        json.append(",\"entry\":[");
+        for (int i = 0; i < ids.length; i++) {
+            if (i > 0) {
+                json.append(",");
+            }
+            json.append("{\"resource\":{\"resourceType\":\"Observation\",\"id\":\"").append(ids[i]).append("\"}}");
+        }
+        return new ResponseEntity<>(json.append("]}").toString(), HttpStatus.OK);
+    }
+
+    private static List<String> idsOf(Bundle bundle) {
+        List<String> ids = new ArrayList<>();
+        bundle.getEntry().forEach(entry ->
+                ids.add(entry.getResource().getIdElement().toUnqualifiedVersionless().getValue()));
+        return ids;
+    }
 }

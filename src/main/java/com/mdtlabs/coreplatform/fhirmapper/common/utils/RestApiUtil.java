@@ -1,11 +1,16 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
@@ -70,6 +75,15 @@ public class RestApiUtil {
 
     /** HAPI's literal tenant name for cross-partition search (RequestTenantPartitionInterceptor). */
     private static final String ALL_PARTITIONS_TENANT_NAME = "_ALL";
+
+    /** Query key {@link #getAllPages(String)} strides with, and detects a caller-pinned window by. */
+    private static final String PAGE_OFFSET_KEY = "_getpagesoffset";
+
+    /** Appended form of {@link #PAGE_OFFSET_KEY}, for URLs that already carry query parameters. */
+    private static final String PAGE_OFFSET_PARAM = "&" + PAGE_OFFSET_KEY + "=";
+
+    /** Reads the {@code _count} out of a search URL so it can be reused as the paging stride. */
+    private static final Pattern COUNT_PARAM_PATTERN = Pattern.compile("[?&]_count=(\\d+)");
 
     private static final Logger log = LoggerFactory.getLogger(RestApiUtil.class);
 
@@ -263,6 +277,156 @@ public class RestApiUtil {
             return null;
         }
         return fetchBundle(nextLink.getUrl());
+    }
+
+    /**
+     * <p>
+     * Fetches every page of a FHIR search and returns their union as one {@link Bundle}, so a caller can
+     * consume a complete result set without any single HTTP response having to carry the whole thing.
+     * {@code url} must carry a bounded {@code _count}, which doubles as the paging stride.
+     * </p>
+     * <p>
+     * Paging walks {@code _getpagesoffset} against the original search URL, and deliberately does
+     * <em>not</em> follow the bundle's {@code next} link. HAPI publishes that link as a cursor hung off
+     * the base endpoint — {@code /fhir?_getpages=<uuid>&...}, with no resource path — and fhir-server's
+     * {@code AuthenticationInterceptor} answers that shape with a 401, which is why
+     * {@link #getNextPage(Bundle)} has to screen for a resource segment at all. Following next links
+     * would therefore yield exactly one page against this deployment, silently truncating the result.
+     * Do not "simplify" this back to {@link #getNextPage(Bundle)}.
+     * </p>
+     * <p>
+     * Entries are de-duplicated by versionless id, keeping the first occurrence so page order (and with
+     * it the search's {@code _sort} order) is preserved. De-duplication is load-bearing for searches
+     * carrying {@code _include}/{@code _revinclude}: the offset strides over matched resources only, so
+     * a shared included resource comes back on every page that references it, where a single unpaged
+     * response returned it once. Without this, paging would introduce duplicates that the unpaged query
+     * never produced.
+     * </p>
+     * <p>
+     * Not safe for {@code _history} queries: their entries are distinct versions sharing one versionless
+     * id, and would collapse into a single entry here. Those searches are left unpaged on purpose.
+     * </p>
+     * <p>
+     * Paging stops at the first empty page. It deliberately does <em>not</em> stop on a merely short
+     * page — {@code _count} is a hint, and HAPI can return fewer matches than requested on a page that
+     * is not the last. {@link Constants#FHIR_MAX_SEARCH_PAGES} bounds the loop so a server that never
+     * returns an empty page cannot hold a request thread indefinitely.
+     * </p>
+     *
+     * @param url a bounded FHIR search URL carrying {@code _count}, relative to the FHIR server base
+     * @return a Bundle holding the de-duplicated union of every page's entries
+     */
+    public Bundle getAllPages(String url) {
+        return fetchAllPages(url, this::getBatchRequest);
+    }
+
+    /**
+     * Paged equivalent of {@link #getBatchRequestForCurrentUser(String)} — the same page walk as
+     * {@link #getAllPages(String)}, with every page scoped to the calling user's own district
+     * (UHIS-1885). A call site that was district-scoped before it needed paging must use this rather
+     * than {@link #getAllPages(String)}, which reads cross-partition and would silently widen the
+     * result beyond the caller's district.
+     */
+    public Bundle getAllPagesForCurrentUser(String url) {
+        return fetchAllPages(url, this::getBatchRequestForCurrentUser);
+    }
+
+    /**
+     * Paged equivalent of {@link #getBatchRequest(String, String)} — the same page walk as
+     * {@link #getAllPages(String)}, with every page scoped to {@code districtCode} (UHIS-1885). Falls
+     * back to a cross-partition read per page when {@code districtCode} is blank, exactly as the
+     * unpaged call does.
+     */
+    public Bundle getAllPages(String url, String districtCode) {
+        return fetchAllPages(url, pageUrl -> getBatchRequest(pageUrl, districtCode));
+    }
+
+    /**
+     * The page walk shared by the {@code getAllPages*} variants. {@code pageFetcher} performs one
+     * request, and is what carries the caller's partition scoping through to every page.
+     */
+    private Bundle fetchAllPages(String url, Function<String, Bundle> pageFetcher) {
+        int pageSize = extractPageSize(url);
+        // Nothing to stride by, or the caller already pinned its own window: fetch exactly that page.
+        if (pageSize <= 0 || url.contains(PAGE_OFFSET_KEY)) {
+            Bundle single = pageFetcher.apply(url);
+            return Objects.isNull(single) ? new Bundle() : single;
+        }
+        Bundle merged = new Bundle();
+        Set<String> seenEntryIds = new HashSet<>();
+        int offset = 0;
+        boolean morePages = true;
+        int pagesFetched = 0;
+        while (morePages && pagesFetched < Constants.FHIR_MAX_SEARCH_PAGES) {
+            Bundle page = pageFetcher.apply(url + PAGE_OFFSET_PARAM + offset);
+            pagesFetched++;
+            if (isEmptyPage(page)) {
+                morePages = false;
+            } else {
+                carryTotalFromFirstPage(merged, page, offset);
+                mergeUniqueEntries(merged, page, seenEntryIds);
+                offset += pageSize;
+                morePages = !reportedTotalReached(page, offset);
+            }
+        }
+        if (morePages) {
+            log.warn("[getAllPages] Stopped at the {}-page cap, so this result may be incomplete. url={}",
+                    Constants.FHIR_MAX_SEARCH_PAGES, url);
+        }
+        return merged;
+    }
+
+    /** A missing or entry-less page is the end of the walk. */
+    private boolean isEmptyPage(Bundle page) {
+        return Objects.isNull(page) || page.getEntry().isEmpty();
+    }
+
+    /** Carries the server's reported {@code total} onto the merged bundle, from the first page only. */
+    private void carryTotalFromFirstPage(Bundle merged, Bundle page, int offset) {
+        if (offset == 0 && page.hasTotal()) {
+            merged.setTotal(page.getTotal());
+        }
+    }
+
+    /** Appends the page's entries that have not been seen earlier in this search. */
+    private void mergeUniqueEntries(Bundle merged, Bundle page, Set<String> seenEntryIds) {
+        for (Bundle.BundleEntryComponent entry : page.getEntry()) {
+            if (isFirstOccurrence(entry, seenEntryIds)) {
+                merged.addEntry(entry);
+            }
+        }
+    }
+
+    /**
+     * True once the offset has passed a {@code total} the server reported. The server reports `total`
+     * only when it has fully resolved the search — which in practice means the result fitted in this
+     * page — and omits it once the result set spans pages. So a reported total the offset has already
+     * passed is a reliable end, and skipping the extra "is there more?" request keeps small result sets
+     * at the single GET they used to be.
+     */
+    private boolean reportedTotalReached(Bundle page, int offset) {
+        return page.hasTotal() && offset >= page.getTotal();
+    }
+
+    /**
+     * The {@code _count} carried by {@code url}, which doubles as the paging stride, or -1 when the URL
+     * carries none and therefore cannot be paged by offset.
+     */
+    private int extractPageSize(String url) {
+        Matcher matcher = COUNT_PARAM_PATTERN.matcher(url);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
+    }
+
+    /**
+     * True when {@code entry} has not been seen earlier in this search, recording it as seen. An entry
+     * with no resolvable id counts as new, there being nothing to compare it on.
+     */
+    private boolean isFirstOccurrence(Bundle.BundleEntryComponent entry, Set<String> seenEntryIds) {
+        if (Objects.isNull(entry) || Objects.isNull(entry.getResource())) {
+            return true;
+        }
+        String entryId = entry.getResource().getIdElement().toUnqualifiedVersionless().getValue();
+        return StringUtils.isBlank(entryId) || seenEntryIds.add(entryId);
     }
 
     /**

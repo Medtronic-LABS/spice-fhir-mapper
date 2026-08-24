@@ -318,7 +318,7 @@ public class FhirAssessmentMapper {
         if (includeObservation) {
             url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
         }
-        return restApiUtil.getBatchRequest(url);
+        return restApiUtil.getAllPages(url);
     }
 
     /**
@@ -994,10 +994,10 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(patientReference) && !patientReference.contains(Constants.FHIR_BASE_URL)) {
             Bundle bundle;
             if (type.equals(Constants.TB)) {
-                bundle = restApiUtil.getBatchRequest(
+                bundle = restApiUtil.getAllPages(
                         String.format(Constants.CONDITION_QUERY_FOR_TB, fhirUtils.getIdFromResourceUrl(patientReference), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type));
             } else {
-                bundle = restApiUtil.getBatchRequest(
+                bundle = restApiUtil.getAllPages(
                         String.format(Constants.CONDITION_QUERY, fhirUtils.getIdFromResourceUrl(patientReference), type));
             }
             List<Encounter.DiagnosisComponent> diagnosisList = new ArrayList<>();

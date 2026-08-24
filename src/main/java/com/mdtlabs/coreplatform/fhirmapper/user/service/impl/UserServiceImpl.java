@@ -325,7 +325,7 @@ public class UserServiceImpl implements UserService {
      * {@inheritDoc}
      */
     public void activateDeactivateOrganizations(List<String> orgIds, Boolean isActivate) {
-        Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS,
+        Bundle responseBundle = restApiUtil.getAllPages(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, orgIds)));
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (!Objects.isNull(responseBundle) && !responseBundle.getEntry().isEmpty()) {

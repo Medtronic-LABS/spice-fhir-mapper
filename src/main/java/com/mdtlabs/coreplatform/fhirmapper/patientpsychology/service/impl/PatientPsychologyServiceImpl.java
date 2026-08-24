@@ -129,7 +129,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
                 Constants.RELATED_PERSON.concat(String.valueOf(request.getMemberReference())));
         Bundle bundle = null;
         try {
-            bundle = restApiUtil.getBatchRequest(url);
+            bundle = restApiUtil.getAllPages(url);
         } catch (HttpServerErrorException httpServerErrorException) {
             Logger.logError(httpServerErrorException);
             throw new DataNotFoundException(1035);

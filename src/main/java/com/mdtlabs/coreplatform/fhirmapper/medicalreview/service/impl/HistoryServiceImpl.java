@@ -567,7 +567,7 @@ public class HistoryServiceImpl implements HistoryService {
         List<Map<String, Object>> patientVisits = new ArrayList<>();
 
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
-            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD,
+            Bundle bundle = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_PERIOD,
                     StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                     Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE, Constants.NCD_MEDICAL_REVIEWED));
             if (!bundle.getEntry().isEmpty()) {
@@ -605,7 +605,7 @@ public class HistoryServiceImpl implements HistoryService {
      * @param encounterIds The encounter ids for which the data to be retrieved is given.
      */
     private void getMedicalReviewResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
-        Bundle batchRequest = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
+        Bundle batchRequest = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds)));
         List<Resource> resources = new ArrayList<>();
 
         if (!batchRequest.getEntry().isEmpty()) {
@@ -647,7 +647,7 @@ public class HistoryServiceImpl implements HistoryService {
         List<String> encounterIds = new ArrayList<>();
 
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getPatientVisitId())) {
-            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER,
+            Bundle bundle = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.GET_LATEST_ENCOUNTER_BY_IDENTIFIER,
                     StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, requestDTO.getPatientReference()),
                     Constants.MEDICAL_REVIEW_VISIT_ENCOUNTER_TYPE));
             if (!bundle.getEntry().isEmpty()) {
@@ -714,7 +714,7 @@ public class HistoryServiceImpl implements HistoryService {
      */
     private void getMedicalReviewHistoryResponse(NCDMedicalReviewHistoryDTO response, List<String> encounterIds) {
         if (!encounterIds.isEmpty()) {
-            Bundle batchRequest = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
+            Bundle batchRequest = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, String.join(Constants.COMMA, encounterIds),
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
             if (!batchRequest.getEntry().isEmpty()) {
                 batchRequest.getEntry().forEach(resource -> {

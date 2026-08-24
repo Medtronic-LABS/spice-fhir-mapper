@@ -23,6 +23,7 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -45,6 +46,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
@@ -80,6 +82,24 @@ import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequ
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class NcdMedicalReviewServiceImplTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     @InjectMocks
     private NcdMedicalReviewServiceImpl ncdMedicalReviewService;
@@ -407,7 +427,7 @@ class NcdMedicalReviewServiceImplTest {
     @Test
     void ncdMedicalReviewSummary() {
         //given
-        String batchRequest = "Encounter?_id=3&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=9999999";
+        String batchRequest = "Encounter?_id=3&_revinclude=Observation:encounter&_revinclude=MedicationRequest:encounter&_revinclude=DiagnosticReport:encounter&_count=250";
         MedicalReviewRequestDTO medicalReviewRequestDTO = TestDataProvider.getMedicalReviewRequestDTO();
         medicalReviewRequestDTO.setPatientVisitId(TestConstants.STRING_THREE);
         Patient patient = TestDataProvider.getPatient();
@@ -438,7 +458,7 @@ class NcdMedicalReviewServiceImplTest {
         //when
         when(restApiUtil.getBatchRequest("Encounter?part-of=null&_sort=part-of&status:not=cancelled")).thenReturn(TestDataProvider.getEncounterBundle());
         when(restApiUtil.getBatchRequest(batchRequest)).thenReturn(medicationRequestBundle);
-        when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=9999999")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=250")).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(TestDataProvider.getPrescriptionDTO());
 
         //then

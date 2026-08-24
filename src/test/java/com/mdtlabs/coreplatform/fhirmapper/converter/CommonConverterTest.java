@@ -27,6 +27,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,6 +40,7 @@ import org.mockito.quality.Strictness;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -60,6 +62,24 @@ import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class CommonConverterTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     @Spy
     FhirUtils fhirUtils = new FhirUtils(FhirContext.forR4());

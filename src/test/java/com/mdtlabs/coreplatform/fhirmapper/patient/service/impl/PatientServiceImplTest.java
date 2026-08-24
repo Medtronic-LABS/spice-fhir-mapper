@@ -78,6 +78,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -151,6 +152,24 @@ import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitServ
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PatientServiceImplTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     /** Days since the last NCD review that place a member squarely inside the OVERDUE bucket. */
     private static final int DEFAULT_LAST_REVIEW_DAYS_AGO = 30;
@@ -247,7 +266,7 @@ class PatientServiceImplTest {
         String encounterTypeFilter = "&_has:Encounter:subject:identifier=nullencounter-type|enrollment,nullencounter-type|NCD";
         String listBaseUrl = "Patient?_count=10&_getpagesoffset=0&active=true&_sort=-_lastUpdated&identifier=nullunion-id|1L"
                 + encounterTypeFilter;
-        String countBaseUrl = "Patient?_count=99999&active=true&identifier=nullunion-id|1L" + encounterTypeFilter;
+        String countBaseUrl = "Patient?_count=500&active=true&identifier=nullunion-id|1L" + encounterTypeFilter;
 
         //when
         when(restApiUtil.getBatchRequest(listBaseUrl + "&name:contains=malaria")).thenReturn(bundle);
@@ -1810,8 +1829,8 @@ class PatientServiceImplTest {
         when(restApiUtil.getBatchRequest("RelatedPerson?active=true&_id=2&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link")).thenReturn(bundle);
         when((restApiUtil.getBatchRequest("Observation?identifier=nullobservation-type|vitalsigns&performer=RelatedPerson/2&_sort=-_lastUpdated&_count=1&_include=Observation:derived-from&_include=Observation:subject"))).thenReturn(vitalResponsBundle);
         when(searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO , requestDTO.getType())).thenReturn(patientDetailsDTO);
-        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/2&verification-status:code=confirmed&_count=9999")).thenReturn(vitalResponsBundle);
-        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=9999")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/2&verification-status:code=confirmed&_count=500")).thenReturn(vitalResponsBundle);
+        when(restApiUtil.getBatchRequest("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=500")).thenReturn(bundle);
 
         PatientDetailsDTO response = patientService.searchPatientDetails(requestDTO);
         Assertions.assertNotNull(response);
@@ -2025,7 +2044,7 @@ class PatientServiceImplTest {
         String serviceRequestId = TestConstants.TWO_STR;
         String type = TestConstants.DIAGNOSIS_TYPE;
         String assessmentType = TestConstants.ASSESSMENT;
-        String url = "ServiceRequest?_count=9999&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
+        String url = "ServiceRequest?_count=500&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
                 "ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=" +
                 "Provenance:target&identifier:not=nullpatient-status|Recovered&_id=ServiceRequest/2&requisition=nullticket-type|malaria";
         Bundle bundle = new Bundle();
@@ -2058,7 +2077,7 @@ class PatientServiceImplTest {
         String serviceRequestId = TestConstants.TWO_STR;
         String type = TestConstants.DIAGNOSIS_TYPE;
         String assessmentType = TestConstants.ASSESSMENT;
-        String url = "ServiceRequest?_count=9999&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
+        String url = "ServiceRequest?_count=500&_sort=-_id&subject=Patient/2&_include=ServiceRequest:requester&_include=" +
                 "ServiceRequest:performer&_include=ServiceRequest:encounter&_include=ServiceRequest:subject&_revinclude=" +
                 "Provenance:target&identifier:not=nullpatient-status|Recovered&_id=ServiceRequest/2&requisition=nullticket-type|malaria";
         Bundle bundle = new Bundle();
@@ -2375,7 +2394,7 @@ class PatientServiceImplTest {
                 return encounterBundle;
             }
             if (url.startsWith("Observation?encounter=")) {
-                // Matches batched URL Observation?encounter=Encounter/enc-1&_count=9999 (or comma-separated ids).
+                // Matches batched URL Observation?encounter=Encounter/enc-1&_count=500 (or comma-separated ids).
                 return observationBundle;
             }
             return new Bundle();
@@ -2882,7 +2901,7 @@ class PatientServiceImplTest {
         //when
         when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=null")).thenReturn(bundle);
         when(restApiUtil.getPatientById("nullPatient/Patient/urn:uuid:null")).thenReturn(patient);
-        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/Patient/urn:uuid:null&verification-status:code=confirmed&_count=9999")).thenReturn(conditionBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/Patient/urn:uuid:null&verification-status:code=confirmed&_count=500")).thenReturn(conditionBundle);
         when(restApiUtil.getBatchRequestForCurrentUser("Condition?subject=Patient/Patient/urn:uuid:null&identifier=Hypertension,Diabetes,Substance Disorder,Mental Health Status")).thenReturn(conditionBundle);
         when(encounterConverter.createEncounter((Patient) any(), any(), any(), any(), any())).thenReturn(encounter);
         when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/null&_sort=-date&_count=1")).thenReturn(TestDataProvider.getObservationBundle());
@@ -8508,7 +8527,7 @@ class PatientServiceImplTest {
             relatedPersonBundle.addEntry().setResource(patient);
         }
         when(restApiUtil.getBatchRequest(eq(String.format(Constants.SEARCH_RELATED_PERSON_BATCH,
-                String.join(Constants.COMMA, batchedIds))), any())).thenReturn(relatedPersonBundle);
+                String.join(Constants.COMMA, batchedIds), batchedIds.size())), any())).thenReturn(relatedPersonBundle);
 
         // updateTBContactTracingStatus reads one member at a time; an empty bundle is enough, since the
         // assertions only care whether the read happened.

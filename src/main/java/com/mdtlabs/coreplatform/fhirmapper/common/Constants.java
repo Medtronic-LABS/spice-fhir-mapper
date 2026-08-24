@@ -806,9 +806,48 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ENCOUNTER_PARAM = "encounter=%s";
     public static final String COMPONENT_CODE_TEXT_PARAM = "component-code:text=%s";
 
+    /**
+     * Page size for flat FHIR searches whose full result set is assembled by
+     * {@code RestApiUtil#getAllPages}, bounding how much any one response has to carry.
+     * <p>
+     * Sized from measurement, not intuition. Walking a 1024-record result set on the local stack cost
+     * roughly a constant 1.0-1.2 s <em>per request</em> whatever the page size — the cost sits in query
+     * setup and {@code _include} resolution, not in the number of rows returned — so total latency
+     * tracks the page <em>count</em>:
+     * <pre>
+     *   _count=25  -> 41 requests, 41.6 s      _count=250 -> 5 requests, 6.0 s
+     *   _count=100 -> 11 requests, 11.9 s      _count=500 -> 3 requests, 3.6 s
+     * </pre>
+     * Small pages therefore buy a tighter bound at a steep and roughly linear latency cost. 500 keeps
+     * the walk to a few seconds on the worst patient in the data set while still capping a response at
+     * a small fraction of an unbounded fetch. Re-measure before changing it.
+     */
+    public static final int FHIR_SEARCH_PAGE_SIZE = 500;
+    /**
+     * Page size for searches carrying {@code _include}/{@code _revinclude}. Lower than
+     * {@link #FHIR_SEARCH_PAGE_SIZE} because {@code _count} bounds only the <em>matched</em> resources:
+     * a page of N encounters also carries every observation revincluded against them, so what goes on
+     * the wire is N x the per-encounter fan-out rather than N. Kept well above the round-trip cliff
+     * documented above — a fan-out query paged at 25 tripled the endpoint's response time.
+     */
+    public static final int FHIR_INCLUDE_SEARCH_PAGE_SIZE = 250;
+    /**
+     * Safety cap on the number of pages walked by one {@code getAllPages} call. A runaway-loop
+     * backstop, not an expected ceiling — reaching it means the server never reported exhaustion, so it
+     * is logged and the partial result returned rather than holding the request thread indefinitely.
+     */
+    public static final int FHIR_MAX_SEARCH_PAGES = 200;
+
+    /** Newest-first ordering by resource id, shared by the searches that page with a bounded _count. */
+    public static final String SORT_BY_ID_DESC = "&_sort=-_id";
+
     public static final String PATIENT_LIST_PARAMS = "Patient?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
-    public static final String PATIENT_TOTAL_PARAMS = "Patient?_count=99999&active=true";
-    public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?_count=99999&active=true";
+    // Qualified reference: PATIENT_ACTIVE_STATUS is declared further down, and a simple name would be
+    // an illegal forward reference in a field initializer.
+    public static final String PATIENT_TOTAL_PARAMS =
+            "Patient?_count=" + FHIR_SEARCH_PAGE_SIZE + Constants.PATIENT_ACTIVE_STATUS;
+    /** Base for the RelatedPerson total-count search; callers append {@link #TOTAL_COUNT_PARAM}. */
+    public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?active=true";
     public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";
     public static final String ENCOUNTER_TYPE_COUNT = "Encounter?identifier=%s|%s&participant=%s&date=ge%s&date=le%s&_summary=count";
     // Excludes each patient's first-ever NCD medical review (ncd-is-initial-review=false) so the
@@ -867,7 +906,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SEARCH_VITAL_SIGNS = "Observation?_id=%s&_include=Observation:derived-from&_include=Observation:subject";
     public static final String SEARCH_RELATED_PERSON_VITAL_SIGNS = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
     public static final String SEARCH_RELATED_PERSON = "RelatedPerson?active=true&_id=%s&_sort=-_lastUpdated&_count=1&_revinclude=Patient:link";
-    public static final String SEARCH_RELATED_PERSON_BATCH = "RelatedPerson?active=true&_id=%s&_count=999&_revinclude=Patient:link";
+    public static final String SEARCH_RELATED_PERSON_BATCH = "RelatedPerson?active=true&_id=%s&_count=%s&_revinclude=Patient:link";
     public static final String SEARCH_RELATED_PERSONS = "RelatedPerson?identifier=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NAME = "RelatedPerson?name:contains=%s&_sort=-_lastUpdated&_count=%s&_getpagesoffset=%s";
     public static final String SEARCH_RELATED_PERSON_DETAILS_NO = "RelatedPerson?phone-search=%s&_sort=-_lastUpdated&&_count=%s&_getpagesoffset=%s";
@@ -886,8 +925,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "&status=preliminary";
     public static final String PATIENT_BMI_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String UPDATE_ENCOUNTER_PARAMS = "Encounter?identifier=%s|%s&status=in-progress&subject=%s";
-    public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=9999&_sort=-_id&subject=%s";
-    public static final String SERVICE_REQUEST_PERFORMER_QUERY = "ServiceRequest?_count=9999&_sort=-_id&performer=%s";
+    public static final String SERVICE_REQUEST_QUERY = "ServiceRequest?_count=" + FHIR_SEARCH_PAGE_SIZE + "&_sort=-_id&subject=%s";
+    public static final String SERVICE_REQUEST_PERFORMER_QUERY = "ServiceRequest?_count=" + FHIR_SEARCH_PAGE_SIZE + "&_sort=-_id&performer=%s";
     public static final String SERVICE_REQUEST_QUERY_PERFORMER = "ServiceRequest?_sort=-_id&performer=%s&priority=urgent";
     public static final String SERVICE_REQUEST_STATUS_NOT_COMPLETE_QUERY = "&status=on-hold,active";
     public static final String SERVICE_REQUEST_STATUS_ENCOUNTER_TYPE_QUERY = "&identifier=%s|%s";
@@ -923,7 +962,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_COVERAGE = "Coverage?beneficiary=Patient/%s";
     public static final String GET_PATIENT_APPOINTMENT = "Appointment?actor=RelatedPerson/%s&identifier=%s|%s&_sort=-_lastUpdated";
     public static final String GET_MEDICAL_REVIEW_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&identifier=%s|%s&_sort=-_lastUpdated";
-    public static final String GET_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&_sort=-_lastUpdated&_count=9999";
+    public static final String GET_APPOINTMENTS_BY_ACTORS = "Appointment?actor=%s&_sort=-_lastUpdated&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String GET_LATEST_OBSERVATION = "Observation?code:text=%s&performer=%s&_sort=-date&_count=1";
     public static final String GET_LATEST_ENCOUNTER = "Encounter?_sort=-_lastUpdated&identifier=%s|%s&subject=%s&_count=1";
     public static final String GET_LATEST_MEDICAL_REVIEW_VISIT = "Encounter?participant=RelatedPerson/%s&identifier=%s|%s&_sort=-date&_count=1";
@@ -943,7 +982,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_MEDICAL_DISPENSE_ENCOUNTER_BY_PATIENT = "MedicationDispense?subject=%s" +
             "&_sort=-whenhandedover&_include=MedicationDispense:context&_count=1";
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
-    public static final String GET_PATIENTS_BY_IDENTIFIERS = "Patient?_count=9999&identifier=%s";
+    public static final String GET_PATIENTS_BY_IDENTIFIERS = "Patient?_count=" + FHIR_SEARCH_PAGE_SIZE + PATIENT_IDENTIFIER;
     public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
     public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
     public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
@@ -964,28 +1003,28 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String IDNTIFIER_WHERE = "&identifier=%s|%s";
     public static final String PRIORITY_QUERY_PARAMS = "&priority=%s";
     public static final String IDENTIFIER_NOT = "&identifier:not=%s|%s";
-    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=9999" +
+    public static final String REV_INCLUDE_ENCOUNTER_OBSERVATION = "&_revinclude=Observation:encounter&_count=" + FHIR_INCLUDE_SEARCH_PAGE_SIZE + "" +
             "&_include=Encounter:diagnosis&_include=Encounter:subject";
     public static final String GET_LOCATION_PARAMS = "Location?_id=%s&_count=%s";
     public static final String HOUSEHOLD_MEMBER_LIST = "RelatedPerson?_id=%s&_count=%s";
     public static final String DEVICE_LIST = "Device?_id=%s&_count=%s";
     public static final String PRACTIIONER_PARAMS = "Practitioner?_id=%s";
-    public static final String ORGANIZATION_PARAMS = "Organization?_id=%s&_count=9999";
+    public static final String ORGANIZATION_PARAMS = "Organization?_id=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String COVERAGE_BY_PATIENT_PARAMS = "Coverage?patient=%s";
     public static final String PATIENT_VITAL_OBSERVATION_LIST_PARAMS = "Observation?identifier=%s|%s&performer=%s" +
-            "&status=preliminary&_count=9999";
+            "&status=preliminary&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Encounter search scoped to a set of RMNCH encounter-type identifier tokens (comma-OR'd
      * {@code system|value} pairs) and a comma-separated {@code participant=RelatedPerson/a,...} list.
      */
-    public static final String RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS = "Encounter?identifier=%s&participant=%s&_count=9999";
+    public static final String RMNCH_ENCOUNTER_QUERY_BY_PARTICIPANTS = "Encounter?identifier=%s&participant=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * PatientVitalInformation observations scoped to specific encounters (so only RMNCH-encounter vitals
      * are returned, excluding NCD/registration vitals that share the same generic observation-type tag).
      */
     public static final String PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS =
-            "Observation?identifier=%s|%s&status=preliminary&encounter=%s&_count=9999";
-    public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=9999";
+            "Observation?identifier=%s|%s&status=preliminary&encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+    public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s&_count=%s";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +
             "&requisition=%s|%s&performer=%s";
@@ -994,25 +1033,25 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
     public static final String GET_PRESCRIPTION_BY_PATIENT_AND_ENCOUNTER = "MedicationRequest?subject=%s&_sort" +
             "=authoredon";
-    public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=9999&_sort=-_id";
-    public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=9999&_sort=-_id";
-    public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=9999&_sort=-_id";
-    public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=9999&_sort=-_id";
+    public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;
+    public static final String ACTIVE_PRESCRIPTION_LIST_USING_RELATED_PERSON = "MedicationRequest?requester=%s&status=active,completed&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;
+    public static final String PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;
+    public static final String INVESTIGATION_LIST_PARAMS = "DiagnosticReport?identifier=%s|&subject=%s&status=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;
     public static final String PROJECTION_PARAMS = "_elements=%s";
     public static final String PRESCRIPTION_LIST_PARAMS_WITH_COUNT = "MedicationRequest?subject=%s&status=%s&_count" +
             "=%s&_sort=-authoredon";
     public static final String PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS = "MedicationRequest?subject=%s&_count=%s&_sort=-authoredon";
     public static final String GET_PRESCRIPTION_PARAMS = "MedicationRequest?_id=%s";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER = "Condition?subject=Patient/%s" +
-            "&verification-status:code=confirmed&identifier=%s&_count=9999";
+            "&verification-status:code=confirmed&identifier=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String CONDITION_QUERY_VERIFICATION_STATUS = "Condition?subject=Patient/%s" +
-            "&verification-status:code=confirmed&_count=9999";
+            "&verification-status:code=confirmed&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String PROVISIONAL_DIAGNOSIS_QUERY = "Condition?asserter=RelatedPerson/%s" +
-            "&verification-status:text=provisional&_count=9999";
+            "&verification-status:text=provisional&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String DIAGNOSTIC_REPORT_QUERY = "DiagnosticReport?_id=%s";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_ENCOUNTER = "DiagnosticReport?encounter=%s&status:not=cancelled";
     public static final String DIAGNOSTIC_REPORT_QUERY_WITH_STATUS = "DiagnosticReport?identifier=%s|&subject=Patient" +
-            "/%s&status=%s&_count=9999&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport" +
+            "/%s&status=%s&_count=" + FHIR_INCLUDE_SEARCH_PAGE_SIZE + "&_include=DiagnosticReport:results-interpreter&_include=DiagnosticReport" +
             ":performer&_include=DiagnosticReport:result&_sort=-issued";
     public static final String OBSERVATION_QUERY_WITH_ID = "Observation?_id=%s";
     public static final String KEY_ENCOUNTER_ID = "encounterId";
@@ -1037,30 +1076,30 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     /**
      * Comma-separated Encounter/{id} values (OR). Used to batch-fetch observations for many encounters in one request.
      */
-    public static final String GET_OBSERVATION_BY_ENCOUNTER_REFS = "Observation?encounter=%s&_count=9999";
+    public static final String GET_OBSERVATION_BY_ENCOUNTER_REFS = "Observation?encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Comma-separated Encounter/{id} values (OR). Used to batch-fetch Immunization resources for
      * many encounters in one request (assessment-history CHILD_IMMUNIZATION detail enrichment).
      */
-    public static final String GET_IMMUNIZATION_BY_ENCOUNTER_REFS = "Immunization?encounter=%s&_count=9999";
+    public static final String GET_IMMUNIZATION_BY_ENCOUNTER_REFS = "Immunization?encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Comma-separated identifier tokens (OR) plus comma-separated Encounter/{id} refs.
      * Used to fetch only referral-facility-related observations instead of all encounter observations.
      */
     public static final String GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS =
-            "Observation?identifier=%s&encounter=%s&_count=9999";
+            "Observation?identifier=%s&encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Comma-separated Patient/{id} values (OR). Used to batch-fetch health-history/confirm-diagnosis
      * Conditions for many patients in one request (enrollment entries in member assessment history).
      */
-    public static final String GET_CONDITIONS_BY_PATIENT_REFS = "Condition?subject=%s&_count=9999";
+    public static final String GET_CONDITIONS_BY_PATIENT_REFS = "Condition?subject=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Batch-fetch active Diabetes/Hypertension patient-diagnosis-status Conditions
      * (written by confirm-diagnosis/update) for tele-support follow-up filters.
      * subject = comma-separated Patient/{id}; identifier values = Diabetes,Hypertension.
      */
     public static final String GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS =
-            "Condition?subject=%s&identifier=%s,%s&clinical-status=active&_count=9999";
+            "Condition?subject=%s&identifier=%s,%s&clinical-status=active&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     /**
      * Batch-fetch latest assessment CVD Observations for tele-support follow-up filters.
      * identifier = bloodPressure / cvdRiskScore / cvdRiskLevel tokens; performer = RelatedPerson refs.
@@ -1071,9 +1110,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final int REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE = 25;
 
     public static final String GET_PRESCRIPTION_VISIT_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s";
-    public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
-    public static final String GET_INVESTIGATION_ASC_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s&_count=9999";
-    public static final String GET_INVESTIGATION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=9999";
+    public static final String GET_PRESCRIPTION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+    public static final String GET_INVESTIGATION_ASC_ENCOUNTER_QUERY = "Encounter?_sort=date&subject=Patient/%s&identifier=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+    public static final String GET_INVESTIGATION_ENCOUNTER_QUERY = "Encounter?_sort=-date&subject=Patient/%s&identifier=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String MEDICATION_REQUEST_HISTORY = "MedicationRequest/%s/_history?_count=9999";
     public static final String INVESTIGATION_HISTORY = "DiagnosticReport/%s/_history?_count=9999";
     public static final String FHIR_RESOURCE_ENCOUNTER = "Encounter";
@@ -1084,7 +1123,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "=RelatedPerson/%s&_sort=-date&_count=1";
     public static final String GET_PSYCHOLOGY_NOTES_BY_USER_AND_RELATED_PERSON_ID = "Provenance?agent=Practitioner/%s" +
             "&_include=Provenance:target:Observation&target:Observation.performer=RelatedPerson/%s&target:Observation.identifier=%s";
-    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer&_count=99999";
+    public static final String GET_PSYCHOLOGY_BY_IDENTIFIER_TYPE_AND_RELATED_PERSON_ID = "Observation?identifier=%s,%s&performer=%s&_include=Observation:performer&_count=" + FHIR_INCLUDE_SEARCH_PAGE_SIZE + "";
     public static final String GET_OBSERVATION_BY_DERIVED_FROM = "Observation?derived-from=%s";
     public static final String GET_PRACTITIONER_BY_OBSERVATION_ID = "Provenance?target=Observation/%s&_include=Provenance:agent";
     public static final String GET_OBSERVATION_BY_IDENTIFIER = "Observation?status=%s&identifier=%s&subject=%s";
@@ -1131,10 +1170,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_STATUS_CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=%s";
     public static final String PATIENT_CONDITION_QUERY = "Condition?subject=Patient/%s";
     public static final String PREGNANCY_CONDITION_QUERY = "Condition?identifier=%s&asserter=RelatedPerson/%s";
-    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=9999";
-    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=%s,%s,%s&identifier=%s&clinical-status:code=active&_count=9999";
+    public static final String CONDITION_QUERY = "Condition?subject=Patient/%s&identifier=diagnosis&identifier=%s&clinical-status:code=active&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+    public static final String CONDITION_QUERY_FOR_TB = "Condition?subject=Patient/%s&identifier=%s,%s,%s&identifier=%s&clinical-status:code=active&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String CONDITION_QUERY_WITHOUT_TYPE = "Condition?subject=Patient/%s&identifier=diagnosis" +
-            "&clinical-status:code=active&_count=9999";
+            "&clinical-status:code=active&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
 
     public static final String LATEST_VITAL_OBSERVATION = "Observation?identifier=%s|%s&performer=RelatedPerson/%s&_sort=-_lastUpdated&_count=1";
     public static final String PRESCRIBED = "Prescribed";
@@ -1522,13 +1561,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LAST_UPDATED_LT_PARAM = "&_lastUpdated=lt%s&_sort=-_lastUpdated&_revinclude=Patient:link";
 
     //Medical review history
-    public static final String GET_LATEST_ENCOUNTER_BY_PERIOD = "Encounter?subject=%s&identifier=%s&identifier=%s&_sort=date&_count=999999999";
-    public static final String GET_LATEST_ENCOUNTER_BY_IDENTIFIER = "Encounter?subject=%s&identifier=%s&_sort=-date&_count=99999999";
+    public static final String GET_LATEST_ENCOUNTER_BY_PERIOD = "Encounter?subject=%s&identifier=%s&identifier=%s&_sort=date&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+    public static final String GET_LATEST_ENCOUNTER_BY_IDENTIFIER = "Encounter?subject=%s&identifier=%s&_sort=-date&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String GET_ENCOUNTER_BY_PART_OF = "Encounter?part-of=%s&_sort=part-of&status:not=cancelled";
     public static final String NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL = "part-of=%s&identifier=%s|%s&status:not=cancelled";
     public static final String GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT = "Encounter?" + NCD_MEDICAL_REVIEW_ENCOUNTER_MATCH_URL;
-    public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=9999999";
-    public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=9999999";
+    public static final String OBSERVATION_REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=Observation:encounter&_count=" + FHIR_INCLUDE_SEARCH_PAGE_SIZE + "";
+    public static final String REV_INCLUDE_ENCOUNTER_IDS = GET_ENCOUNTER_ID + "&_revinclude=%s:encounter&_revinclude=%s:encounter&_revinclude=%s:encounter&_count=" + FHIR_INCLUDE_SEARCH_PAGE_SIZE + "";
     public static final String USER_PRACTIONER = "Practitioner/";
     public static final String RELATED_PERSON_QUERY_ID = "RelatedPerson?_id=%s";
     public static final String PATIENT_IDS = "patientIds";
@@ -1598,7 +1637,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=Patient" +
             "/%s&status=%s&_count=%s&_include=DiagnosticReport:result&_sort=-issued";
-    public static final String TB_INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=%s&status=%s&_count=9999&_sort=-_id";
+    public static final String TB_INVESTIGATION_LIST = "DiagnosticReport?identifier=%s|%s&subject=%s&status=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;
 
     public static final String GENE_XPERT_MTB = "MTB";
     public static final String POSITIVE = "+";

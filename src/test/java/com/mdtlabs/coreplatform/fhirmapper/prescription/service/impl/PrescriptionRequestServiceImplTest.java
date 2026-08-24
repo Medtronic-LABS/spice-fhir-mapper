@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service.impl;
 
+import static org.mockito.Mockito.lenient;
+
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -20,6 +22,7 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -70,6 +73,24 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class PrescriptionRequestServiceImplTest {
+
+    /**
+     * Production code that needs a complete result set calls a {@code getAllPages*} variant, which
+     * pages the same FHIR search rather than issuing a different one. Delegating each variant to its
+     * unpaged counterpart keeps every URL stub in this class meaningful without having to write it
+     * twice, and preserves the district scoping the unpaged call had. Paging itself is covered by
+     * {@code RestApiUtilTest}.
+     */
+    @BeforeEach
+    void stubPagedFhirFetch() {
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPages(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
+        lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
+                        invocation.getArgument(1)))
+                .when(restApiUtil).getAllPages(anyString(), any());
+    }
 
     @InjectMocks
     private PrescriptionRequestServiceImpl prescriptionRequestService;
@@ -1095,9 +1116,9 @@ class PrescriptionRequestServiceImplTest {
 
         // when
         when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
-                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE))).thenReturn(bundleWithoutStatus);
+                requestDTO.getPatientReference(), Constants.FHIR_SEARCH_PAGE_SIZE))).thenReturn(bundleWithoutStatus);
         when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
-                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE))).thenReturn(prescriptionBundle);
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.FHIR_SEARCH_PAGE_SIZE))).thenReturn(prescriptionBundle);
         when(fhirMapper.mapPrescriptionDTO(any(MedicationRequest.class)))
                 .thenReturn(prescriptionDTO1)
                 .thenReturn(prescriptionDTO2);
@@ -1114,9 +1135,9 @@ class PrescriptionRequestServiceImplTest {
 
         // Verify the interactions
         verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
-                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
+                requestDTO.getPatientReference(), Constants.FHIR_SEARCH_PAGE_SIZE));
         verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
-                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.FHIR_SEARCH_PAGE_SIZE));
         verify(fhirMapper, times(2)).mapPrescriptionDTO(any(MedicationRequest.class));
     }
 
@@ -1141,9 +1162,9 @@ class PrescriptionRequestServiceImplTest {
 
         // Verify the interactions
         verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITHOUT_STATUS,
-                requestDTO.getPatientReference(), Constants.NINE_NINE_NINE_NINE));
+                requestDTO.getPatientReference(), Constants.FHIR_SEARCH_PAGE_SIZE));
         verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.PRESCRIPTION_LIST_PARAMS_WITH_COUNT,
-                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.NINE_NINE_NINE_NINE));
+                requestDTO.getPatientReference(), Constants.ACTIVE, Constants.FHIR_SEARCH_PAGE_SIZE));
     }
 
     @Test

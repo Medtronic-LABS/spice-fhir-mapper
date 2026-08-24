@@ -265,7 +265,7 @@ public class FhirUtils {
                           Bundle bundle,
                           ProvenanceDTO provenance) {
         if (!Objects.isNull(provenance)) {
-            setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
+            setCreatedBy(url, bundle, provenance, verb);
         }
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
@@ -289,7 +289,7 @@ public class FhirUtils {
                                  Bundle bundle,
                                  ProvenanceDTO provenance) {
         String url = resource.getResourceType().toString().concat(Constants.FORWARD_SLASH).concat(id);
-        setCreatedBy(url, bundle, provenance, verb, resource.getMeta().getVersionId());
+        setCreatedBy(url, bundle, provenance, verb);
         bundle.addEntry().setFullUrl(fullUrl).setResource(resource).getRequest().setMethod(verb).setUrl(url);
     }
 
@@ -326,7 +326,7 @@ public class FhirUtils {
      * @param verb              The HTTP verb (e.g., POST, PUT) indicating the action performed on the resource.
      *                          Retained for call-site signature stability; no longer recorded (UHIS-2091).
      */
-    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb, String versionId) {
+    public void setCreatedBy(String url, Bundle bundle, ProvenanceDTO provenanceDetails, Bundle.HTTPVerb verb) {
         String organizationReference = StringUtil.concatString(String.valueOf(ResourceType.Organization),
                 Constants.FORWARD_SLASH, provenanceDetails.getOrganizationId());
         String practitionerReference = StringUtil.concatString(String.valueOf(ResourceType.Practitioner),

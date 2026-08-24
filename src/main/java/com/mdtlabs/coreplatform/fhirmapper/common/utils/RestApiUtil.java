@@ -227,6 +227,15 @@ public class RestApiUtil {
      * that's always scoped to the caller's own practitioner id (e.g. {@code participant=Practitioner/{self}})
      * is a self-lookup like any other and should use this method.
      * </p>
+     * <p>
+     * The JOB_USER account (the shared identity behind the async offline-sync consumer) is
+     * normalized by {@code JobUserDistrictOverrideFilter} before this method ever runs: that filter
+     * either overrides {@code districtCode} to the real target user's own district (when the
+     * request carries the target user's id) or explicitly clears it, so JOB_USER's own login
+     * record's district can never leak through here as a stand-in for a real user's district. This
+     * method itself stays agnostic of JOB_USER - it just trusts whatever {@code districtCode} is on
+     * the context by the time it runs.
+     * </p>
      */
     public Bundle getBatchRequestForCurrentUser(String url) {
         UserContextDTO userDto = UserContextHolder.getUserDto();

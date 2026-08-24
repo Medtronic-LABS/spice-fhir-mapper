@@ -237,4 +237,29 @@ public class RestApiUtilTest {
         }
     }
 
+    @Test
+    void getBatchRequestForCurrentUser_jobUserWithDistrictCodeAlreadySet_trustsItLikeAnyOtherUser() {
+        // This method itself is agnostic of JOB_USER - JobUserDistrictOverrideFilter is the one
+        // place responsible for deciding whether JOB_USER's districtCode is trustworthy (the real
+        // target user's own district, or explicitly cleared) *before* this method ever runs. By
+        // the time it's here, a non-blank value must be trusted the same as any real user's.
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("27");
+        userDto.setIsJobUser(true);
+        UserContextHolder.setUserDto(userDto);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+            Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
+            assertNotNull(response);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/27/Observation?_count=1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
+    }
+
 }

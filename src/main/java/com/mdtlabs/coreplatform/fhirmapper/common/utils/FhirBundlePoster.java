@@ -11,7 +11,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirPartitionConstants;
@@ -29,11 +31,21 @@ import lombok.RequiredArgsConstructor;
  * (UHIS-1882/UHIS-1883).
  * </p>
  * <p>
- * The organization id used to resolve the district is read off the bundle's own
- * {@link Provenance} entry (added by {@link FhirUtils#setBundle}/{@code setCreatedBy}), not
- * passed in by callers - every existing write call site already stamps Provenance, so callers
- * only need to swap their {@code restApiUtil.postBatchRequest(...)} call for
- * {@code fhirBundlePoster.post(bundle)}.
+ * Every role works within exactly one district, so the district partition is resolved from the
+ * acting user's own ambient {@link UserContextDTO#getDistrictCode()} (server-resolved once at
+ * login from the user's own villages/health-facilities - see auth-service's
+ * {@code AuthenticationSuccess.resolveDistrictCode}) whenever that's available, in preference to
+ * the bundle's own embedded {@link Provenance} organization reference (added by
+ * {@link FhirUtils#setBundle}/{@code setCreatedBy}) - the latter is client-supplied in the
+ * request JSON in nearly every flow and so is no longer trusted as the primary source once a
+ * server-side ambient value exists. The organization-based resolution remains as a fallback for
+ * the one case with no ambient context: the RabbitMQ async offline-sync consumer runs as the
+ * shared JOB_USER account. {@code JobUserDistrictOverrideFilter} normalizes JOB_USER's district
+ * before any of this class's methods run - overriding it to the real target user's own district
+ * when known (via {@code X-Spice-User-Id}), or explicitly clearing it otherwise - so this class
+ * itself stays agnostic of JOB_USER, and the organization-based fallback below only actually
+ * engages for genuinely-unresolved cases, exactly as it already did before JOB_USER existed as a
+ * caller at all.
  * </p>
  */
 @Component
@@ -65,7 +77,8 @@ public class FhirBundlePoster {
         if (!partitionModeEnabled) {
             return null;
         }
-        return resolveDistrictCode(getOrganizationId(bundle));
+        String ambientDistrictCode = ambientDistrictCode();
+        return StringUtil.isNotBlank(ambientDistrictCode) ? ambientDistrictCode : resolveDistrictCode(getOrganizationId(bundle));
     }
 
     /**
@@ -77,10 +90,26 @@ public class FhirBundlePoster {
      * district as "use the unscoped default".
      */
     public String resolveDistrictCode(String organizationId) {
-        if (!partitionModeEnabled || Objects.isNull(organizationId)) {
+        if (!partitionModeEnabled) {
             return null;
         }
-        return districtPartitionResolver.resolveDistrictCode(organizationId);
+        String ambientDistrictCode = ambientDistrictCode();
+        if (StringUtil.isNotBlank(ambientDistrictCode)) {
+            return ambientDistrictCode;
+        }
+        return Objects.isNull(organizationId) ? null : districtPartitionResolver.resolveDistrictCode(organizationId);
+    }
+
+    /**
+     * The acting user's own district, resolved once at login (see the class javadoc) - {@code null}
+     * when there is none. For JOB_USER, {@code JobUserDistrictOverrideFilter} has already
+     * normalized this value before this method ever runs (see the class javadoc), so this method
+     * itself doesn't need to know anything about JOB_USER - it just trusts whatever is on the
+     * context by the time it runs.
+     */
+    private String ambientDistrictCode() {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        return Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
     }
 
     private String partitionedBaseUrl(Bundle bundle) {
@@ -102,7 +131,10 @@ public class FhirBundlePoster {
                     "FHIR bundle mixes master-data and clinical resource types; it cannot be assigned a single partition - split into separate bundles before posting");
         }
         if (hasClinical) {
-            String districtCode = districtPartitionResolver.resolveDistrictCode(getOrganizationId(bundle));
+            String ambientDistrictCode = ambientDistrictCode();
+            String districtCode = StringUtil.isNotBlank(ambientDistrictCode)
+                    ? ambientDistrictCode
+                    : districtPartitionResolver.resolveDistrictCode(getOrganizationId(bundle));
             return StringUtil.concatString(baseUrlWithoutTrailingSlash(), Constants.FORWARD_SLASH, districtCode);
         }
         return StringUtil.concatString(baseUrlWithoutTrailingSlash(), Constants.FORWARD_SLASH, FhirPartitionConstants.DEFAULT_PARTITION);

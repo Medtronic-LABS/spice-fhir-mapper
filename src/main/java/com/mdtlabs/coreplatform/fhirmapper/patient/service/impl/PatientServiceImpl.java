@@ -1556,10 +1556,12 @@ public class PatientServiceImpl implements PatientService {
      * @return Bundle Object
      */
     public Bundle getPatientDetailsByPatientReference(String id, Boolean showActive) {
+        // District-scoped to the acting user's own ambient district: every caller looks up a
+        // specific patient within its own request flow, not a cross-user search.
         if (Boolean.TRUE.equals(showActive)) {
-            return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
+            return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
-        return restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
+        return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, id));
     }
 
     /**

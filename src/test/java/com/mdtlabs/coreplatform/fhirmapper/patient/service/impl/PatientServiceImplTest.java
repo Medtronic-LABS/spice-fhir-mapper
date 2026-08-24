@@ -710,7 +710,7 @@ class PatientServiceImplTest {
    @Test
     void getPatientDetailsByPatientReference() {
         //when
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, TestConstants.STRING_THREE).concat("&active=true"))).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, TestConstants.STRING_THREE).concat("&active=true"))).thenReturn(new Bundle());
 
         //then
         Bundle response = patientService.getPatientDetailsByPatientReference(TestConstants.STRING_THREE, Boolean.TRUE);
@@ -1953,7 +1953,7 @@ class PatientServiceImplTest {
                 StringUtil.concatString(Constants.FHIR_BASE_URL, memberFhirId),
                 Bundle.HTTPVerb.PUT, relatedPerson, relatedPersonbundle, provenanceDTO);
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, memberFhirId))).thenReturn(relatedPersonbundle);
-        when(restApiUtil.getBatchRequest("Patient?_id=urn:uuid:null&active=true")).thenReturn(patientBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Patient?_id=urn:uuid:null&active=true")).thenReturn(patientBundle);
         patientService.updateReferredSite(requestDTO);
     }
 

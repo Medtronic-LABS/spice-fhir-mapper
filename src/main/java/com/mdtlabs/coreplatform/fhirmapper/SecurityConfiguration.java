@@ -25,6 +25,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.mdtlabs.coreplatform.commonservice.AuthenticationFilter;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.JobUserDistrictOverrideFilter;
 
 /**
  * Security configuration for the FHIR Mapper application.
@@ -51,7 +52,8 @@ public class SecurityConfiguration {
      * @throws Exception if an error occurs during the configuration.
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter,
+            JobUserDistrictOverrideFilter jobUserDistrictOverrideFilter) throws Exception {
         authenticationFilter.setServiceName(Constants.FHIR_MAPPER_SERVICE);
         http.cors(cors -> cors.configurationSource(r -> {
                     CorsConfiguration configuration = new CorsConfiguration();
@@ -62,6 +64,7 @@ public class SecurityConfiguration {
                 }))
                 .authorizeHttpRequests((requests) -> requests.anyRequest().authenticated())
                 .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(jobUserDistrictOverrideFilter, AuthenticationFilter.class)
                 .exceptionHandling((exception) -> exception
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))).sessionManagement((session) -> {
                             session.sessionCreationPolicy(SessionCreationPolicy.STATELESS);

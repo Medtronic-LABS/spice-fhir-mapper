@@ -139,10 +139,10 @@ class FhirUtilsTest {
         actorB.setUserId("99");
         actorB.setOrganizationId("22");
 
-        fhirUtils.setCreatedBy("Observation/1", bundle, actorA, Bundle.HTTPVerb.POST, "1");
-        fhirUtils.setCreatedBy("Observation/2", bundle, actorA, Bundle.HTTPVerb.POST, "1");
-        fhirUtils.setCreatedBy("Patient/3", bundle, actorA, Bundle.HTTPVerb.PUT, "2");
-        fhirUtils.setCreatedBy("Encounter/4", bundle, actorB, Bundle.HTTPVerb.POST, "1");
+        fhirUtils.setCreatedBy("Observation/1", bundle, actorA, Bundle.HTTPVerb.POST);
+        fhirUtils.setCreatedBy("Observation/2", bundle, actorA, Bundle.HTTPVerb.POST);
+        fhirUtils.setCreatedBy("Patient/3", bundle, actorA, Bundle.HTTPVerb.PUT);
+        fhirUtils.setCreatedBy("Encounter/4", bundle, actorB, Bundle.HTTPVerb.POST);
 
         List<Provenance> provenances = bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)

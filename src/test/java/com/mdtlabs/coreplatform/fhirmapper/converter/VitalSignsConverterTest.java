@@ -45,7 +45,7 @@ class VitalSignsConverterTest {
         Bundle bundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         Observation observation = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, new Bundle());
@@ -91,8 +91,8 @@ class VitalSignsConverterTest {
         }
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest("Observation?_id=2&_include=Observation:derived-from&_include=Observation:subject")).thenReturn(vitalResponsBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?_id=2&_include=Observation:derived-from&_include=Observation:subject")).thenReturn(vitalResponsBundle);
 
         //then
         Observation response = vitalSignsConverter.createOrUpdateVitalSigns(vitalSignsDTO, new Bundle());

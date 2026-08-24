@@ -55,7 +55,9 @@ public class VitalSignsConverter {
                 Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.OBSERVATION_VITAL_SIGNS,
                 vitalSignsDTO.getRelatedPersonId());
-        Bundle vitalResponseBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        // District-scoped to the acting user's own ambient district: this is a search for the
+        // caller's own just-created/updated RelatedPerson's vitals, not a cross-user lookup.
+        Bundle vitalResponseBundle = restApiUtil.getBatchRequestForCurrentUser(searchVitalSigns);
         Observation vitalSignsObservation = null;
 
         if (!vitalResponseBundle.getEntry().isEmpty()) {
@@ -335,7 +337,9 @@ public class VitalSignsConverter {
         String searchVitalSigns = String.format(
                 Constants.SEARCH_VITAL_SIGNS,
                 vitalSignsObservation.getIdPart());
-        Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        // District-scoped to the acting user's own ambient district: see createOrUpdateVitalSigns
+        // above for the same reasoning - this is the same call's own follow-up lookup.
+        Bundle vitalResponsBundle = restApiUtil.getBatchRequestForCurrentUser(searchVitalSigns);
         SearchPersonDetailsDTO personDetailsDTO = new SearchPersonDetailsDTO();
         for (Bundle.BundleEntryComponent entry : vitalResponsBundle.getEntry()) {
             Resource resource = entry.getResource();

@@ -110,7 +110,9 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
         if (Objects.isNull(memberReference)) {
             return true;
         }
-        Bundle countBundle = restApiUtil.getBatchRequest(String.format(
+        // Scoped to the caller's district (UHIS-1885) — same ambient resolution as findExisting().
+        // getBatchRequest() would fall back to HAPI's _ALL cross-partition literal under partition mode.
+        Bundle countBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_COUNT_FOR_PATIENT,
                 memberReference, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));

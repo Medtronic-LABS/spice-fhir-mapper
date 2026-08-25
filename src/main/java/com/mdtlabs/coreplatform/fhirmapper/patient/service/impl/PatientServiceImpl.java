@@ -10082,6 +10082,33 @@ public class PatientServiceImpl implements PatientService {
                 && Constants.PRESCRIBED_FACILITY_UPDATE.equalsIgnoreCase(serviceRequest.getCode().getText());
     }
 
+    /**
+     * Returns every "Prescribed Facility Update" (down-referral) timestamp recorded for a member,
+     * i.e. each {@code authoredOn} of a {@link ServiceRequest} created via
+     * medical-review/update-prescribed-facility for the given member.
+     *
+     * @param memberId RelatedPerson FHIR id of the member
+     * @return authoredOn dates of matching ServiceRequests, unsorted
+     */
+    @Override
+    public List<Date> getPrescribedFacilityUpdateDates(String memberId) {
+        String performer = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, memberId);
+        String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performer);
+        Bundle serviceRequestBundle = followUpFhirGet(serviceRequestUrl);
+        if (Objects.isNull(serviceRequestBundle.getEntry())) {
+            return List.of();
+        }
+        return serviceRequestBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(ServiceRequest.class::isInstance)
+                .map(ServiceRequest.class::cast)
+                .filter(this::isPrescribedFacilityUpdateRequest)
+                .map(ServiceRequest::getAuthoredOn)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     private boolean isEarlierServiceRequest(ServiceRequest candidate, ServiceRequest current) {
         Date candidateDate = candidate.getAuthoredOn();
         Date currentDate = current.getAuthoredOn();

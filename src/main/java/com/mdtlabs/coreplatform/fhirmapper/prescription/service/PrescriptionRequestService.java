@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.service;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -137,6 +138,15 @@ public interface PrescriptionRequestService {
      * @return {@code true} once the transaction has been recorded.
      */
     boolean updatePrescribedFacility(RequestDTO requestDTO);
+
+    /**
+     * Returns every "Prescribed Facility Update" (down-referral) timestamp recorded for the
+     * member identified by {@code requestDTO.getMemberId()}.
+     *
+     * @param requestDTO the request DTO containing the member id.
+     * @return authoredOn dates of matching down-referral ServiceRequests, unsorted.
+     */
+    List<Date> getPrescribedFacilityUpdateDates(RequestDTO requestDTO);
 
     /**
      * Get prescription dispense history by prescriptionId.

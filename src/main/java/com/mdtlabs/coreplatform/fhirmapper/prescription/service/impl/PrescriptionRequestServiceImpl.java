@@ -1463,6 +1463,14 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
     /**
      * {@inheritDoc}
      */
+    @Override
+    public List<Date> getPrescribedFacilityUpdateDates(RequestDTO requestDTO) {
+        return patientService.getPrescribedFacilityUpdateDates(requestDTO.getMemberId());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     public Map<String, List<PrescriptionDTO>> getPrescriptionHistoryByPrescriptions(List<String> prescriptionIds) {
         Map<String, List<PrescriptionDTO>> prescriptionHistoryMap = new HashMap<>();
         Map<String, List<MedicationRequest>> medicationRequestHistories = new HashMap<>();

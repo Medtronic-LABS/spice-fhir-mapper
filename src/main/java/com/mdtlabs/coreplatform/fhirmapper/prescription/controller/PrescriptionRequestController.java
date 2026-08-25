@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.prescription.controller;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -241,5 +242,17 @@ public class PrescriptionRequestController {
     @PostMapping("/update-prescribed-facility")
     public boolean updatePrescribedFacility(@RequestBody RequestDTO requestDTO) {
         return prescriptionRequestService.updatePrescribedFacility(requestDTO);
+    }
+
+    /**
+     * Returns every "Prescribed Facility Update" (down-referral) timestamp recorded for the
+     * member identified by {@code requestDTO.getMemberId()}.
+     *
+     * @param requestDTO The {@link RequestDTO} containing the member id.
+     * @return authoredOn dates of matching down-referral ServiceRequests, unsorted.
+     */
+    @PostMapping("/prescribed-facility-history")
+    public List<Date> getPrescribedFacilityUpdateDates(@RequestBody RequestDTO requestDTO) {
+        return prescriptionRequestService.getPrescribedFacilityUpdateDates(requestDTO);
     }
 }

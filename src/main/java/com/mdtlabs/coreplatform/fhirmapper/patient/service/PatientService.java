@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.patient.service;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -585,4 +586,14 @@ public interface PatientService {
      * @return paginated household members mapped from RelatedPerson
      */
     ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO);
+
+    /**
+     * Returns every "Prescribed Facility Update" (down-referral) timestamp recorded for a member,
+     * i.e. each {@code authoredOn} of a {@link org.hl7.fhir.r4.model.ServiceRequest} created via
+     * medical-review/update-prescribed-facility for the given member.
+     *
+     * @param memberId RelatedPerson FHIR id of the member
+     * @return authoredOn dates of matching ServiceRequests, unsorted
+     */
+    List<Date> getPrescribedFacilityUpdateDates(String memberId);
 }

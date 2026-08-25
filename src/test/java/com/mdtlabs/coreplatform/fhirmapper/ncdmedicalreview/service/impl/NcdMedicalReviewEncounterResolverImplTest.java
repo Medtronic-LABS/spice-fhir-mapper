@@ -73,7 +73,7 @@ class NcdMedicalReviewEncounterResolverImplTest {
 
         Bundle existingBundle = new Bundle();
         existingBundle.addEntry().setResource(existing);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(existingBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(existingBundle);
 
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setModifiedDate(newerVisit);
@@ -99,7 +99,7 @@ class NcdMedicalReviewEncounterResolverImplTest {
 
         Bundle existingBundle = new Bundle();
         existingBundle.addEntry().setResource(existing);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(existingBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(existingBundle);
 
         ProvenanceDTO provenance = new ProvenanceDTO();
         provenance.setModifiedDate(olderVisit);
@@ -120,7 +120,7 @@ class NcdMedicalReviewEncounterResolverImplTest {
         Bundle emptyFind = new Bundle();
         Bundle countBundle = new Bundle();
         countBundle.setTotal(0);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyFind, countBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyFind, countBundle);
         when(encounterConverter.createEncounter(anyString(), anyString(), anyString(), anyString(),
                 any(), anyString())).thenReturn(built);
         when(fhirUtils.getReferenceUrl(ResourceType.Encounter, "visit-1"))

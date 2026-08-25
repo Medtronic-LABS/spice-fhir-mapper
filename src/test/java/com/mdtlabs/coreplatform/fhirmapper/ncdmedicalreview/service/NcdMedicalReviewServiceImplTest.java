@@ -224,7 +224,7 @@ class NcdMedicalReviewServiceImplTest {
         NCDMedicalReviewDTO request = new NCDMedicalReviewDTO();
         request.setMemberReference("dsds");
 
-        when(restApiUtil.getBatchRequest(String.format("RelatedPerson?_id=%s&_include=RelatedPerson:patient",
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format("RelatedPerson?_id=%s&_include=RelatedPerson:patient",
                 request.getMemberReference()))).thenReturn(bundle);
         assertThrows(NullPointerException.class,()->{
             ncdMedicalReviewService.createNcdMedicalReview(request);
@@ -256,7 +256,8 @@ class NcdMedicalReviewServiceImplTest {
 
         //when
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
-        when(restApiUtil.getBatchRequest(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
@@ -309,7 +310,7 @@ class NcdMedicalReviewServiceImplTest {
         fhirResponse.put("Encounter", Arrays.asList("Encounter"));
         fhirResponse.put("Patient", Arrays.asList("Patient"));
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
@@ -354,7 +355,7 @@ class NcdMedicalReviewServiceImplTest {
         fhirResponse.put("Encounter", Arrays.asList("Encounter"));
         fhirResponse.put("Patient", Arrays.asList("Patient"));
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);

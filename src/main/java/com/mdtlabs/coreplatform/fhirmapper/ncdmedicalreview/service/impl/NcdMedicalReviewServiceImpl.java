@@ -149,7 +149,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         Bundle transactionBundle = new Bundle().setType(BundleType.TRANSACTION);
         Patient patient = null;
         RelatedPerson relatedPerson = null;
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(GET_RELATED_PERSON_BY_ID_WITH_PATIENT,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_RELATED_PERSON_BY_ID_WITH_PATIENT,
                 request.getMemberReference()));
         if (!bundle.isEmpty()) {
             for (BundleEntryComponent entry : bundle.getEntry()) {

@@ -136,7 +136,7 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
     }
 
     private Optional<Encounter> findExisting(String visitId) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTER_BY_VISIT,
                 StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE));
         if (!bundle.isEmpty() && !bundle.getEntry().isEmpty()) {

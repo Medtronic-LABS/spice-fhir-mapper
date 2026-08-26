@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -1466,7 +1467,7 @@ public class HouseholdServiceImplTest {
         Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
 
         Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
     }
 
     @Test
@@ -1481,7 +1482,7 @@ public class HouseholdServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(relatedPerson);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getAllPagesForCurrentUser(anyString());
         when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
         when(fhirUtils.getIdFromReference("Patient/" + patientFhirId)).thenReturn(patientFhirId);
 
@@ -1505,7 +1506,8 @@ public class HouseholdServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(relatedPerson);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(
+                bundle).when(restApiUtil).getAllPagesForCurrentUser(anyString());
         when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
 
         RequestDTO request = new RequestDTO();
@@ -1519,7 +1521,8 @@ public class HouseholdServiceImplTest {
 
     @Test
     void getMemberFhirIdsByNationalIds_unmatchedNationalId_omittedFromResult() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        doReturn(
+                new Bundle()).when(restApiUtil).getAllPagesForCurrentUser(anyString());
 
         RequestDTO request = new RequestDTO();
         request.setNationalIds(List.of("0000000000"));
@@ -1545,7 +1548,8 @@ public class HouseholdServiceImplTest {
         bundle.addEntry().setResource(relatedPerson);
         bundle.addEntry().setResource(patient);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(
+                bundle).when(restApiUtil).getAllPagesForCurrentUser(anyString());
         when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
 
         RequestDTO request = new RequestDTO();
@@ -1569,7 +1573,8 @@ public class HouseholdServiceImplTest {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(relatedPerson);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(
+                bundle).when(restApiUtil).getAllPagesForCurrentUser(anyString());
         when(fhirUtils.getIdFromHistoryUrl(relatedPerson.getId())).thenReturn(memberFhirId);
         when(fhirUtils.getIdFromReference("Patient/" + patientFhirId)).thenReturn(patientFhirId);
 
@@ -1593,9 +1598,9 @@ public class HouseholdServiceImplTest {
         RelatedPerson byNationalId = buildRelatedPersonWithNationalId(nationalMemberId, nationalId);
         RelatedPerson byBaseEntityId = buildRelatedPersonWithBaseEntityId(baseEntityMemberId, baseEntityId);
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+        doReturn(
                 bundleWithRelatedPerson(byNationalId),
-                bundleWithRelatedPerson(byBaseEntityId));
+                bundleWithRelatedPerson(byBaseEntityId)).when(restApiUtil).getAllPagesForCurrentUser(anyString());
         when(fhirUtils.getIdFromHistoryUrl(byNationalId.getId())).thenReturn(nationalMemberId);
         when(fhirUtils.getIdFromHistoryUrl(byBaseEntityId.getId())).thenReturn(baseEntityMemberId);
 

@@ -60,6 +60,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -73,7 +74,7 @@ import org.slf4j.LoggerFactory;
 @Service
 public class HouseholdServiceImpl implements HouseholdService {
 
-
+    private static final Logger LOGGER = LoggerFactory.getLogger(HouseholdServiceImpl.class);
 
     @Value("${app.parallel-household-sub-bundles:false}")
     private boolean parallelHouseholdSubBundles;
@@ -1551,14 +1552,14 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .collect(Collectors.joining(Constants.COMMA));
 
         String url = String.format(Constants.GET_MEMBERS_BY_NATIONAL_IDS, identifierTokens, lookupIds.size());
-        Bundle bundle = restApiUtil.getBatchRequest(url);
-
-        if (Objects.isNull(bundle) || !bundle.hasEntry()) {
-            return;
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
+        if (Objects.isNull(bundle)) {
+            bundle = new Bundle();
         }
 
-        Map<String, Patient> patientByMemberId = buildPatientByMemberIdMap(bundle);
         Set<String> requestedLookupIds = new HashSet<>(lookupIds);
+        Map<String, Patient> patientByMemberId = buildPatientByMemberIdMap(bundle);
+        int resolvedBefore = result.size();
 
         bundle.getEntry().forEach(entry -> {
             if (!(entry.getResource() instanceof RelatedPerson relatedPerson)) {
@@ -1575,6 +1576,17 @@ public class HouseholdServiceImpl implements HouseholdService {
             String patientId = extractPatientFhirId(relatedPerson, patientByMemberId);
             result.put(lookupKey, new MemberFhirLookupDTO(memberId, patientId));
         });
+
+        int resolvedInThisChunk = result.size() - resolvedBefore;
+        if (resolvedInThisChunk < requestedLookupIds.size()) {
+            Set<String> unresolved = new HashSet<>(requestedLookupIds);
+            unresolved.removeIf(result::containsKey);
+            LOGGER.warn("[getMemberFhirIdsByNationalIds] Chunk under system {} resolved {}/{} requested "
+                            + "identifiers; unresolved={}. This can indicate a transient FHIR search/paging "
+                            + "issue rather than a genuine no-match - retrying just these ids is expected to "
+                            + "succeed if so. url={}",
+                    identifierSystem, resolvedInThisChunk, requestedLookupIds.size(), unresolved, url);
+        }
     }
 
     private Map<String, Patient> buildPatientByMemberIdMap(Bundle bundle) {

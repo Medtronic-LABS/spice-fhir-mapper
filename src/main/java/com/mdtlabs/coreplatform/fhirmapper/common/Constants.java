@@ -986,8 +986,16 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
     public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
     public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
+    /**
+     * {@code _id} is appended as a secondary sort key purely to make {@code _getpagesoffset} paging
+     * (see {@code RestApiUtil#getAllPages}) deterministic: many RelatedPersons share the exact same
+     * {@code _lastUpdated} (bulk-registration batches commonly tie 10+ resources to the millisecond),
+     * and without a unique tiebreaker, re-running the search at a later offset can order a tied group
+     * differently than the earlier page did, silently dropping a resource between two pages with no
+     * error. Do not remove the {@code _id} sort key without also making paging use a stable cursor.
+     */
     public static final String GET_MEMBERS_BY_NATIONAL_IDS =
-            "RelatedPerson?identifier=%s&active=true&_sort=-_lastUpdated&_count=%s&_revinclude=Patient:link";
+            "RelatedPerson?identifier=%s&active=true&_sort=-_lastUpdated,_id&_count=%s&_revinclude=Patient:link";
     public static final int NATIONAL_ID_LOOKUP_BATCH_SIZE = 50;
     public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";

@@ -31,12 +31,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import org.apache.commons.lang3.StringUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -451,12 +451,20 @@ public class RestApiUtil {
                 int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
                 log.info("[getBatchRequest] FHIR responded 200, entry count={}, url={}", entryCount, requestUri);
                 return bundle;
-            } catch (HttpClientErrorException.NotFound e) {
-                log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, responseBody={}", requestUri, e.getResponseBodyAsString());
+            } catch (DataNotFoundException e) {
+                // The shared RestTemplate's error handler (RestTemplateResponseErrorHandler) remaps a 404
+                // response into this exception rather than HttpClientErrorException.NotFound - catch the
+                // type that is actually thrown. Only a genuine 404 is treated as "no resources"; anything
+                // else must propagate (see ServicesException catch below).
+                log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, message={}", requestUri, e.getMessage());
                 return new Bundle();
-            } catch (HttpClientErrorException e) {
-                log.error("[getBatchRequest] FHIR returned HTTP {} for url={}, responseBody={}", e.getStatusCode(), requestUri, e.getResponseBodyAsString());
-                return new Bundle();
+            } catch (ServicesException e) {
+                // Covers BadRequestException/DataConflictException etc. - every other HTTP error status the
+                // shared error handler maps a FHIR response to. Logged for visibility, then rethrown so the
+                // caller cannot mistake a transient/real failure for a legitimate empty result (see CLAUDE.md
+                // gotcha 3.4 - the same silent-swallow anti-pattern this class must not repeat).
+                log.error("[getBatchRequest] FHIR call failed for url={}, code={}, message={}", requestUri, e.getCode(), e.getMessage());
+                throw e;
             }
         });
     }

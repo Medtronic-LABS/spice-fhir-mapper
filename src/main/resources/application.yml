@@ -25,7 +25,13 @@ spring:
       validation-timeout: ${DB_VALIDATION_TIMEOUT:5000}
       pool-name: FhirMapperHikariCP
   jpa:
-    open-in-view: ${JPA_OPEN_IN_VIEW:true}
+    # Disabled by default: with open-in-view on, the first JPA touch in a request (e.g.
+    # FhirUtils#initiateCodesMap or RegistrationServiceImpl#updateVirtualId) pins a HikariCP
+    # connection for the entire request, including every synchronous outbound FHIR call made
+    # afterwards - see the UHIS-1386-adjacent connection-leak/pool-timeout report. None of
+    # fhir-mapper's repositories serialize lazy associations in an HTTP response, so turning
+    # this off is safe and lets each JPA/JDBC call release its connection as soon as it commits.
+    open-in-view: ${JPA_OPEN_IN_VIEW:false}
   redis:
     host: ${REDIS_HOST}
     port: ${REDIS_PORT}

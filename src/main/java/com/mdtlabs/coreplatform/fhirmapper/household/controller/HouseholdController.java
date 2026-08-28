@@ -128,6 +128,19 @@ public class HouseholdController {
     }
 
     /**
+     * V2 variant of {@link #getHouseholdList}: used only by offline-service's
+     * {@code /offline-sync/households} endpoint. {@link #getHouseholdList} (and the
+     * {@code /fetch-synced-data} aggregate flow that calls it) is unaffected.
+     *
+     * @param request The request data transfer object containing criteria for household selection.
+     * @return A list of {@link HouseholdDTO} objects.
+     */
+    @PostMapping("/list/v2")
+    public List<HouseholdDTO> getHouseholdListV2(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdListV2(request);
+    }
+
+    /**
      * Retrieves a list of household members based on the given criteria.
      * <p>
      * Accepts a {@link RequestDTO} object as input and returns a list of {@link HouseholdMemberDTO} objects that match the criteria.
@@ -140,6 +153,19 @@ public class HouseholdController {
     @PostMapping("/member/list")
     public List<HouseholdMemberDTO> getHouseholdMemberList(@RequestBody RequestDTO request) {
         return householdService.getHouseholdMemberList(request);
+    }
+
+    /**
+     * V2 variant of {@link #getHouseholdMemberList}: used only by offline-service's
+     * {@code /offline-sync/members} endpoint. {@link #getHouseholdMemberList} (and the
+     * {@code /fetch-synced-data} aggregate flow that calls it) is unaffected.
+     *
+     * @param request The request data transfer object containing criteria for household member selection.
+     * @return A list of {@link HouseholdMemberDTO} objects.
+     */
+    @PostMapping("/member/list/v2")
+    public List<HouseholdMemberDTO> getHouseholdMemberListV2(@RequestBody RequestDTO request) {
+        return householdService.getHouseholdMemberListV2(request);
     }
 
     /**

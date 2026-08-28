@@ -804,6 +804,36 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
+     * V2 variant of {@link #getHouseholdByVillages(List, Date, Date, List, int, int)}:
+     * walks every FHIR page internally via {@link RestApiUtil#getAllPagesForCurrentUser} instead of
+     * returning one page per call, so {@link #getHouseholdListV2} doesn't need a
+     * cross-service page-by-page loop. Kept separate from the original so
+     * {@code /fetch-synced-data} (which still calls {@link #getHouseholdByVillages}) is unaffected.
+     */
+    private Bundle getHouseholdByVillagesV2(List<String> villages, Date lastSyncTime,
+                                          Date currentSyncTime, List<String> projections, int limit) {
+        if (Objects.isNull(villages) || villages.isEmpty()) {
+            return new Bundle();
+        }
+        List<String> householdIdentifiers = villages.stream().map(village ->
+                StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String url = String.format(Constants.HOUSEHOLD_LIST_V2_PARAMS, String.join(Constants.COMMA, householdIdentifiers), limit);
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
+        }
+        return restApiUtil.getAllPagesForCurrentUser(url);
+    }
+
+    /**
      * Get Household member by villages
      *
      * @param villages        - List of villages
@@ -816,7 +846,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     public Bundle getHouseholdMemberByVillages(List<String> villages, Date lastSyncTime,
                                                Date currentSyncTime, List<String> projections, int skip, int limit) {
-       
+
        if (Objects.isNull(villages) || villages.isEmpty()) {
             return new Bundle();
         }
@@ -836,6 +866,35 @@ public class HouseholdServiceImpl implements HouseholdService {
                     String.join(Constants.COMMA, projections)));
         }
         return restApiUtil.getBatchRequestForCurrentUser(url);
+    }
+
+    /**
+     * V2 variant of {@link #getHouseholdMemberByVillages}: walks every FHIR page
+     * internally instead of one page per call. Kept separate so {@code /fetch-synced-data} (which
+     * still calls {@link #getHouseholdMemberByVillages}) is unaffected.
+     */
+    private Bundle getHouseholdMemberByVillagesV2(List<String> villages, Date lastSyncTime,
+                                               Date currentSyncTime, List<String> projections, int limit) {
+
+       if (Objects.isNull(villages) || villages.isEmpty()) {
+            return new Bundle();
+        }
+        List<String> villageIdentifiers = villages.stream().map(village ->
+        StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL, Constants.VERTICAL_BAR, String.valueOf(village))).toList();
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_V2_PARAMS, String.join(Constants.COMMA, villageIdentifiers), limit);
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
+        }
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -877,6 +936,37 @@ public class HouseholdServiceImpl implements HouseholdService {
         }
         LoggerFactory.getLogger(HouseholdServiceImpl.class).info("url  =========: {}", url);
         return restApiUtil.getBatchRequestForCurrentUser(url);
+    }
+
+    /**
+     * V2 variant of {@link #getHouseholdMemberByUserId}: walks every FHIR page
+     * internally instead of one page per call. Kept separate so {@code /fetch-synced-data} (which
+     * still calls {@link #getHouseholdMemberByUserId}) is unaffected.
+     */
+    private Bundle getHouseholdMemberByUserIdV2(Long userId, Date lastSyncTime,
+            Date currentSyncTime, List<String> projections, int limit) {
+
+        if (Objects.isNull(userId)) {
+            return new Bundle();
+        }
+        String identifier = StringUtil.concatString(
+                FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL,
+                Constants.VERTICAL_BAR,
+                String.valueOf(userId));
+        String url = String.format(Constants.HOUSEHOLD_MEMBER_LIST_V2_PARAMS, identifier, limit);
+        if (Objects.nonNull(lastSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
+                    lastSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(currentSyncTime)) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
+                    currentSyncTime.toInstant().toString()));
+        }
+        if (Objects.nonNull(projections) && !projections.isEmpty()) {
+            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
+                    String.join(Constants.COMMA, projections)));
+        }
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     private boolean isVillageScopeSkipRole(String roleName) {
@@ -1101,6 +1191,24 @@ public class HouseholdServiceImpl implements HouseholdService {
     }
 
     /**
+     * V2 variant of {@link #getHouseholdList}: skips the Device sub-bundle fetch
+     * entirely (its mapping is a no-op — see {@link com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper#mapHousehold(HouseholdDTO, org.hl7.fhir.r4.model.Device)} —
+     * so fetching it here was pure waste) and uses {@link #getHouseholdByVillagesV2} so the
+     * whole village result set comes back in one call. Kept separate from {@link #getHouseholdList}
+     * so {@code /fetch-synced-data} is unaffected.
+     */
+    public List<HouseholdDTO> getHouseholdListV2(RequestDTO requestDTO) {
+        List<HouseholdDTO> householdList = new ArrayList<>();
+        HouseholdReferenceDTO householdReference = mapGroupsToHouseholdsV2(requestDTO, householdList);
+        if (householdList.isEmpty()) {
+            return householdList;
+        }
+        applyLocationBundleToHouseholds(householdList, householdReference,
+                fetchLocationBundleForHouseholds(householdReference));
+        return householdList;
+    }
+
+    /**
      * {@inheritDoc}
      */
     public List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request) {
@@ -1119,6 +1227,33 @@ public class HouseholdServiceImpl implements HouseholdService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof RelatedPerson)
                 .map(resource -> (RelatedPerson) resource)
+                .forEach(relatedPerson -> {
+                    HouseholdMemberDTO householdMemberDTO = fhirMapper.toHouseholdMember(relatedPerson);
+                    householdMemberList.add(householdMemberDTO);
+                });
+        return householdMemberList;
+    }
+
+    /**
+     * V2 variant of {@link #getHouseholdMemberList}: uses the OfflineSync fetch
+     * variants so the whole result set comes back in one call. Kept separate so
+     * {@code /fetch-synced-data} (which still calls {@link #getHouseholdMemberList}) is unaffected.
+     */
+    public List<HouseholdMemberDTO> getHouseholdMemberListV2(RequestDTO request) {
+        List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
+        Bundle bundle;
+        if (isVillageScopeSkipRole(request.getRoleName())) {
+            Long spiceUserId = Objects.isNull(request.getUserId()) ? null : request.getUserId();
+            bundle = getHouseholdMemberByUserIdV2(spiceUserId, request.getLastSyncTime(),
+                    request.getCurrentSyncTime(), null, request.getLimit());
+        } else {
+            bundle = getHouseholdMemberByVillagesV2(request.getVillageIds(), request.getLastSyncTime(),
+                    request.getCurrentSyncTime(), null, request.getLimit());
+        }
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(RelatedPerson.class::isInstance)
+                .map(RelatedPerson.class::cast)
                 .forEach(relatedPerson -> {
                     HouseholdMemberDTO householdMemberDTO = fhirMapper.toHouseholdMember(relatedPerson);
                     householdMemberList.add(householdMemberDTO);
@@ -1175,6 +1310,41 @@ public class HouseholdServiceImpl implements HouseholdService {
         return householdReference;
     }
 
+    /**
+     * V2 variant of {@link #mapGroupsToHouseholds}: does not collect Device ids at
+     * all (see {@link #getHouseholdListV2}). Kept separate so
+     * {@code /fetch-synced-data} (which still calls {@link #mapGroupsToHouseholds}) is unaffected.
+     */
+    private HouseholdReferenceDTO mapGroupsToHouseholdsV2(RequestDTO request, List<HouseholdDTO> householdList) {
+        HouseholdReferenceDTO householdReference = new HouseholdReferenceDTO();
+        if (lacksHouseholdLookupKeys(request)) {
+            return householdReference;
+        }
+        Map<String, String> location = new HashMap<>();
+        Bundle bundle = resolveHouseholdBundleForRequestV2(request);
+        bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Group.class::isInstance)
+                .map(Group.class::cast)
+                .forEach(group -> {
+                    HouseholdDTO householdDTO = new HouseholdDTO();
+                    fhirMapper.mapHousehold(householdDTO, group);
+                    List<String> memberLocationIds = new ArrayList<>();
+                    group.getCharacteristic().forEach(characteristicComponent -> {
+                        if (characteristicComponent.getValue() instanceof Reference) {
+                            String valueReference = characteristicComponent.getValueReference().getReference();
+                            if (valueReference.startsWith(String.valueOf(ResourceType.Location))) {
+                                memberLocationIds.add(fhirUtils.getIdFromReference(valueReference));
+                            }
+                        }
+                    });
+                    location.put(householdDTO.getId(), memberLocationIds.getFirst());
+                    householdList.add(householdDTO);
+                });
+        householdReference.setLocation(location);
+        return householdReference;
+    }
+
     private boolean lacksHouseholdLookupKeys(RequestDTO request) {
         boolean noVillages = Objects.isNull(request.getVillageIds()) || request.getVillageIds().isEmpty();
         boolean noId = Objects.isNull(request.getId()) || request.getId().isEmpty();
@@ -1185,6 +1355,12 @@ public class HouseholdServiceImpl implements HouseholdService {
         return Objects.nonNull(request.getId()) ? getHouseholdByIds(List.of(request.getId()))
                 : getHouseholdByVillages(request.getVillageIds(), request.getLastSyncTime(),
                         request.getCurrentSyncTime(), null, request.getSkip(), request.getLimit());
+    }
+
+    private Bundle resolveHouseholdBundleForRequestV2(RequestDTO request) {
+        return Objects.nonNull(request.getId()) ? getHouseholdByIds(List.of(request.getId()))
+                : getHouseholdByVillagesV2(request.getVillageIds(), request.getLastSyncTime(),
+                        request.getCurrentSyncTime(), null, request.getLimit());
     }
 
     /**

@@ -123,6 +123,28 @@ public class HouseholdControllerTest {
     }
 
     @Test
+    void getHouseholdListV2() {
+        RequestDTO requestDTO = new RequestDTO();
+        when(householdService.getHouseholdListV2(requestDTO)).thenReturn(List.of());
+        List<HouseholdDTO> response = householdController.getHouseholdListV2(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getHouseholdMemberListV2() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        List<HouseholdMemberDTO> householdMemberDTOS = List.of(TestDataProvider.getHouseHoldMember());
+
+        //when
+        when(householdService.getHouseholdMemberListV2(requestDTO)).thenReturn(householdMemberDTOS);
+
+        //then
+        List<HouseholdMemberDTO> response = householdController.getHouseholdMemberListV2(requestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
     void getHouseholdMemberById() {
         //given
         RequestDTO requestDTO = TestDataProvider.getRequestDTO();

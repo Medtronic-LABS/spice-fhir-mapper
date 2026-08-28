@@ -89,12 +89,35 @@ public interface HouseholdService {
     List<HouseholdDTO> getHouseholdList(RequestDTO request);
 
     /**
+     * V2 variant of {@link #getHouseholdList}: fetches the complete village result
+     * set in one call (no cross-service page loop needed) and skips the Device sub-bundle fetch
+     * (unused — see {@link com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper#mapHousehold(com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO, org.hl7.fhir.r4.model.Device)}).
+     * Used only by the {@code /offline-sync/households} endpoint; {@link #getHouseholdList} is
+     * unaffected and still backs {@code /fetch-synced-data}.
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdDTO List
+     */
+    List<HouseholdDTO> getHouseholdListV2(RequestDTO request);
+
+    /**
      * Retrieve household member list.
      *
      * @param request - RequestDTO Entity
      * @return HouseholdMemberDTO List
      */
     List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request);
+
+    /**
+     * V2 variant of {@link #getHouseholdMemberList}: fetches the complete result set
+     * in one call (no cross-service page loop needed). Used only by the
+     * {@code /offline-sync/members} endpoint; {@link #getHouseholdMemberList} is unaffected and
+     * still backs {@code /fetch-synced-data}.
+     *
+     * @param request - RequestDTO Entity
+     * @return HouseholdMemberDTO List
+     */
+    List<HouseholdMemberDTO> getHouseholdMemberListV2(RequestDTO request);
 
     /**
      * get Household Details ny PatientId

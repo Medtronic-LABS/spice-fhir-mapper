@@ -916,6 +916,16 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PATIENT_PARAMS_NATIONAL_ID = "&national-id-search:contains=%s";
     public static final String GET_GROUP_BY_MEMBER_ID_PARAM = "Group?characteristic:text=%s";
     public static final String HOUSEHOLD_LIST_PARAMS = "Group?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
+    /**
+     * V2 variant of {@link #HOUSEHOLD_LIST_PARAMS}: no {@code _getpagesoffset} on
+     * purpose, so {@link com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil#getAllPagesForCurrentUser}
+     * walks every page itself instead of short-circuiting to a single fetch (see its
+     * {@code fetchAllPages} javadoc). {@code _id} is a secondary sort key for the same reason as
+     * {@link #GET_MEMBERS_BY_NATIONAL_IDS} — without a unique tiebreaker, groups tied on the same
+     * {@code _lastUpdated} millisecond can silently drop between pages. Deliberately kept separate
+     * from {@link #HOUSEHOLD_LIST_PARAMS} so the /fetch-synced-data aggregate endpoint is unaffected.
+     */
+    public static final String HOUSEHOLD_LIST_V2_PARAMS = "Group?identifier=%s&_count=%s&_sort=-_lastUpdated,_id";
     public static final String PATIENT_BASIC_DETAILS_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
             "&status=preliminary";
     public static final String PATIENT_BASIC_DETAILS_FINAL_PARAMS = "Observation?identifier=%s|%s&code:text=%s&performer=%s" +
@@ -955,6 +965,16 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ACTOR_RELATED_PERSON_IDENTIFIER =
             "&actor:RelatedPerson.identifier=%s";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
+    /**
+     * V2 variant of {@link #HOUSEHOLD_MEMBER_LIST_PARAMS}, same reasoning as
+     * {@link #HOUSEHOLD_LIST_V2_PARAMS}: no {@code _getpagesoffset} so
+     * {@link com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil#getAllPagesForCurrentUser}
+     * walks every page itself, and {@code _id} is a secondary sort key for the same reason as
+     * {@link #GET_MEMBERS_BY_NATIONAL_IDS} — without a unique tiebreaker, members tied on the same
+     * {@code _lastUpdated} millisecond can silently drop between pages. Deliberately kept separate
+     * from {@link #HOUSEHOLD_MEMBER_LIST_PARAMS} so /fetch-synced-data is unaffected.
+     */
+    public static final String HOUSEHOLD_MEMBER_LIST_V2_PARAMS = "RelatedPerson?identifier=%s&_count=%s&_sort=-_lastUpdated,_id";
     public static final String GET_HOUSEHOLD_MEMBER_PARAMS = "RelatedPerson?identifier=%s|%s&_sort=-_id";
     public static final String GET_HOUSEHOLD_PARAMS = "Group?_id=%s&_count=%s";
     public static final String GET_ENCOUNTER_ID = "Encounter?_id=%s";

@@ -1119,6 +1119,109 @@ public class HouseholdServiceImplTest {
     }
 
     @Test
+    void getHouseholdListV2() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setId(TestConstants.STRING_THREE);
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(TestDataProvider.getGroup());
+        Bundle locationBundle = new Bundle();
+        locationBundle.addEntry().setResource(TestDataProvider.getLocation());
+
+        //when
+        when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=3&_count=1")).thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Location?_id=null&_count=1")).thenReturn(locationBundle);
+
+        //then
+        List<HouseholdDTO> result = householdService.getHouseholdListV2(requestDTO);
+        Assertions.assertNotNull(result);
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(startsWith("Device?"));
+    }
+
+    /**
+     * V2 walks pages via getAllPagesForCurrentUser (delegated to getBatchRequestForCurrentUser by
+     * stubPagedFhirFetch), so the by-villages Group search must not pin its own
+     * _getpagesoffset, and must carry the _id tiebreaker sort - see
+     * Constants.HOUSEHOLD_LIST_V2_PARAMS. No Device lookup should happen either.
+     */
+    @Test
+    void getHouseholdListV2_byVillageIds_usesV2ParamsAndOmitsDevice() {
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setId(null);
+        requestDTO.setVillageIds(List.of("61"));
+        requestDTO.setLastSyncTime(new Date());
+        requestDTO.setCurrentSyncTime(new Date());
+        requestDTO.setLimit(TestConstants.INT_ONE);
+
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(TestDataProvider.getGroup());
+        Bundle locationBundle = new Bundle();
+        locationBundle.addEntry().setResource(TestDataProvider.getLocation());
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString()))
+                .thenReturn(groupBundle)
+                .thenReturn(locationBundle);
+
+        List<HouseholdDTO> result = householdService.getHouseholdListV2(requestDTO);
+
+        Assertions.assertFalse(result.isEmpty());
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(urlCaptor.capture());
+
+        String groupSearchUrl = urlCaptor.getAllValues().stream()
+                .filter(url -> url != null && url.startsWith("Group?identifier="))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Expected a Group?identifier batch request"));
+        Assertions.assertFalse(groupSearchUrl.contains("_getpagesoffset"),
+                () -> "V2 Group search must not pin its own offset: " + groupSearchUrl);
+        Assertions.assertTrue(groupSearchUrl.contains("_sort=-_lastUpdated,_id"),
+                () -> "V2 Group search must carry the _id tiebreaker: " + groupSearchUrl);
+    }
+
+    @Test
+    void getHouseholdMemberListV2() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setVillageIds(List.of(TestConstants.ONE_STR, TestConstants.TWO_STR, TestConstants.STRING_THREE));
+        requestDTO.setLastSyncTime(new Date());
+        requestDTO.setCurrentSyncTime(new Date());
+        requestDTO.setLimit(TestConstants.INT_ONE);
+
+        //when
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+
+        //then
+        List<HouseholdMemberDTO> result = householdService.getHouseholdMemberListV2(requestDTO);
+        Assertions.assertNotNull(result);
+    }
+
+    /**
+     * V2 walks pages via getAllPagesForCurrentUser, so the RelatedPerson search must not pin its
+     * own _getpagesoffset and must carry the _id tiebreaker - see
+     * Constants.HOUSEHOLD_MEMBER_LIST_V2_PARAMS.
+     */
+    @Test
+    void getHouseholdMemberListV2_usesV2Params() {
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setVillageIds(List.of("61"));
+        requestDTO.setLastSyncTime(new Date());
+        requestDTO.setCurrentSyncTime(new Date());
+        requestDTO.setLimit(TestConstants.INT_ONE);
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        when(restApiUtil.getBatchRequestForCurrentUser(urlCaptor.capture())).thenReturn(TestDataProvider.getRelatedPersonBundle());
+
+        List<HouseholdMemberDTO> result = householdService.getHouseholdMemberListV2(requestDTO);
+
+        Assertions.assertNotNull(result);
+        String memberSearchUrl = urlCaptor.getValue();
+        Assertions.assertFalse(memberSearchUrl.contains("_getpagesoffset"),
+                () -> "V2 RelatedPerson search must not pin its own offset: " + memberSearchUrl);
+        Assertions.assertTrue(memberSearchUrl.contains("_sort=-_lastUpdated,_id"),
+                () -> "V2 RelatedPerson search must carry the _id tiebreaker: " + memberSearchUrl);
+    }
+
+    @Test
     void getHouseholdMemberByVillagesWithPatientVitals() {
         //given
         List<String> villages = List.of(TestConstants.ONE_STR, TestConstants.TWO_STR);

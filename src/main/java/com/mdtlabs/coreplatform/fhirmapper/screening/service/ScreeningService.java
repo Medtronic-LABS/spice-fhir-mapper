@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
@@ -47,4 +48,17 @@ public interface ScreeningService {
      * @return {@link DashboardDetails} Patient count like screened, enrolled and assessed information.
      */
     DashboardDetails getPatientCountOfUsers(DashboardDetailsRequestDTO requestDTO);
+
+    /**
+     * <p>
+     * Method used to get the RMNCH (Reproductive, Maternal, Newborn and Child Health) services
+     * count for a user within a date range, computed live from the FHIR store. Intended to
+     * validate the RMNCH services count shown on the SK App Dashboard without depending on the
+     * Report DB ETL pipeline.
+     * <p/>
+     *
+     * @param requestDTO Patient request DTO containing the user id and date range.
+     * @return {@link RmnchServiceCountDTO} RMNCH services count, overall and by assessment type.
+     */
+    RmnchServiceCountDTO getRmnchServiceCount(DashboardDetailsRequestDTO requestDTO);
 }

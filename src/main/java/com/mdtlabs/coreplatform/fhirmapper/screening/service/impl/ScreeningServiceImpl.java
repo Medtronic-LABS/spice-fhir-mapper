@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,6 +51,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
@@ -1079,20 +1081,90 @@ public class ScreeningServiceImpl implements ScreeningService {
             dashboardDetails.setRegistered(registeredF.get());
             dashboardDetails.setMedicalReview(medicalReviewF.get());
         } catch (CompletionException | InterruptedException | ExecutionException e) {
-            if (e instanceof InterruptedException ie) {
-                Thread.currentThread().interrupt();
-                throw new CompletionException("Interrupted while fetching dashboard counts", ie);
-            }
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            if (cause instanceof Error err) {
-                throw err;
-            }
-            if (cause instanceof RuntimeException re) {
-                throw re;
-            }
-            throw new CompletionException("Failed to fetch dashboard counts in parallel", cause);
+            throw resolveParallelFetchFailure(e, "fetch dashboard counts in parallel");
         }
         return dashboardDetails;
+    }
+
+    /**
+     * <p>
+     *  Method to get the RMNCH services count for a user within a date range, computed live from
+     *  the FHIR store by fanning out one Encounter count query per RMNCH assessment type
+     *  ({@link Constants#RMNCH_ASSESSMENTS}) so the FHIR round-trips overlap. Used to validate the
+     *  RMNCH services count shown on the SK App Dashboard without depending on the Report DB ETL
+     *  pipeline.
+     * </p>
+     */
+    @Override
+    public RmnchServiceCountDTO getRmnchServiceCount(DashboardDetailsRequestDTO requestDTO) {
+        if (isNull(requestDTO.getUserId())) {
+            throw new BadRequestException(1016);
+        }
+        Map<String, String> dateRange = getDateFilter(requestDTO);
+        String userRef = Constants.USER_PRACTIONER.concat(requestDTO.getUserId());
+        return fetchRmnchServiceCount(requestDTO.getUserId(), userRef, dateRange);
+    }
+
+    /**
+     * <p>
+     *  Fans one Encounter count query per RMNCH assessment type out onto separate threads so
+     *  their FHIR round-trips overlap, then joins on all before summing them into a total.
+     * </p>
+     * @param userId - Id of the user, echoed back in the response.
+     * @param userRef - Practitioner reference of the user.
+     * @param dateRange - Map contains start and end date.
+     * @return - Returns the RMNCH services count, overall and by assessment type.
+     */
+    private RmnchServiceCountDTO fetchRmnchServiceCount(String userId, String userRef, Map<String, String> dateRange) {
+        Map<String, CompletableFuture<Long>> countFuturesByType = new LinkedHashMap<>();
+        for (String assessmentType : Constants.RMNCH_ASSESSMENTS) {
+            countFuturesByType.put(assessmentType, UserContextAsync.supplyAsync(
+                    () -> getEncounterTypeCount(userRef, dateRange, assessmentType)));
+        }
+        RmnchServiceCountDTO response = new RmnchServiceCountDTO();
+        response.setUserId(userId);
+        response.setStartDate(dateRange.get(Constants.START_DATE));
+        response.setEndDate(dateRange.get(Constants.END_DATE));
+        try {
+            CompletableFuture.allOf(countFuturesByType.values().toArray(new CompletableFuture[0])).join();
+            Map<String, Long> countByType = new LinkedHashMap<>();
+            long total = 0;
+            for (Map.Entry<String, CompletableFuture<Long>> entry : countFuturesByType.entrySet()) {
+                long count = entry.getValue().get();
+                countByType.put(entry.getKey(), count);
+                total += count;
+            }
+            response.setCountByAssessmentType(countByType);
+            response.setRmnchServiceCount(total);
+        } catch (CompletionException | InterruptedException | ExecutionException e) {
+            throw resolveParallelFetchFailure(e, "fetch RMNCH services count in parallel");
+        }
+        return response;
+    }
+
+    /**
+     * <p>
+     *  Unwraps a failure surfaced from {@link CompletableFuture#allOf} / {@code get()} back into
+     *  the underlying cause so callers see the original {@link RuntimeException} or {@link Error}
+     *  instead of a wrapping {@link CompletionException} or {@link ExecutionException}.
+     * </p>
+     * @param e - Exception surfaced from the parallel fetch.
+     * @param context - Short description of the operation, used in the fallback message.
+     * @return - Never returns; always throws.
+     */
+    private RuntimeException resolveParallelFetchFailure(Exception e, String context) {
+        if (e instanceof InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new CompletionException("Interrupted while " + context, ie);
+        }
+        Throwable cause = e.getCause() != null ? e.getCause() : e;
+        if (cause instanceof Error err) {
+            throw err;
+        }
+        if (cause instanceof RuntimeException re) {
+            throw re;
+        }
+        throw new CompletionException("Failed to " + context, cause);
     }
 
     /**

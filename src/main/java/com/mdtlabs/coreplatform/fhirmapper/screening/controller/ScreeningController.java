@@ -3,6 +3,7 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
@@ -75,5 +76,19 @@ public class ScreeningController {
     @PostMapping("/dashboard-count")
     public DashboardDetails getPatientCountDetails(@RequestBody DashboardDetailsRequestDTO request) {
         return screeningService.getPatientCountOfUsers(request);
+    }
+
+    /**
+     * <p>
+     * Method used to get the RMNCH services count for a given user and date range, to validate
+     * the RMNCH services count shown on the SK App Dashboard.
+     * <p/>
+     *
+     * @param request Patient request DTO containing the user id and date range.
+     * @return {@link RmnchServiceCountDTO} RMNCH services count, overall and by assessment type.
+     */
+    @PostMapping("/rmnch-service-count")
+    public RmnchServiceCountDTO getRmnchServiceCount(@RequestBody DashboardDetailsRequestDTO request) {
+        return screeningService.getRmnchServiceCount(request);
     }
 }

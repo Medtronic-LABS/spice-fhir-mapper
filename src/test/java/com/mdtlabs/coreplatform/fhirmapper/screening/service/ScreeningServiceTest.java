@@ -60,6 +60,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
@@ -481,6 +482,89 @@ class ScreeningServiceTest {
         assertThrows(BadRequestException.class, () -> {
             screeningServiceImpl.getPatientCountOfUsers(requestDTO);
         });
+    }
+
+    @Test
+    void testGetRmnchServiceCount() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        requestDTO.setUserId("user123");
+        requestDTO.setSortField(Constants.TODAY);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+
+        RmnchServiceCountDTO result = screeningServiceImpl.getRmnchServiceCount(requestDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("user123", result.getUserId());
+        Assertions.assertEquals(Constants.RMNCH_ASSESSMENTS.size(), result.getCountByAssessmentType().size());
+        Assertions.assertEquals(
+                result.getCountByAssessmentType().values().stream().mapToLong(Long::longValue).sum(),
+                result.getRmnchServiceCount());
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void testGetRmnchServiceCountCustomDateRange() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        requestDTO.setUserId("user123");
+        requestDTO.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(getSampleBundle());
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+
+        RmnchServiceCountDTO result = screeningServiceImpl.getRmnchServiceCount(requestDTO);
+
+        Assertions.assertNotNull(result);
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void testGetRmnchServiceCountThrowsBadRequestException() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+
+        assertThrows(BadRequestException.class, () -> {
+            screeningServiceImpl.getRmnchServiceCount(requestDTO);
+        });
+    }
+
+    @Test
+    void testGetRmnchServiceCountPropagatesFailure() {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        requestDTO.setUserId("user123");
+        requestDTO.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && url.contains(Constants.ANC))))
+                .thenThrow(new RuntimeException("fhir down"));
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(url -> url != null && !url.contains(Constants.ANC))))
+                .thenReturn(getSampleBundle());
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getUserTimezoneTime(userContextDTO.getTimezone().getOffset(), TestConstants.INT_ONE, Boolean.TRUE)).thenReturn(TestConstants.BLANK_STRING);
+
+        assertThrows(RuntimeException.class, () -> screeningServiceImpl.getRmnchServiceCount(requestDTO));
+
+        dateUtil.close();
+        userContextHolder.close();
     }
 
     private Bundle getSampleBundle() {

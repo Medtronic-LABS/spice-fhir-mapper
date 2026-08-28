@@ -2031,8 +2031,6 @@ public class PatientServiceImpl implements PatientService {
             );
         }
         fhirBundlePoster.post(transcationBundle);
-        restApiUtil.postBatchRequest(fhirUtils.getFhirBaseUrl(),
-                restApiUtil.constructRequestEntity(transcationBundle));
         patientConverter.convertToEnrollmentResponseDTO(patient, enrollmentResponseDTO);
         return enrollmentResponseDTO;
     }

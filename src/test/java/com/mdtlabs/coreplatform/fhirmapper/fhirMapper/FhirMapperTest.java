@@ -170,6 +170,21 @@ class FhirMapperTest {
     }
 
     @Test
+    void toPatientWithEmptyCollectionsDoesNotThrow() {
+        Patient patient = new Patient();
+        patient.setId(TestConstants.TWO_STR);
+        when(fhirUtils.getIdFromHistoryUrl(TestConstants.TWO_STR)).thenReturn(TestConstants.TWO_STR);
+
+        PatientDTO patientDTO = underTest.toPatient(patient, new PatientDTO());
+
+        Assertions.assertNotNull(patientDTO);
+        Assertions.assertEquals(TestConstants.TWO_STR, patientDTO.getId());
+        Assertions.assertNull(patientDTO.getName());
+        Assertions.assertNull(patientDTO.getPhoneNumber());
+        Assertions.assertNull(patientDTO.getSubVillage());
+    }
+
+    @Test
     void relatedPersonToPatient() {
         RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
         PatientDTO patientDTO = underTest.relatedPersonToPatient(relatedPerson, new PatientDTO());

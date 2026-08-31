@@ -584,7 +584,7 @@ public class FhirMapper {
      * @return Patient object
      */
     public PatientDTO toPatient(Patient patient, PatientDTO patientDTO) {
-        if (null != patient.getName() && null != patient.getName().getFirst()
+        if (!CollectionUtils.isEmpty(patient.getName()) && null != patient.getName().getFirst()
                 && null != patient.getName().getFirst().getText()) {
             patientDTO.setName(patient.getName().getFirst().getText());
         }
@@ -596,7 +596,7 @@ public class FhirMapper {
         if (null != patient.getGender()) {
             patientDTO.setGender(patient.getGender().toString());
         }
-        if (null != patient.getTelecom() && null != patient.getTelecom().getFirst()) {
+        if (!CollectionUtils.isEmpty(patient.getTelecom()) && null != patient.getTelecom().getFirst()) {
             patientDTO.setPhoneNumber(patient.getTelecom().getFirst().getValue());
             patientDTO.setPhoneNumberCategory(getPhoneNumberCategory(patient.getTelecom().getFirst().getUse()));
         }
@@ -631,7 +631,7 @@ public class FhirMapper {
                 }
             });
         }
-        if (null != patient.getAddress() && null != patient.getAddress().getFirst()
+        if (!CollectionUtils.isEmpty(patient.getAddress()) && null != patient.getAddress().getFirst()
                 && null != patient.getAddress().getFirst().getCity()) {
             patientDTO.setSubVillage(patient.getAddress().getFirst().getCity());
         }
@@ -683,7 +683,7 @@ public class FhirMapper {
      * @return Patient object
      */
     public PatientDTO relatedPersonToPatient(RelatedPerson relatedPerson, PatientDTO patientDTO) {
-        if (null != relatedPerson.getName() && null != relatedPerson.getName().getFirst()
+        if (!CollectionUtils.isEmpty(relatedPerson.getName()) && null != relatedPerson.getName().getFirst()
                 && null != relatedPerson.getName().getFirst().getText()) {
             patientDTO.setName(relatedPerson.getName().getFirst().getText());
         }
@@ -700,7 +700,7 @@ public class FhirMapper {
         if (null != relatedPerson.getGender()) {
             patientDTO.setGender(relatedPerson.getGender().toString());
         }
-        if (null != relatedPerson.getTelecom() && null != relatedPerson.getTelecom().getFirst()) {
+        if (!CollectionUtils.isEmpty(relatedPerson.getTelecom()) && null != relatedPerson.getTelecom().getFirst()) {
             patientDTO.setPhoneNumber(relatedPerson.getTelecom().getFirst().getValue());
         }
         if (null != relatedPerson.getBirthDate()) {
@@ -730,11 +730,11 @@ public class FhirMapper {
                 }
             });
         }
-        if (null != relatedPerson.getAddress() && !relatedPerson.getAddress().isEmpty() && null != relatedPerson.getAddress().getFirst()
+        if (!CollectionUtils.isEmpty(relatedPerson.getAddress()) && null != relatedPerson.getAddress().getFirst()
                 && null != relatedPerson.getAddress().getFirst().getCity()) {
             patientDTO.setSubVillage(relatedPerson.getAddress().getFirst().getCity());
         }
-        if (!Objects.isNull(relatedPerson.getTelecom()) && !relatedPerson.getTelecom().isEmpty()) {
+        if (!CollectionUtils.isEmpty(relatedPerson.getTelecom())) {
             patientDTO.setPhoneNumberCategory(getPhoneNumberCategory(relatedPerson.getTelecom().getFirst().getUse()));
         }
 

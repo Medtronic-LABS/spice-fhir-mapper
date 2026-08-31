@@ -727,9 +727,15 @@ public class PatientServiceImpl implements PatientService {
      * fetch exactly that page. A caller that has to see every match - counting distinct ids, for
      * instance - passes true and gets the pages walked and unioned for it.
      * </p>
+     * <p>
+     * Scoped to the caller's district (UHIS-1885). Unscoped {@code getBatchRequest()}/
+     * {@code getAllPages()} would hit HAPI's {@code _ALL} cross-partition tenant under partition mode.
+     * </p>
      */
     private Bundle getPatientListByUrl(String url, boolean fetchAllPages) {
-        return fetchAllPages ? restApiUtil.getAllPages(url) : restApiUtil.getBatchRequest(url);
+        return fetchAllPages
+                ? restApiUtil.getAllPagesForCurrentUser(url)
+                : restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
 
@@ -4572,7 +4578,7 @@ public class PatientServiceImpl implements PatientService {
             }
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                     requestDTO.getLimit(), requestDTO.getSkip()));
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
             SearchPersonDetailsDTO personDetailsDTO;
             for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
                 personDetailsDTO = processSearchPatients(component);
@@ -4614,7 +4620,7 @@ public class PatientServiceImpl implements PatientService {
             }
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                     requestDTO.getLimit(), requestDTO.getSkip()));
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
             patientList = addPatients(patientList, bundle);
         }
         response.put(Constants.PATIENT_LIST, patientList);
@@ -5052,7 +5058,7 @@ public class PatientServiceImpl implements PatientService {
                     Constants.AND, Constants.PARAM_SEARCH_TOTAL_MODE, Constants.EQUAL_SYMBOL, Constants.ACCURATE,
                     Constants.AND, Constants.PARAM_COUNT, Constants.EQUAL_SYMBOL, String.valueOf(Constants.MAX_LIMIT));
         }
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         return bundle.getEntry().size() != bundle.getTotal() ? Math.abs(bundle.getEntry().size() - bundle.getTotal()) :
                 bundle.getTotal();
     }

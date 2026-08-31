@@ -209,6 +209,7 @@ public class TestDataProvider {
     }
 
     public static void dateUtilInit() {
+        dateUtilCleanUp();
         dateUtil = mockStatic(DateUtil.class);
     }
 
@@ -339,7 +340,15 @@ public class TestDataProvider {
     }
 
     public static void dateUtilCleanUp() {
-        dateUtil.close();
+        if (dateUtil != null) {
+            try {
+                dateUtil.close();
+            } catch (Exception ignored) {
+                // already closed or never used
+            } finally {
+                dateUtil = null;
+            }
+        }
     }
 
 

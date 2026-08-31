@@ -360,6 +360,7 @@ public class PatientServiceImpl implements PatientService {
      */
     @Override
     public Map<String, Object> getPatientList(PatientRequestDTO patientRequestDTO) {
+        long startedAt = System.currentTimeMillis();
         Bundle bundle = new Bundle();
         Map<String, Object> responseMap = new HashMap<>();
         List<String> villageIdentifiers = buildVillageIdentifiers(patientRequestDTO);
@@ -367,7 +368,9 @@ public class PatientServiceImpl implements PatientService {
         String url = buildBasePatientUrl(patientRequestDTO, villageIdentifiers, excludedServiceRequestList);
         String filterUrl = constructUrlWithFilter(patientRequestDTO);
         // The list query carries the caller's own _count/_getpagesoffset, so fetch just that page.
+        long listStartedAt = System.currentTimeMillis();
         patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle, false);
+        long listDurationMs = System.currentTimeMillis() - listStartedAt;
         List<PatientDTO> patientList = bundle.getEntry().stream()
                 .filter(entry -> ResourceType.Patient.equals(entry.getResource().getResourceType()))
                 .map(entry -> {
@@ -376,8 +379,19 @@ public class PatientServiceImpl implements PatientService {
                     return fhirMapper.toPatient(patient, patientDTO);
                 })
                 .toList();
-        responseMap.put(Constants.TOTAL_COUNT, getPatientCount(patientRequestDTO, excludedServiceRequestList,
-                filterUrl, villageIdentifiers));
+        long countStartedAt = System.currentTimeMillis();
+        Integer totalCount = getPatientCount(patientRequestDTO, excludedServiceRequestList,
+                filterUrl, villageIdentifiers);
+        long countDurationMs = System.currentTimeMillis() - countStartedAt;
+        Logger.logInfo(StringUtil.concatString(
+                "[getPatientList] skip=", String.valueOf(patientRequestDTO.getSkip()),
+                " limit=", String.valueOf(patientRequestDTO.getLimit()),
+                " listDurationMs=", String.valueOf(listDurationMs),
+                " listResultCount=", String.valueOf(patientList.size()),
+                " countDurationMs=", String.valueOf(countDurationMs),
+                " totalCount=", String.valueOf(totalCount),
+                " totalDurationMs=", String.valueOf(System.currentTimeMillis() - startedAt)));
+        responseMap.put(Constants.TOTAL_COUNT, totalCount);
         responseMap.put(Constants.PATIENT_LIST, patientList);
         responseMap.put(Constants.REFERENCE_PATIENT_ID, patientList.isEmpty() ? null : patientList.getLast().getId());
         return responseMap;
@@ -418,9 +432,11 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * <p>
-     * This method retrieves the total count of patients based on the given criteria.
-     * Uses the same villageIdentifiers already built by the list path to guarantee
-     * the count query is structurally identical to the list query.
+     * Resolves the total match count from FHIR using {@code _summary=count} on the same filter
+     * set as the paged list, rather than walking every matching Patient resource. Counts across
+     * the text sub-queries are summed; the sum can marginally over-count a person who matches two
+     * different text params (e.g. national-id and phone), which is the same trade-off already
+     * accepted by {@link #getRelatedPersonTotalCount}.
      * </p>
      *
      * @param patientRequestDTO  Contains the request parameters for filtering patients.
@@ -448,17 +464,17 @@ public class PatientServiceImpl implements PatientService {
                             String.valueOf(patientRequestDTO.getPatientFilter().getSubVillageId()));
             url = StringUtil.concatString(url, String.format(Constants.PATIENT_IDENTIFIER, subVillageIdentifier));
         }
-        Bundle bundle = new Bundle();
-        // Every match is needed, not just a page: the count is the size of the de-duplicated id set,
-        // and a patient can be matched by more than one of the sub-queries above.
-        patientSearchWithFilter(StringUtil.concatString(url, filterUrl), patientRequestDTO, bundle, true);
-        Set<String> patientIds = new HashSet<>();
-        bundle.getEntry().forEach(entry -> {
-            if (entry.getResource() instanceof Patient patient) {
-                patientIds.add(patient.getIdPart());
+        int total = 0;
+        for (String queryUrl : buildPatientListSearchUrls(StringUtil.concatString(url, filterUrl),
+                patientRequestDTO)) {
+            String countUrl = StringUtil.concatString(queryUrl, Constants.AND, Constants.TOTAL_COUNT_PARAM);
+            // _summary=count returns the tally in Bundle.total with no entries, so nothing to page.
+            Bundle bundle = getPatientListByUrl(countUrl, false);
+            if (Objects.nonNull(bundle)) {
+                total += bundle.getTotal();
             }
-        });
-        return patientIds.size();
+        }
+        return total;
     }
 
     /**
@@ -497,31 +513,36 @@ public class PatientServiceImpl implements PatientService {
      */
     private void patientSearchWithFilter(String url, PatientRequestDTO patientRequestDTO, Bundle bundle,
             boolean fetchAllPages) {
-        if (!Objects.isNull(patientRequestDTO.getSearchText())) {
-            String searchText = patientRequestDTO.getSearchText();
-            if (CommonUtil.isAllNumeric(searchText)) {
-                String nationalIdUrl =
-                        StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
-                String phoneUrl =
-                        StringUtil.concatString(url, String.format(Constants.PATIENT_PHONE_SEARCH_PARAM, searchText));
-                getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
-                getMergedBundle(getPatientListByUrl(phoneUrl, fetchAllPages), bundle);
-            } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
-                String nationalIdUrl = StringUtil.concatString(url,
-                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
-                getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
-            } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
-                String nameUrl = StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText));
-                getMergedBundle(getPatientListByUrl(nameUrl, fetchAllPages), bundle);
-                if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
-                    String nationalIdUrl = StringUtil.concatString(url,
-                            String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText));
-                    getMergedBundle(getPatientListByUrl(nationalIdUrl, fetchAllPages), bundle);
-                }
-            }
-        } else {
-            getMergedBundle(getPatientListByUrl(url, fetchAllPages), bundle);
+        for (String queryUrl : buildPatientListSearchUrls(url, patientRequestDTO)) {
+            getMergedBundle(getPatientListByUrl(queryUrl, fetchAllPages), bundle);
         }
+    }
+
+    /**
+     * Expands {@code searchText} into the concrete Patient search URLs that
+     * {@link #patientSearchWithFilter} and {@link #getPatientCount} share. Classification
+     * (numeric / alphanumeric / name) is unchanged so list and count stay on the same filter set.
+     * An empty list means the search text did not match any branch and no FHIR call should be made.
+     */
+    private List<String> buildPatientListSearchUrls(String url, PatientRequestDTO patientRequestDTO) {
+        if (Objects.isNull(patientRequestDTO.getSearchText())) {
+            return List.of(url);
+        }
+        String searchText = patientRequestDTO.getSearchText();
+        List<String> urls = new ArrayList<>();
+        if (CommonUtil.isAllNumeric(searchText)) {
+            urls.add(StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+            urls.add(StringUtil.concatString(url, String.format(Constants.PATIENT_PHONE_SEARCH_PARAM, searchText)));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_AND_NUMERIC)) {
+            urls.add(StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+        } else if (!CommonUtil.isValidSearchData(searchText, Constants.ALPHA_NUMERIC_WITH_SPACE)) {
+            urls.add(StringUtil.concatString(url, String.format(Constants.PATIENT_PARAMS_NAME, searchText)));
+            if (!searchText.trim().contains(Constants.EMPTY_SPACE)) {
+                urls.add(StringUtil.concatString(url,
+                        String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, searchText)));
+            }
+        }
+        return urls;
     }
 
     /**

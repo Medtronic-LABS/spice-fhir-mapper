@@ -842,10 +842,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SORT_BY_ID_DESC = "&_sort=-_id";
 
     public static final String PATIENT_LIST_PARAMS = "Patient?_count=%s&_getpagesoffset=%s&active=true&_sort=-_lastUpdated";
-    // Qualified reference: PATIENT_ACTIVE_STATUS is declared further down, and a simple name would be
-    // an illegal forward reference in a field initializer.
-    public static final String PATIENT_TOTAL_PARAMS =
-            "Patient?_count=" + FHIR_SEARCH_PAGE_SIZE + Constants.PATIENT_ACTIVE_STATUS;
+    /**
+     * Base for the Patient total-count search used by {@code /patient/list}. Callers append
+     * {@link #TOTAL_COUNT_PARAM} so FHIR returns {@code Bundle.total} with no entries, instead of
+     * walking {@link #FHIR_SEARCH_PAGE_SIZE} pages of Patient resources just to count them.
+     */
+    public static final String PATIENT_TOTAL_PARAMS = "Patient?active=true";
     /** Base for the RelatedPerson total-count search; callers append {@link #TOTAL_COUNT_PARAM}. */
     public static final String RELATED_PERSON_TOTAL_PARAMS = "RelatedPerson?active=true";
     public static final String HAS_ACTIVE_MEDICATION_REQUEST = "&_has:MedicationRequest:requester:status=active";

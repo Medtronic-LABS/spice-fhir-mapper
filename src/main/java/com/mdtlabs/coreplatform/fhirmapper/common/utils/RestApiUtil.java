@@ -444,12 +444,14 @@ public class RestApiUtil {
         log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
         HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
         return withFhirClientPermit("getBatchRequest " + requestUri, () -> {
+            long startedAt = System.currentTimeMillis();
             try {
                 HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
                         String.class);
                 Bundle bundle = fhirContext.newJsonParser().parseResource(Bundle.class, res.getBody());
                 int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
-                log.info("[getBatchRequest] FHIR responded 200, entry count={}, url={}", entryCount, requestUri);
+                log.info("[getBatchRequest] FHIR responded 200, entry count={}, durationMs={}, url={}",
+                        entryCount, System.currentTimeMillis() - startedAt, requestUri);
                 return bundle;
             } catch (DataNotFoundException e) {
                 // The shared RestTemplate's error handler (RestTemplateResponseErrorHandler) remaps a 404

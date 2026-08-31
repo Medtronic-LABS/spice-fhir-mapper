@@ -270,13 +270,14 @@ class PatientServiceImplTest {
         String encounterTypeFilter = "&_has:Encounter:subject:identifier=nullencounter-type|enrollment,nullencounter-type|NCD";
         String listBaseUrl = "Patient?_count=10&_getpagesoffset=0&active=true&_sort=-_lastUpdated&identifier=nullunion-id|1L"
                 + encounterTypeFilter;
-        String countBaseUrl = "Patient?_count=500&active=true&identifier=nullunion-id|1L" + encounterTypeFilter;
+        String countBaseUrl = "Patient?active=true&identifier=nullunion-id|1L" + encounterTypeFilter;
 
         //when
         when(restApiUtil.getBatchRequest(listBaseUrl + "&name:contains=malaria")).thenReturn(bundle);
         when(restApiUtil.getBatchRequest(listBaseUrl + "&national-id-search:contains=malaria")).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(countBaseUrl + "&name:contains=malaria")).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(countBaseUrl + "&national-id-search:contains=malaria")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(countBaseUrl + "&name:contains=malaria&_summary=count")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequest(countBaseUrl + "&national-id-search:contains=malaria&_summary=count"))
+                .thenReturn(bundle);
         when(fhirMapper.toPatient(any(), any())).thenReturn(TestDataProvider.getPatientDTO());
 
         //then
@@ -320,6 +321,156 @@ class PatientServiceImplTest {
         //then
         Map<String, Object> response = patientService.getPatientList(patientRequestDTO);
         assertFalse(response.isEmpty());
+    }
+
+    @Test
+    void getPatientList_firstPageFetchesRequestedFhirPageAndSummaryCount() {
+        PatientRequestDTO request = patientListRequest(0, 15);
+        stubPatientListFhir(patientPage(15), 2320);
+
+        Map<String, Object> response = patientService.getPatientList(request);
+
+        List<String> patientUrls = capturedPatientUrls();
+        Assertions.assertEquals(2, patientUrls.size());
+        String listUrl = patientUrls.stream().filter(url -> !url.contains(Constants.TOTAL_COUNT_PARAM)).findFirst()
+                .orElseThrow();
+        String countUrl = patientUrls.stream().filter(url -> url.contains(Constants.TOTAL_COUNT_PARAM)).findFirst()
+                .orElseThrow();
+
+        Assertions.assertTrue(listUrl.contains("_count=15"));
+        Assertions.assertTrue(listUrl.contains("_getpagesoffset=0"));
+        Assertions.assertTrue(listUrl.contains("active=true"));
+        Assertions.assertTrue(listUrl.contains("_sort=-_lastUpdated"));
+        Assertions.assertTrue(listUrl.contains("union-id|"));
+        Assertions.assertTrue(listUrl.contains("_has:Encounter:subject:identifier="));
+        Assertions.assertTrue(listUrl.contains(Constants.ENROLLMENT));
+        Assertions.assertTrue(listUrl.contains(Constants.NCD));
+        Assertions.assertFalse(listUrl.contains("_count=500"));
+
+        Assertions.assertTrue(countUrl.contains(Constants.TOTAL_COUNT_PARAM));
+        Assertions.assertTrue(countUrl.contains("active=true"));
+        Assertions.assertTrue(countUrl.contains("union-id|"));
+        Assertions.assertTrue(countUrl.contains("_has:Encounter:subject:identifier="));
+        Assertions.assertTrue(countUrl.contains(Constants.ENROLLMENT));
+        Assertions.assertTrue(countUrl.contains(Constants.NCD));
+        Assertions.assertFalse(countUrl.contains("_count=500"));
+        Assertions.assertFalse(countUrl.contains("_getpagesoffset"));
+        Assertions.assertFalse(countUrl.contains("_sort="));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+
+        Assertions.assertEquals(15, ((List<?>) response.get(Constants.PATIENT_LIST)).size());
+        Assertions.assertEquals(2320, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertTrue(response.containsKey(Constants.REFERENCE_PATIENT_ID));
+        Assertions.assertEquals("pat-14", response.get(Constants.REFERENCE_PATIENT_ID));
+    }
+
+    @Test
+    void getPatientList_secondPageUsesRequestedOffset() {
+        PatientRequestDTO request = patientListRequest(15, 15);
+        stubPatientListFhir(patientPage(15), 2320);
+
+        Map<String, Object> response = patientService.getPatientList(request);
+
+        List<String> patientUrls = capturedPatientUrls();
+        String listUrl = patientUrls.stream().filter(url -> !url.contains(Constants.TOTAL_COUNT_PARAM)).findFirst()
+                .orElseThrow();
+        Assertions.assertTrue(listUrl.contains("_count=15"));
+        Assertions.assertTrue(listUrl.contains("_getpagesoffset=15"));
+        Assertions.assertFalse(listUrl.contains("_count=500"));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+        Assertions.assertEquals(15, ((List<?>) response.get(Constants.PATIENT_LIST)).size());
+        Assertions.assertEquals(2320, response.get(Constants.TOTAL_COUNT));
+    }
+
+    @Test
+    void getPatientList_returnsFewerRecordsWhenPageIsShort() {
+        PatientRequestDTO request = patientListRequest(0, 15);
+        stubPatientListFhir(patientPage(5), 5);
+
+        Map<String, Object> response = patientService.getPatientList(request);
+
+        Assertions.assertEquals(5, ((List<?>) response.get(Constants.PATIENT_LIST)).size());
+        Assertions.assertEquals(5, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertEquals("pat-4", response.get(Constants.REFERENCE_PATIENT_ID));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getPatientList_returnsEmptyListAndZeroTotalWhenNoPatientsMatch() {
+        PatientRequestDTO request = patientListRequest(0, 15);
+        stubPatientListFhir(new Bundle(), 0);
+
+        Map<String, Object> response = patientService.getPatientList(request);
+
+        Assertions.assertTrue(((List<?>) response.get(Constants.PATIENT_LIST)).isEmpty());
+        Assertions.assertEquals(0, response.get(Constants.TOTAL_COUNT));
+        Assertions.assertNull(response.get(Constants.REFERENCE_PATIENT_ID));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getPatientList_searchTextStillUsesSummaryCountInsteadOfPagingAllMatches() {
+        PatientRequestDTO request = patientListRequest(0, 15);
+        request.setSearchText(TestConstants.ONE_STR);
+        stubPatientListFhir(patientPage(2), 7);
+
+        Map<String, Object> response = patientService.getPatientList(request);
+
+        List<String> patientUrls = capturedPatientUrls();
+        Assertions.assertTrue(patientUrls.stream().anyMatch(url -> url.contains(Constants.TOTAL_COUNT_PARAM)
+                && url.contains("national-id-search")));
+        Assertions.assertTrue(patientUrls.stream().anyMatch(url -> url.contains(Constants.TOTAL_COUNT_PARAM)
+                && url.contains("phone-search")));
+        Assertions.assertTrue(patientUrls.stream().noneMatch(url -> url.contains("_count=500")));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+        Assertions.assertEquals(14, response.get(Constants.TOTAL_COUNT));
+    }
+
+    private PatientRequestDTO patientListRequest(int skip, int limit) {
+        PatientRequestDTO request = TestDataProvider.getPatientRequestDTO();
+        request.setSkip(skip);
+        request.setLimit(limit);
+        return request;
+    }
+
+    private Bundle patientPage(int count) {
+        Bundle bundle = new Bundle();
+        for (int i = 0; i < count; i++) {
+            Patient patient = TestDataProvider.getPatient();
+            patient.setId("pat-" + i);
+            bundle.addEntry().setResource(patient);
+        }
+        return bundle;
+    }
+
+    private Bundle countOnlyBundle(int total) {
+        Bundle bundle = new Bundle();
+        bundle.setTotal(total);
+        return bundle;
+    }
+
+    private void stubPatientListFhir(Bundle listBundle, int total) {
+        when(fhirMapper.toPatient(any(), any())).thenAnswer(invocation -> {
+            Patient patient = invocation.getArgument(0);
+            PatientDTO dto = new PatientDTO();
+            dto.setId(patient.getIdPart());
+            return dto;
+        });
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url != null && url.contains(Constants.TOTAL_COUNT_PARAM)) {
+                return countOnlyBundle(total);
+            }
+            return listBundle;
+        });
+    }
+
+    private List<String> capturedPatientUrls() {
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(captor.capture());
+        return captor.getAllValues().stream()
+                .filter(url -> url != null && url.startsWith("Patient"))
+                .toList();
     }
 
     @Test

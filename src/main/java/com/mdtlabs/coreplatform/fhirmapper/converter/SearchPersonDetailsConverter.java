@@ -188,16 +188,32 @@ public class SearchPersonDetailsConverter {
      */
     public PatientDetailsDTO constructSearchPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
                                                           String type) {
+        return constructSearchPersonDetails(searchPersonDetailsDTO, type, false);
+    }
+
+    /**
+     * Constructs search person details, optionally keeping all member-specific FHIR reads in the
+     * authenticated user's district partition.
+     *
+     * @param searchPersonDetailsDTO the search patient details
+     * @param type                   the type of patient search
+     * @param scopeToCurrentUser     whether member-specific reads should use the current user's partition
+     * @return patient details
+     */
+    public PatientDetailsDTO constructSearchPersonDetails(SearchPersonDetailsDTO searchPersonDetailsDTO,
+                                                          String type, boolean scopeToCurrentUser) {
         fhirUtils.initiateCodesMap();
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
         BioDataDTO bioDataDTO = new BioDataDTO();
         String resolvedType = Objects.nonNull(type) ? type : Constants.EMPTY_STRING;
         applyObservationBioMetrics(searchPersonDetailsDTO, bioMetricsDTO);
-        applyRelatedPersonDetails(searchPersonDetailsDTO, patientDetailsDTO, bioMetricsDTO, bioDataDTO, resolvedType);
+        applyRelatedPersonDetails(searchPersonDetailsDTO, patientDetailsDTO, bioMetricsDTO, bioDataDTO, resolvedType,
+                scopeToCurrentUser);
         setScreenedLandmark(patientDetailsDTO, searchPersonDetailsDTO.getVitalSignsObservation());
         applyPatientLandmark(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
-        applyPatientOrRelatedPersonIdentifiers(searchPersonDetailsDTO, patientDetailsDTO, resolvedType);
+        applyPatientOrRelatedPersonIdentifiers(searchPersonDetailsDTO, patientDetailsDTO, resolvedType,
+                scopeToCurrentUser);
         if (resolvedType.equalsIgnoreCase(Constants.DISPENSE)) {
             setLastRefillDetails(patientDetailsDTO, searchPersonDetailsDTO.getPatient());
             return patientDetailsDTO;
@@ -221,7 +237,8 @@ public class SearchPersonDetailsConverter {
                                            PatientDetailsDTO patientDetailsDTO,
                                            BioMetricsDTO bioMetricsDTO,
                                            BioDataDTO bioDataDTO,
-                                           String resolvedType) {
+                                           String resolvedType,
+                                           boolean scopeToCurrentUser) {
         if (Objects.isNull(searchPersonDetailsDTO.getRelatedPerson())) {
             return;
         }
@@ -230,7 +247,7 @@ public class SearchPersonDetailsConverter {
         this.setSearchPersonBioDataDetails(patientDetailsDTO, bioMetricsDTO, bioDataDTO);
         this.setSearchPersonBioMetricsDetails(patientDetailsDTO, bioMetricsDTO);
         if (!Constants.OFFLINE_ASSESSMENT.equals(resolvedType)) {
-            this.setNextMedicalReviewDate(patientDetailsDTO, relatedPerson);
+            this.setNextMedicalReviewDate(patientDetailsDTO, relatedPerson, scopeToCurrentUser);
         }
         patientDetailsDTO.setId(relatedPerson.getIdPart());
         if (relatedPerson.hasPatient()
@@ -253,9 +270,11 @@ public class SearchPersonDetailsConverter {
 
     private void applyPatientOrRelatedPersonIdentifiers(SearchPersonDetailsDTO searchPersonDetailsDTO,
                                                         PatientDetailsDTO patientDetailsDTO,
-                                                        String resolvedType) {
+                                                        String resolvedType,
+                                                        boolean scopeToCurrentUser) {
         if (Objects.nonNull(searchPersonDetailsDTO.getPatient())) {
-            applyPatientIdentifiers(searchPersonDetailsDTO.getPatient(), patientDetailsDTO, resolvedType);
+            applyPatientIdentifiers(searchPersonDetailsDTO.getPatient(), patientDetailsDTO, resolvedType,
+                    scopeToCurrentUser);
             return;
         }
         if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())
@@ -270,7 +289,7 @@ public class SearchPersonDetailsConverter {
     }
 
     private void applyPatientIdentifiers(Patient patient, PatientDetailsDTO patientDetailsDTO,
-                                         String resolvedType) {
+                                         String resolvedType, boolean scopeToCurrentUser) {
         patient.getIdentifier()
                 .forEach(identifier -> {
                     if (FhirIdentifierConstants.VIRTUAL_ID_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -297,7 +316,7 @@ public class SearchPersonDetailsConverter {
         setEnrolledDate(patient, patientDetailsDTO);
         setPatientOccupation(patient, patientDetailsDTO);
         if (!Constants.OFFLINE_ASSESSMENT.equals(resolvedType)) {
-            setPatientHealthInsuranceDetails(patient, patientDetailsDTO);
+            setPatientHealthInsuranceDetails(patient, patientDetailsDTO, scopeToCurrentUser);
         }
     }
 
@@ -348,9 +367,12 @@ public class SearchPersonDetailsConverter {
      *
      */
     private void setNextMedicalReviewDate(PatientDetailsDTO patientDetailsDTO,
-                                          RelatedPerson relatedPerson) {
+                                          RelatedPerson relatedPerson,
+                                          boolean scopeToCurrentUser) {
         String url = String.format(Constants.GET_PATIENT_APPOINTMENT, relatedPerson.getIdPart(), FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE);
-        Bundle appointmentBundle = restApiUtil.getBatchRequest(url);
+        Bundle appointmentBundle = scopeToCurrentUser
+                ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url);
         Appointment appointment = null;
 
         if (Objects.nonNull(appointmentBundle)
@@ -372,9 +394,12 @@ public class SearchPersonDetailsConverter {
      * @param patientDetailsDTO   The search patient details DTO
      *
      */
-    private void setPatientHealthInsuranceDetails(Patient patient, PatientDetailsDTO patientDetailsDTO) {
+    private void setPatientHealthInsuranceDetails(Patient patient, PatientDetailsDTO patientDetailsDTO,
+                                                  boolean scopeToCurrentUser) {
         String url = String.format(Constants.GET_PATIENT_COVERAGE, patient.getIdPart());
-        Bundle coverageBundle = restApiUtil.getBatchRequest(url);
+        Bundle coverageBundle = scopeToCurrentUser
+                ? restApiUtil.getBatchRequestForCurrentUser(url)
+                : restApiUtil.getBatchRequest(url);
         Coverage coverage = null;
 
         if (Objects.nonNull(coverageBundle)

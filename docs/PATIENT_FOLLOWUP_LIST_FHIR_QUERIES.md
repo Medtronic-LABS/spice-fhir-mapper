@@ -276,9 +276,13 @@ JPA search engine. The only project-specific pieces relevant here are custom
 which register the `identifier`-based search params (`patient-registered`,
 `organization-id`, `union-id`, `village-id`, `patient-id`, etc.) used above.
 
-Calls from `fhir-mapper` go straight to `${app.fhir-server-url}`
-(`HAPI_SERVER_URL` env var) via a plain `RestTemplate.exchange(...)` GET in
-`RestApiUtil` — not a Feign client.
+Calls from `fhir-mapper` go through `followUpFhirGet` /
+`followUpFhirGetAllPages`, which use `RestApiUtil.getBatchRequestForCurrentUser`
+/ `getAllPagesForCurrentUser` (UHIS-1885). Under partition mode that prefixes
+the caller's district onto `${app.fhir-server-url}` (e.g.
+`http://fhirserver:8091/fhir/{districtCode}/Appointment?...`) instead of
+HAPI's `_ALL` cross-partition tenant. If the user has no single district, the
+read still falls back to `_ALL`. Writes never use this path.
 
 ## Summary table
 

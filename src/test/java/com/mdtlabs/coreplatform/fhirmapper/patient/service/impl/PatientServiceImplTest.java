@@ -4788,7 +4788,7 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
         Assertions.assertEquals(0L, response.getTotalCount());
         Assertions.assertTrue(response.getData().isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("ServiceRequest")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("ServiceRequest")));
     }
 
     @Test
@@ -5166,7 +5166,7 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")
                 && url.contains(String.format(Constants.IDENTIFIER_NOT,
                         FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE))
                 && !url.contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL + Constants.VERTICAL_BAR
@@ -5183,7 +5183,7 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")
                 && url.contains(String.format(Constants.IDENTIFIER_NOT,
                         FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL, Constants.STRING_TRUE))));
     }
@@ -5295,7 +5295,7 @@ class PatientServiceImplTest {
 
         Assertions.assertEquals(0L, response.getTotalCount());
         Assertions.assertTrue(response.getData().isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("Patient?")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Patient?")));
     }
 
     @Test
@@ -5478,7 +5478,7 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")
                 && url.contains(StringUtil.concatString(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL,
                         Constants.VERTICAL_BAR, "14"))
                 && !url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL)
@@ -7301,9 +7301,9 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")
                 && url.contains(String.format(Constants.PATIENT_PARAMS_NATIONAL_ID, "0550008870029"))));
-        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")
                 && url.contains(String.format(Constants.PATIENT_PARAMS_TELECOM, "0550008870029"))));
     }
 
@@ -8049,7 +8049,7 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("ServiceRequest")
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("ServiceRequest")
                 && url.contains("performer:RelatedPerson.active=true")
                 && url.contains("_include=ServiceRequest:performer")
                 && url.contains("performer:RelatedPerson.identifier=")
@@ -8058,7 +8058,7 @@ class PatientServiceImplTest {
                         + FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL + Constants.VERTICAL_BAR
                         + Constants.STRING_TRUE)
                 && !url.contains(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)));
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")));
     }
 
     @Test
@@ -8069,7 +8069,7 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("Appointment")
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Appointment")
                 && url.contains("actor:RelatedPerson.active=true")
                 && url.contains("_include=Appointment:actor")
                 && url.contains(FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
@@ -8077,7 +8077,7 @@ class PatientServiceImplTest {
                 && url.contains(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL + Constants.VERTICAL_BAR + "14")
                 && url.contains(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL + Constants.VERTICAL_BAR
                         + Constants.STRING_TRUE)));
-        verify(restApiUtil, never()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")));
     }
 
     @Test
@@ -8088,8 +8088,8 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
-        verify(restApiUtil, never()).getBatchRequest(argThat(url ->
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url ->
                 url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")));
     }
 
@@ -8102,9 +8102,21 @@ class PatientServiceImplTest {
 
         patientService.getFollowUpListByUnionIds(request);
 
-        verify(restApiUtil, atLeastOnce()).getBatchRequest(argThat(url -> url.startsWith("RelatedPerson")));
-        verify(restApiUtil, never()).getBatchRequest(argThat(url ->
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("RelatedPerson")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url ->
                 url.startsWith("ServiceRequest") && url.contains("performer:RelatedPerson")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_scopesFhirReadsToCurrentUserDistrict() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Appointment")));
+        verify(restApiUtil, never()).getAllPages(anyString());
     }
 
     @Test

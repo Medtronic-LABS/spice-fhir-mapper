@@ -4541,6 +4541,97 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_populatesBpAndFastingBgForAncEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM, Constants.SYSTOLIC, "128"));
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM, Constants.DIASTOLIC, "82"));
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_POINT_OF_CARE_INVESTIGATIONS, Constants.BLOOD_SUGAR_FASTING, "92"));
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_POINT_OF_CARE_INVESTIGATIONS, Constants.BLOOD_SUGAR_RANDOM, "140"));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("128/82", observations.get(Constants.BP));
+        Assertions.assertEquals("92", observations.get(Constants.BG));
+        Assertions.assertEquals("Fasting", observations.get(Constants.BG_TYPE));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesRandomBgForAncEncounterWhenFastingAbsent() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_POINT_OF_CARE_INVESTIGATIONS, Constants.BLOOD_SUGAR_RANDOM, "145"));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("145", observations.get(Constants.BG));
+        Assertions.assertEquals("Random", observations.get(Constants.BG_TYPE));
+        Assertions.assertFalse(observations.containsKey(Constants.BP));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_omitsBpAndBgForAncEncounterWithoutVitalComponents() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(
+                buildCodeTextVitalObservation("500175", Constants.ANC_VISIT_NUMBER, "2"));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("2", observations.get(Constants.ANC_VISIT_NUMBER));
+        Assertions.assertFalse(observations.containsKey(Constants.BP));
+        Assertions.assertFalse(observations.containsKey(Constants.BG));
+        Assertions.assertFalse(observations.containsKey(Constants.BG_TYPE));
+    }
+
+    @Test
     void getMemberAssessmentHistory_populatesHealthHistoryAndDiagnosisForEnrollmentEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500160");

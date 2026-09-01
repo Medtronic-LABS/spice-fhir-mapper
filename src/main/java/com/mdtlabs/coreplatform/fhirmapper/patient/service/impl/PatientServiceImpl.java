@@ -148,6 +148,14 @@ public class PatientServiceImpl implements PatientService {
             Constants.FAMILY_PLANNING);
 
     /**
+     * {@code bgType} values emitted for ANC's member-assessment-history {@code bg} key — ANC's
+     * point-of-care form captures fasting/random blood sugar as separate components rather than a
+     * single typed reading like NCD, so the type is inferred from which component was populated.
+     */
+    private static final String ANC_BLOOD_GLUCOSE_TYPE_FASTING = "Fasting";
+    private static final String ANC_BLOOD_GLUCOSE_TYPE_RANDOM = "Random";
+
+    /**
      * {@code identifier=} query value (comma-OR'd {@code system|value} tokens) restricting Encounter
      * lookups to RMNCH encounter types, keyed off the Encounter's own {@code ENCOUNTER_TYPE_SYSTEM_URL}
      * identifier. Used to scope patient-vital Observations to RMNCH encounters only, since the
@@ -7696,6 +7704,54 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.HEMOGLOBIN,
                 findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
                         Constants.HEMOGLOBIN));
+        populateAncVitalsIntoObservationMap(result, observations);
+    }
+
+    /**
+     * Surfaces ANC's blood pressure/blood sugar readings under the same {@code bp}/{@code bg}/
+     * {@code bgType} keys the NCD vitals path ({@link #buildVitalsMapFromObservations}) already
+     * emits, so downstream consumers don't need service-type-specific parsing.
+     */
+    private void populateAncVitalsIntoObservationMap(Map<String, String> result, List<Observation> observations) {
+        putIfPresent(result, Constants.BP, formatAncBloodPressure(observations));
+        populateAncBloodGlucose(result, observations);
+    }
+
+    private String formatAncBloodPressure(List<Observation> observations) {
+        String systolic = findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                Constants.SYSTOLIC);
+        if (StringUtils.isBlank(systolic)) {
+            return null;
+        }
+        String diastolic = findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                Constants.DIASTOLIC);
+        return StringUtils.isNotBlank(diastolic) ? systolic + Constants.FORWARD_SLASH + diastolic : systolic;
+    }
+
+    /**
+     * ANC's point-of-care form only ever populates one of {@code bloodSugarFasting}/
+     * {@code bloodSugarRandom}/{@code bloodSugar} per visit, so the first non-blank of the three
+     * (fasting, then random, then the untyped generic reading) determines both {@code bg} and,
+     * where applicable, {@code bgType}.
+     */
+    private void populateAncBloodGlucose(Map<String, String> result, List<Observation> observations) {
+        String fasting = findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
+                Constants.BLOOD_SUGAR_FASTING);
+        if (StringUtils.isNotBlank(fasting)) {
+            result.put(Constants.BG, fasting);
+            result.put(Constants.BG_TYPE, ANC_BLOOD_GLUCOSE_TYPE_FASTING);
+            return;
+        }
+        String random = findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
+                Constants.BLOOD_SUGAR_RANDOM);
+        if (StringUtils.isNotBlank(random)) {
+            result.put(Constants.BG, random);
+            result.put(Constants.BG_TYPE, ANC_BLOOD_GLUCOSE_TYPE_RANDOM);
+            return;
+        }
+        putIfPresent(result, Constants.BG,
+                findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
+                        Constants.BLOOD_SUGAR));
     }
 
     private void populatePncMotherObservations(Map<String, String> result, List<Observation> observations) {

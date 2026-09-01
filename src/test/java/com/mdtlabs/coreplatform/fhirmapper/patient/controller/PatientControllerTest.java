@@ -307,6 +307,7 @@ class PatientControllerTest {
         //then
         PatientDetailsDTO response = patientController.searchPatientDetails(requestDTO);
         Assertions.assertNotNull(response);
+        verify(patientService).searchPatientDetails(requestDTO);
     }
 
     @Test

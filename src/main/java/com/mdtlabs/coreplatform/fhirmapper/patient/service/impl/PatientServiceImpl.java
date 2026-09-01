@@ -5107,21 +5107,32 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     public PatientDetailsDTO searchPatientDetails(RequestDTO requestDTO) {
+        return searchPatientDetails(requestDTO, Boolean.TRUE.equals(requestDTO.getScopeToCurrentUser()));
+    }
+
+    private PatientDetailsDTO searchPatientDetails(RequestDTO requestDTO, boolean scopeToCurrentUser) {
         String searchRelatedPersonQuery = String.format(
                 Constants.SEARCH_RELATED_PERSON,
                 requestDTO.getId());
-        Bundle bundle = restApiUtil.getBatchRequest(searchRelatedPersonQuery);
+        Bundle bundle = scopeToCurrentUser
+                ? restApiUtil.getBatchRequestForCurrentUser(searchRelatedPersonQuery)
+                : restApiUtil.getBatchRequest(searchRelatedPersonQuery);
         String searchVitalSigns = String.format(Constants.SEARCH_VITAL_SIGNS_BY_RELATED_PERSON, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.OBSERVATION_VITAL_SIGNS,
                 requestDTO.getId());
-        Bundle vitalResponsBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        Bundle vitalResponsBundle = scopeToCurrentUser
+                ? restApiUtil.getBatchRequestForCurrentUser(searchVitalSigns)
+                : restApiUtil.getBatchRequest(searchVitalSigns);
         spiceConverter.addBundleEntries(vitalResponsBundle, bundle);
         PatientDetailsDTO patientDetailsDTO = new PatientDetailsDTO();
         SearchPersonDetailsDTO searchPersonDetailsDTO;
         if (Objects.nonNull(bundle) && !bundle.getEntry().isEmpty()) {
             searchPersonDetailsDTO = processSearchPatientDetails(bundle);
-            patientDetailsDTO = searchPersonDetailsConverter
-                    .constructSearchPersonDetails(searchPersonDetailsDTO, requestDTO.getType());
+            patientDetailsDTO = scopeToCurrentUser
+                    ? searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO,
+                            requestDTO.getType(), true)
+                    : searchPersonDetailsConverter.constructSearchPersonDetails(searchPersonDetailsDTO,
+                            requestDTO.getType());
             if (!Objects.isNull(searchPersonDetailsDTO.getPatient())) {
                 requestDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
                 patientDetailsDTO.setPatientReference(searchPersonDetailsDTO.getPatient().getIdPart());
@@ -5135,7 +5146,8 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setInitialReviewed(patientVisitService.getPatientMedicalReviewStatus(requestDTO.getId()));
             if (Objects.nonNull(searchPersonDetailsDTO.getRelatedPerson())) {
                 patientDetailsDTO.setProvisionalDiagnosis(
-                        getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart()));
+                        getProvisionalDiagnosisDetails(searchPersonDetailsDTO.getRelatedPerson().getIdPart(),
+                                scopeToCurrentUser));
             }
         } else {
             Logger.logInfo("No mapping related person found for search Id" + requestDTO.getId());
@@ -5242,10 +5254,12 @@ public class PatientServiceImpl implements PatientService {
      * @param memberId the ID of the patient whose provisional diagnosis details are to be retrieved
      * @return a List of Strings containing the text of each provisional diagnosis
      */
-    private List<String> getProvisionalDiagnosisDetails(String memberId) {
+    private List<String> getProvisionalDiagnosisDetails(String memberId, boolean scopeToCurrentUser) {
         List<String> provisionalDiagnosis = new ArrayList<>();
         String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, memberId);
-        Bundle bundle = restApiUtil.getAllPages(url);
+        Bundle bundle = scopeToCurrentUser
+                ? restApiUtil.getAllPagesForCurrentUser(url)
+                : restApiUtil.getAllPages(url);
         if (!Objects.isNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             provisionalDiagnosis = fhirAssessmentMapper.getProvisionalDiagnosisDetails(bundle);
         }
@@ -8222,10 +8236,17 @@ public class PatientServiceImpl implements PatientService {
                 " totalExecutionMs=", String.valueOf(totalMs)));
     }
 
+    /**
+     * Issues one follow-up FHIR GET, scoped to the caller's district (UHIS-1885). Unscoped
+     * {@code getBatchRequest()} would hit HAPI's {@code _ALL} cross-partition tenant under
+     * partition mode. This is a per-user nurse/facility dashboard (site- or union-scoped), not a
+     * system-wide search, so ambient district scoping is the same contract as
+     * {@link #getPatientListByUrl}.
+     */
     private Bundle followUpFhirGet(String url) {
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         long startMs = System.currentTimeMillis();
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.nonNull(metrics)) {
             metrics.fhirCallCount++;
             metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;
@@ -8237,12 +8258,13 @@ public class PatientServiceImpl implements PatientService {
      * Paged counterpart of {@link #followUpFhirGet(String)}, for the follow-up batch searches whose
      * bounded {@code _count} means one response no longer carries the whole result set. The elapsed
      * time covers the entire page walk; {@code fhirCallCount} counts the logical query rather than
-     * each page, since paging happens inside {@link RestApiUtil}.
+     * each page, since paging happens inside {@link RestApiUtil}. Every page stays on the caller's
+     * district — {@link RestApiUtil#getAllPages(String)} would silently widen to {@code _ALL}.
      */
     private Bundle followUpFhirGetAllPages(String url) {
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         long startMs = System.currentTimeMillis();
-        Bundle bundle = restApiUtil.getAllPages(url);
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (Objects.nonNull(metrics)) {
             metrics.fhirCallCount++;
             metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;

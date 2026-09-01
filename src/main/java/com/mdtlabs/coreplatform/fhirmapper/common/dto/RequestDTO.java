@@ -78,6 +78,12 @@ public class RequestDTO {
 
     private String type;
 
+    /**
+     * When true, member-specific patient detail reads use the authenticated user's district.
+     * Used by the tele-support patient-record flow.
+     */
+    private Boolean scopeToCurrentUser;
+
     private Boolean isActive = true;
 
     private String patientReference;

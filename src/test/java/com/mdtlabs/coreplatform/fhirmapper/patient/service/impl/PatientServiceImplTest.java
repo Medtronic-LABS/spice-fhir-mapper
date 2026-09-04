@@ -1817,6 +1817,36 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(enrollmentResponseDto);
         verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
         verify(restApiUtil, never()).postBatchRequest(anyString(), any(HttpEntity.class));
+        verify(fhirAssessmentMapper, never()).setPregnancyStatus(any(), any());
+    }
+
+    @Test
+    void updatePatientWritesPregnancyStatusOnPatientAndRelatedPerson() {
+        EnrollmentRequestDTO enrollmentRequestDTO = TestDataProvider.getEnrollmentRequestDTO();
+        enrollmentRequestDTO.setPatientReference("patient-ref");
+        enrollmentRequestDTO.getBioMetrics().setIsPregnant(Boolean.TRUE);
+        Patient patient = TestDataProvider.getPatient();
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle patientBundle = new Bundle();
+        Bundle.BundleEntryComponent patientEntry = new Bundle.BundleEntryComponent();
+        patientEntry.setResource(patient);
+        patientBundle.setEntry(new ArrayList<>(List.of(patientEntry)));
+        Bundle relatedPersonBundle = new Bundle();
+        Bundle.BundleEntryComponent relatedPersonEntry = new Bundle.BundleEntryComponent();
+        relatedPersonEntry.setResource(relatedPerson);
+        relatedPersonBundle.setEntry(new ArrayList<>(List.of(relatedPersonEntry)));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(patientBundle, new Bundle(), new Bundle(),
+                relatedPersonBundle);
+        when(commonConverter.createRegularSmokerObservation(any(), any())).thenReturn(new Observation());
+        when(fhirAssessmentMapper.setPregnancyStatus(eq(Boolean.TRUE), any(Patient.class))).thenReturn(patient);
+        when(fhirAssessmentMapper.setPregnancyStatus(eq(Boolean.TRUE), any(RelatedPerson.class)))
+                .thenReturn(relatedPerson);
+
+        EnrollmentResponseDTO enrollmentResponseDto = patientService.updatePatient(enrollmentRequestDTO);
+
+        Assertions.assertNotNull(enrollmentResponseDto);
+        verify(fhirAssessmentMapper).setPregnancyStatus(Boolean.TRUE, patient);
+        verify(fhirAssessmentMapper).setPregnancyStatus(Boolean.TRUE, relatedPerson);
     }
 
     @Test

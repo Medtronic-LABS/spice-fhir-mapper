@@ -2041,6 +2041,7 @@ public class PatientServiceImpl implements PatientService {
         }
         Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
         patientConverter.mapPatient(patient, null, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+        updatePregnancyStatus(patient, null, enrollmentRequestDto);
         updateCoverage(patient, enrollmentRequestDto, transcationBundle);
         updatePatientHealthHistoryConditions(patient, enrollmentRequestDto, transcationBundle);
         updateRegularSmokerObservation(patient, enrollmentRequestDto, transcationBundle);
@@ -2058,6 +2059,7 @@ public class PatientServiceImpl implements PatientService {
             }
             RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
             patientConverter.mapRelatedPerson(relatedPerson, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+            updatePregnancyStatus(null, relatedPerson, enrollmentRequestDto);
             fhirUtils.setBundle(
                     StringUtil.concatString(ResourceType.RelatedPerson.toString(), Constants.FORWARD_SLASH,
                             relatedPerson.getIdPart()),
@@ -2257,6 +2259,30 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(bioMetricsDTO.getBmi())) {
             fhirAssessmentMapper.createVitalObservation(transactionBundle, encounterDetailsDTO,
                     MetaCodeConstants.BMI_KEY, bioMetricsDTO.getBmi(), patient.getIdPart());
+        }
+    }
+
+    /**
+     * Writes {@code bioMetrics.isPregnant} onto the Patient and/or RelatedPerson
+     * pregnancy-status extension, matching registration. A null value means the
+     * field was not sent, so the existing extension is left unchanged.
+     *
+     * @param patient              FHIR Patient to update, or null to skip
+     * @param relatedPerson        FHIR RelatedPerson to update, or null to skip
+     * @param enrollmentRequestDto the update request, may carry bioMetrics.isPregnant
+     */
+    private void updatePregnancyStatus(Patient patient, RelatedPerson relatedPerson,
+            EnrollmentRequestDTO enrollmentRequestDto) {
+        BioMetricsDTO bioMetricsDTO = enrollmentRequestDto.getBioMetrics();
+        if (Objects.isNull(bioMetricsDTO) || Objects.isNull(bioMetricsDTO.getIsPregnant())) {
+            return;
+        }
+        Boolean isPregnant = bioMetricsDTO.getIsPregnant();
+        if (Objects.nonNull(patient)) {
+            fhirAssessmentMapper.setPregnancyStatus(isPregnant, patient);
+        }
+        if (Objects.nonNull(relatedPerson)) {
+            fhirAssessmentMapper.setPregnancyStatus(isPregnant, relatedPerson);
         }
     }
 

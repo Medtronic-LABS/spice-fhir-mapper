@@ -7286,7 +7286,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private boolean shouldEnrichObservations(String serviceProvided) {
-        return isVitalObservationEnrichment(serviceProvided) || isRmnchObservationEnrichment(serviceProvided);
+        return isVitalObservationEnrichment(serviceProvided) || isRmnchObservationEnrichment(serviceProvided)
+                || isOtherServicesObservationEnrichment(serviceProvided);
     }
 
     private boolean isVitalObservationEnrichment(String serviceProvided) {
@@ -7295,6 +7296,10 @@ public class PatientServiceImpl implements PatientService {
 
     private boolean isRmnchObservationEnrichment(String serviceProvided) {
         return serviceProvided != null && RMNCH_OBSERVATION_ENRICHMENT_TYPES.contains(serviceProvided);
+    }
+
+    private boolean isOtherServicesObservationEnrichment(String serviceProvided) {
+        return Constants.OTHER_SERVICES.equals(serviceProvided);
     }
 
     private boolean isEnrollmentEnrichment(String serviceProvided) {
@@ -7647,6 +7652,7 @@ public class PatientServiceImpl implements PatientService {
             case Constants.ANC -> populateAncObservations(result, safeObservations);
             case Constants.PNC_MOTHER -> populatePncMotherObservations(result, safeObservations);
             case Constants.FAMILY_PLANNING -> populateFamilyPlanningObservations(result, safeObservations);
+            case Constants.OTHER_SERVICES -> populateOtherServicesObservations(result, safeObservations);
             default -> { /* no RMNCH observation mapping for this service type */ }
         }
         return result;
@@ -7795,6 +7801,32 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.NUMBER_OF_LIVING_CHILDREN,
                 findComponentValueOnObservation(observations, Constants.FAMILY_PLANNING,
                         Constants.NUMBER_OF_LIVING_CHILDREN));
+    }
+
+    /**
+     * History only needs the free-text Other Services note. Yes/no screening keys stay on FHIR
+     * but are omitted from the response.
+     */
+    private void populateOtherServicesObservations(Map<String, String> result, List<Observation> observations) {
+        for (Observation observation : observations) {
+            if (isMappableOtherServicesObservation(observation)) {
+                putIfPresent(result, Constants.OTHER_SERVICES_OTHERS_DESCRIPTION,
+                        findComponentValue(observation, Constants.OTHER_SERVICES_OTHERS_DESCRIPTION));
+            }
+        }
+    }
+
+    private boolean isMappableOtherServicesObservation(Observation observation) {
+        return isOtherServicesObservation(observation)
+                && observation.hasComponent()
+                && !Observation.ObservationStatus.CANCELLED.equals(observation.getStatus());
+    }
+
+    private boolean isOtherServicesObservation(Observation observation) {
+        if (observation.hasCode() && Constants.OTHER_SERVICES.equals(observation.getCode().getText())) {
+            return true;
+        }
+        return hasObservationTypeIdentifier(observation, Constants.OTHER_SERVICES);
     }
 
     /**

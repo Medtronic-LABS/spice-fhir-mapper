@@ -74,6 +74,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ObservationDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherServicesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
@@ -1377,6 +1378,14 @@ public class AssessmentServiceImpl implements AssessmentService {
                     createReferralTicket(assessmentDTO, bundle);
                 }
                 break;
+            case Constants.OTHER_SERVICES:
+                if (Objects.nonNull(assessmentDTO.getAssessmentDetails().getOtherServices())) {
+                    createOtherServicesAssessment(assessmentDTO, bundle);
+                    createSummary(assessmentDTO, bundle);
+                    assessmentDTO.setReferralTicketType(Constants.OTHER_SERVICES);
+                    createReferralTicket(assessmentDTO, bundle);
+                }
+                break;
         }
     }
 
@@ -1401,6 +1410,36 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         immunisationService.addImmunizationSummaryObservation(bundle, encounter.getId(),
                 encounter.getPatientReference(), encounter, vaccinatedDose, missedDose);
+    }
+
+    /**
+     * Stores other-services screening answers as one Observation with a component per question.
+     * Component code.text is the mobile key (osQ1Fever, osQ2Diarrhea, ...) and value is yes/no.
+     *
+     * @param assessmentDTO Assessment Details
+     * @param bundle        FHIR Bundle
+     */
+    private void createOtherServicesAssessment(AssessmentDTO assessmentDTO, Bundle bundle) {
+        OtherServicesDTO otherServices = assessmentDTO.getAssessmentDetails().getOtherServices();
+        Map<String, String> screeningQuestions = otherServices.getScreeningQuestions();
+        if (Objects.isNull(screeningQuestions) || screeningQuestions.isEmpty()) {
+            return;
+        }
+        Observation observation = fhirAssessmentMapper.setObservation(assessmentDTO.getEncounter(),
+                Constants.OTHER_SERVICES, Constants.OTHER_SERVICES);
+        List<ObservationComponentComponent> components = new ArrayList<>();
+        for (Map.Entry<String, String> answer : screeningQuestions.entrySet()) {
+            if (StringUtils.isBlank(answer.getKey()) || StringUtils.isBlank(answer.getValue())) {
+                continue;
+            }
+            fhirAssessmentMapper.createObservationComponent(answer.getValue(), answer.getKey(), components);
+        }
+        if (components.isEmpty()) {
+            return;
+        }
+        observation.setComponent(components);
+        fhirAssessmentMapper.addObservationToBundle(observation, bundle,
+                assessmentDTO.getEncounter().getProvenance());
     }
 
     /**
@@ -1866,6 +1905,9 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.FEVER, observationSummary.getComponent());
             fhirAssessmentMapper.createObservationComponent(assessmentDTO.getSummary().getDiarrheaCondition(),
                     Constants.DIARRHOEA, observationSummary.getComponent());
+            fhirAssessmentMapper.createObservationComponentWithCodeList(
+                    assessmentDTO.getSummary().getMatchedLogicIds(), Constants.MATCHED_LOGIC_IDS,
+                    observationSummary.getComponent());
             String summaryUrl = StringUtil.concatString(String.valueOf(ResourceType.Observation),
                     Constants.FORWARD_SLASH, Constants.FHIR_BASE_URL, uuid);
             String fullSummaryUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, uuid);

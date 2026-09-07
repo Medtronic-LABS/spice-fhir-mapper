@@ -80,6 +80,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PWPROFILE = "PWPROFILE";
     public static final String PREGNANCYOUTCOME = "PREGNANCYOUTCOME";
     public static final String CHILD_IMMUNIZATION = "CHILD_IMMUNIZATION";
+    public static final String OTHER_SERVICES = "OTHERSERVICES";
+    public static final String OTHER_SERVICES_OTHERS_DESCRIPTION = "osQ14OthersDescription";
     public static final String ICCM_UNDER_2M = "UNDER_TWO_MONTHS";
     public static final String ICCM_ABOVE_2M_5Y = "UNDER_FIVE_YEARS";
     //Medical Review
@@ -1394,6 +1396,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String REFERRAL = "referral";
     public static final String DESIRE_FOR_CHILDREN_IN_FUTURE = "desireForChildrenInFuture";
     public static final String REFERRAL_FACILITY_TYPE = "referralFacilityType";
+    public static final String MATCHED_LOGIC_IDS = "matchedLogicIds";
     public static final String IS_FAMILY_DH_DIAGNOSED = "isFamilyDHDiagnosed";
     public static final String IS_ALCOHOLIC = "isAlcoholic";
     public static final String WAIST_CIRCUMFERENCE = "waistCircumference";

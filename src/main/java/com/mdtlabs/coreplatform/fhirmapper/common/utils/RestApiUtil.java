@@ -456,17 +456,11 @@ public class RestApiUtil {
             } catch (DataNotFoundException e) {
                 // The shared RestTemplate's error handler (RestTemplateResponseErrorHandler) remaps a 404
                 // response into this exception rather than HttpClientErrorException.NotFound - catch the
-                // type that is actually thrown. Only a genuine 404 is treated as "no resources"; anything
-                // else must propagate (see ServicesException catch below).
+                // type that is actually thrown. Only a genuine 404 is treated as "no resources"; any other
+                // ServicesException (BadRequest, conflict, etc.) is left to propagate so callers cannot
+                // mistake a real FHIR failure for an empty result.
                 log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, message={}", requestUri, e.getMessage());
                 return new Bundle();
-            } catch (ServicesException e) {
-                // Covers BadRequestException/DataConflictException etc. - every other HTTP error status the
-                // shared error handler maps a FHIR response to. Logged for visibility, then rethrown so the
-                // caller cannot mistake a transient/real failure for a legitimate empty result (see CLAUDE.md
-                // gotcha 3.4 - the same silent-swallow anti-pattern this class must not repeat).
-                log.error("[getBatchRequest] FHIR call failed for url={}, code={}, message={}", requestUri, e.getCode(), e.getMessage());
-                throw e;
             }
         });
     }

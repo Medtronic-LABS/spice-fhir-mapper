@@ -4571,6 +4571,51 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_populatesObservationsForOtherServicesEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.OTHER_SERVICES);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Observation otherServices = new Observation();
+        otherServices.getCode().setText(Constants.OTHER_SERVICES);
+        otherServices.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.OTHER_SERVICES);
+        otherServices.setEncounter(new Reference("Encounter/500175"));
+        Observation.ObservationComponentComponent fever = otherServices.addComponent();
+        fever.getCode().setText("osQ1Fever");
+        fever.setValue(new CodeableConcept().setText("yes"));
+        Observation.ObservationComponentComponent others = otherServices.addComponent();
+        others.getCode().setText("osQ14Others");
+        others.setValue(new CodeableConcept().setText("yes"));
+        Observation.ObservationComponentComponent description = otherServices.addComponent();
+        description.getCode().setText(Constants.OTHER_SERVICES_OTHERS_DESCRIPTION);
+        description.setValue(new CodeableConcept().setText("Sample Description"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(otherServices);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals(1, observations.size());
+        Assertions.assertEquals("Sample Description",
+                observations.get(Constants.OTHER_SERVICES_OTHERS_DESCRIPTION));
+        Assertions.assertNull(observations.get("osQ1Fever"));
+        Assertions.assertNull(observations.get("osQ14Others"));
+    }
+
+    @Test
     void getMemberAssessmentHistory_populatesBpAndFastingBgForAncEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500160");

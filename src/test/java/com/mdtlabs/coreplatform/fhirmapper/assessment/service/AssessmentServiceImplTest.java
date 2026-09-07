@@ -84,6 +84,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ICCMDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NCDDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.NutritionalStatusDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherServicesDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.OtherSymptomsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncMotherDTO;
@@ -96,6 +97,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildImmunizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ChildVaccinationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareSectionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SymptomsLogDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -1698,6 +1700,108 @@ public class AssessmentServiceImplTest {
         verify(immunisationService, times(1)).addImmunizationEntry(any(), any(), any(), any(), any(), any(List.class), any(List.class));
         verify(immunisationService, times(1)).addImmunizationSummaryObservation(any(), any(), any(), any(), any(List.class), any(List.class));
         verify(patientService, never()).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void createAssessmentWithOtherServices_storesScreeningQuestionAnswers() throws Exception {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.OTHER_SERVICES);
+        assessmentDTO.setPatientStatus(Constants.RECOVERED);
+
+        String payload = """
+                {
+                  "otherservices": {
+                    "screeningQuestions": {
+                      "osQ1Fever": "no",
+                      "osQ2Diarrhea": "no",
+                      "osQ3HeadacheFever": "no",
+                      "osQ4BlistersRashes": "no",
+                      "osQ5Cough": "no",
+                      "osQ6ChestWall": "no",
+                      "osQ7RapidBreathing": "no",
+                      "osQ8Convulsions": "no",
+                      "osQ9Itching": "no",
+                      "osQ10CoughTwoWeeks": "no",
+                      "osQ11WeightLoss": "no",
+                      "osQ12AfternoonFever": "no",
+                      "osQ13EyeProblem": "no",
+                      "osQ14Others": "no"
+                    }
+                  }
+                }
+                """;
+        AssessmentDetailsDTO assessmentDetailsDTO = new ObjectMapper().readValue(payload, AssessmentDetailsDTO.class);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+        doAnswer(invocation -> {
+            List<Observation.ObservationComponentComponent> components = invocation.getArgument(2);
+            components.add(new Observation.ObservationComponentComponent());
+            return null;
+        }).when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(Constants.OTHER_SERVICES, result.getReferralTicketType());
+        Assertions.assertEquals(14, assessmentDetailsDTO.getOtherServices().getScreeningQuestions().size());
+        verify(fhirAssessmentMapper).setObservation(any(), eq(Constants.OTHER_SERVICES), eq(Constants.OTHER_SERVICES));
+        verify(fhirAssessmentMapper, times(14)).createObservationComponent(eq("no"), anyString(), any(List.class));
+        verify(fhirAssessmentMapper).createObservationComponent(eq("no"), eq("osQ1Fever"), any(List.class));
+        verify(fhirAssessmentMapper).createObservationComponent(eq("no"), eq("osQ14Others"), any(List.class));
+        verify(fhirAssessmentMapper).addObservationToBundle(any(Observation.class), any(Bundle.class), any());
+        verify(patientService, never()).createReferralTicket(any(), any(), anyBoolean(), anyBoolean(), any());
+    }
+
+    @Test
+    void createAssessmentWithOtherServices_emptyScreeningQuestions_skipsObservation() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.OTHER_SERVICES);
+        OtherServicesDTO otherServicesDTO = new OtherServicesDTO();
+        otherServicesDTO.setScreeningQuestions(Collections.emptyMap());
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setOtherServices(otherServicesDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+
+        stubCommonCommunityAssessmentMocks();
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper, never()).addObservationToBundle(any(), any(), any());
+    }
+
+    @Test
+    void createAssessmentWithOtherServices_storesMatchedLogicIdsOnSummary() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.setAssessmentType(Constants.OTHER_SERVICES);
+        assessmentDTO.setPatientStatus(Constants.RECOVERED);
+        OtherServicesDTO otherServicesDTO = new OtherServicesDTO();
+        otherServicesDTO.setScreeningQuestions(Map.of("osQ1Fever", "yes"));
+        AssessmentDetailsDTO assessmentDetailsDTO = new AssessmentDetailsDTO();
+        assessmentDetailsDTO.setOtherServices(otherServicesDTO);
+        assessmentDTO.setAssessmentDetails(assessmentDetailsDTO);
+        SummaryDTO summary = new SummaryDTO();
+        summary.setMatchedLogicIds(List.of("L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"));
+        summary.setReferralFacilityType("TB Diagnostic Center");
+        assessmentDTO.setSummary(summary);
+
+        stubCommonCommunityAssessmentMocks();
+        doAnswer(invocation -> {
+            List<Observation.ObservationComponentComponent> components = invocation.getArgument(2);
+            components.add(new Observation.ObservationComponentComponent());
+            return null;
+        }).when(fhirAssessmentMapper).createObservationComponent(anyString(), anyString(), any(List.class));
+
+        AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
+
+        Assertions.assertNotNull(result);
+        verify(fhirAssessmentMapper).setObservation(any(), eq(Constants.SUMMARY), eq(Constants.SUMMARY));
+        verify(fhirAssessmentMapper).createObservationComponentWithCodeList(
+                eq(List.of("L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8")),
+                eq(Constants.MATCHED_LOGIC_IDS), any(List.class));
+        verify(fhirAssessmentMapper).createObservationComponent(eq("TB Diagnostic Center"),
+                eq(Constants.REFERRAL_FACILITY_TYPE), any(List.class));
     }
 
     @Test

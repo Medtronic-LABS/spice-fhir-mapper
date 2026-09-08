@@ -80,7 +80,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PWPROFILE = "PWPROFILE";
     public static final String PREGNANCYOUTCOME = "PREGNANCYOUTCOME";
     public static final String CHILD_IMMUNIZATION = "CHILD_IMMUNIZATION";
-    public static final String OTHER_SERVICES = "OTHERSERVICES";
+    public static final String OTHER_SERVICES = "OTHER_SERVICES";
     public static final String OTHER_SERVICES_OTHERS_DESCRIPTION = "osQ14OthersDescription";
     public static final String ICCM_UNDER_2M = "UNDER_TWO_MONTHS";
     public static final String ICCM_ABOVE_2M_5Y = "UNDER_FIVE_YEARS";

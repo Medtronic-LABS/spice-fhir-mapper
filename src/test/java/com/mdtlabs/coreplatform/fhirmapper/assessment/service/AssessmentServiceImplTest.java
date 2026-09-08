@@ -1710,7 +1710,7 @@ public class AssessmentServiceImplTest {
 
         String payload = """
                 {
-                  "otherservices": {
+                  "other_services": {
                     "screeningQuestions": {
                       "osQ1Fever": "no",
                       "osQ2Diarrhea": "no",

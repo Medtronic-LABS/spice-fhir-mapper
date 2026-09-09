@@ -824,10 +824,15 @@ public class RegistrationServiceImpl implements RegistrationService {
      */
     private RelatedPerson createMember(EnrollmentRequestDTO request, Bundle transcationBundle) {
         Bundle bundle = null;
-        if (Objects.isNull(request.getId())) {
+        if (Objects.isNull(request.getId()) && Objects.nonNull(request.getBioData())
+                && StringUtil.isNotBlank(request.getBioData().getIdentityValue())) {
+            // Skip the identity lookup entirely when there's no real ID value (e.g. ID Type = "Not Available") -
+            // a trailing-pipe token search ("system|" with no value) is FHIR wildcard syntax for "any value under
+            // this system", so building this query with a blank value matches an arbitrary already-enrolled member
+            // instead of matching nothing (see createPatient's identical guard for the sibling Patient lookup).
             bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE,
                     FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue()).concat(Constants.PATIENT_ACTIVE_STATUS));
-        } else {
+        } else if (Objects.nonNull(request.getId())) {
             bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_MEMBER_BY_ID, request.getId()).concat(Constants.PATIENT_ACTIVE_STATUS));
         }
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {

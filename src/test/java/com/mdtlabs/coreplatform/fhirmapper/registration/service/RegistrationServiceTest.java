@@ -47,6 +47,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -255,6 +257,54 @@ public class RegistrationServiceTest {
 
         doNothing().when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class),
                 any(EnrollmentResponseDTO.class));
+    }
+
+    @Test
+    void createMember_skipsDuplicateLookupWhenIdentityValueBlank() {
+        // Regression test for UHIS-2316: ID Type = "Not Available" leaves bioData.identityValue
+        // blank. Building "RelatedPerson?identifier=<system>|" with the value missing is FHIR
+        // wildcard token-search syntax ("any value under this system"), which previously matched
+        // an arbitrary already-enrolled member and falsely triggered "Patient already enrolled".
+        // The lookup must be skipped entirely, not just given a blank code.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId(null);
+        request.getBioData().setIdentityValue("");
+        Bundle transactionBundle = new Bundle();
+
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
+        doNothing().when(patientConverter).mapRelatedPerson(any(RelatedPerson.class),
+                any(EnrollmentRequestDTO.class), anyString());
+
+        RelatedPerson member = ReflectionTestUtils.invokeMethod(
+                registrationService, "createMember", request, transactionBundle);
+
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+        assertNotNull(member);
+        assertNotNull(request.getMemberReference());
+    }
+
+    @Test
+    void createMember_looksUpByIdentityValueWhenPresent() {
+        // BRN/National ID path: a real identity value must still be used to scope the duplicate
+        // lookup exactly as before this fix.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId(null);
+        request.getBioData().setIdentityValue("101201301");
+        Bundle transactionBundle = new Bundle();
+        Bundle emptyBundle = new Bundle();
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
+
+        RelatedPerson member = ReflectionTestUtils.invokeMethod(
+                registrationService, "createMember", request, transactionBundle);
+
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(
+                String.format("RelatedPerson?identifier=%s|%s", FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
+                        "101201301").concat(Constants.PATIENT_ACTIVE_STATUS));
+        assertNotNull(member);
     }
 
     @Test

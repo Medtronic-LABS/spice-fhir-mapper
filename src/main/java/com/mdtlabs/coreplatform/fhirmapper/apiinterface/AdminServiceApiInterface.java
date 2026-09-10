@@ -12,6 +12,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestCustomizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.FeignConfig;
 
 import java.util.List;
 
@@ -27,7 +28,7 @@ import java.util.List;
  * @author Ragul Venkatesan
  * @since Jul 18, 2024
  */
-@FeignClient(name = "admin-service", url = "${app.admin-service}")
+@FeignClient(name = "admin-service", url = "${app.admin-service}", configuration = FeignConfig.class)
 public interface AdminServiceApiInterface {
 
     /**

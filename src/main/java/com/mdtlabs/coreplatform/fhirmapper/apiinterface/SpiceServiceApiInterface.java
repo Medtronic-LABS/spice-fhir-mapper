@@ -1,7 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
 import java.util.List;
-import java.util.Set;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 
@@ -13,8 +12,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FrequencyDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.FeignConfig;
 
 /**
  * Interface for spice-service communication.
@@ -28,7 +26,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
  * @author Ragul Venkatesan
  * @since Jul 18, 2024
  */
-@FeignClient(name = "spice-service", url = "${app.spice-service}")
+@FeignClient(name = "spice-service", url = "${app.spice-service}", configuration = FeignConfig.class)
 public interface SpiceServiceApiInterface {
 
     @PostMapping("/static-data/frequencies")

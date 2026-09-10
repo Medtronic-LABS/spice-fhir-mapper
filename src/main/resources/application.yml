@@ -66,6 +66,8 @@ app:
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   spice-service: ${SPICE_SERVICE}
+  # ES256 public key (base64-encoded X.509 DER) used to verify an inbound X-Internal-Assertion.
+  internal-assertion-public-key: ${INTERNAL_ASSERTION_PUBLIC_KEY:}
   cql-service: ${CQL_SERVICE}
   smart-anc: ${SMART_ANC_ENABLED}
   labTestIntensificationList: ${LAB_TEST_INTENSIFICATION_LIST}

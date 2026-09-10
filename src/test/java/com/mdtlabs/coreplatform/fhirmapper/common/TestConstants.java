@@ -100,6 +100,9 @@ public class TestConstants {
     public static final int INT_TWO = 2;
     public static final String LATITUDE = "latitude";
     public static final String LONGITUDE = "longitude";
+    public static final String READ_TIME_OUT = "readTimeOut";
+    public static final String CONNECTION_TIME_OUT = "connectionTimeOut";
+    public static final String INTERNAL_ASSERTION = "eyJhbGciOiJIUzI1NiJ9.internal-assertion-test-value.signature";
 
-    
+
 }

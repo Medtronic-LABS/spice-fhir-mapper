@@ -44,14 +44,17 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Chiefdom;
@@ -1716,6 +1719,103 @@ public class HouseholdServiceImplTest {
         Assertions.assertEquals(2, result.size());
         Assertions.assertEquals(nationalMemberId, result.get(nationalId).getMemberId());
         Assertions.assertEquals(baseEntityMemberId, result.get(baseEntityId).getMemberId());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_exactlyAtMaxRequestSize_isAccepted() {
+        List<String> nationalIds = buildSyntheticIds(Constants.NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE);
+        doReturn(new Bundle()).when(restApiUtil).getAllPagesForCurrentUser(anyString());
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(nationalIds);
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertTrue(result.isEmpty(), "None of the synthetic ids match, but the request itself "
+                + "must not be rejected at exactly the max size");
+        verify(restApiUtil, atLeastOnce()).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_overMaxRequestSize_throwsBadRequestExceptionBeforeAnyFhirCall() {
+        List<String> nationalIds = buildSyntheticIds(Constants.NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE + 1);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(nationalIds);
+
+        BadRequestException exception = Assertions.assertThrows(BadRequestException.class,
+                () -> householdService.getMemberFhirIdsByNationalIds(request));
+
+        Assertions.assertEquals(1038, exception.getCode());
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_overMaxRequestSize_baseEntityIdsCheckedIndependently() {
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of("single-national-id"));
+        request.setBaseEntityIds(buildSyntheticIds(Constants.NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE + 1));
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> householdService.getMemberFhirIdsByNationalIds(request));
+        verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_multipleChunks_mergesResultsFromEveryChunk() {
+        // NATIONAL_ID_LOOKUP_BATCH_SIZE is 50, so 60 ids split into two chunks (50 + 10) that the
+        // service resolves in parallel - stubbing must be keyed off which chunk's identifier list a
+        // given url actually carries, since concurrent chunks make call order non-deterministic.
+        List<String> nationalIds = buildSyntheticIds(60);
+        String idInFirstChunk = nationalIds.get(5);
+        String idInSecondChunk = nationalIds.get(55);
+        String memberIdFirstChunk = "700001";
+        String memberIdSecondChunk = "700002";
+
+        RelatedPerson firstChunkMatch = buildRelatedPersonWithNationalId(memberIdFirstChunk, idInFirstChunk);
+        RelatedPerson secondChunkMatch = buildRelatedPersonWithNationalId(memberIdSecondChunk, idInSecondChunk);
+
+        doReturn(bundleWithRelatedPerson(firstChunkMatch)).when(restApiUtil)
+                .getAllPagesForCurrentUser(argThat(url -> url != null && url.contains(idInFirstChunk)));
+        doReturn(bundleWithRelatedPerson(secondChunkMatch)).when(restApiUtil)
+                .getAllPagesForCurrentUser(argThat(url -> url != null && url.contains(idInSecondChunk)));
+        when(fhirUtils.getIdFromHistoryUrl(firstChunkMatch.getId())).thenReturn(memberIdFirstChunk);
+        when(fhirUtils.getIdFromHistoryUrl(secondChunkMatch.getId())).thenReturn(memberIdSecondChunk);
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(nationalIds);
+
+        Map<String, MemberFhirLookupDTO> result = householdService.getMemberFhirIdsByNationalIds(request);
+
+        Assertions.assertEquals(memberIdFirstChunk, result.get(idInFirstChunk).getMemberId(),
+                "Result from the first (50-id) chunk must be present in the merged map");
+        Assertions.assertEquals(memberIdSecondChunk, result.get(idInSecondChunk).getMemberId(),
+                "Result from the second (10-id) chunk must be present in the merged map, "
+                        + "not lost or overwritten by the concurrently-running first chunk");
+        verify(restApiUtil, times(2)).getAllPagesForCurrentUser(anyString());
+    }
+
+    @Test
+    void getMemberFhirIdsByNationalIds_chunkThrowsException_propagatesOriginalExceptionType() {
+        IllegalStateException simulatedFailure = new IllegalStateException("simulated FHIR search failure");
+        doThrow(simulatedFailure).when(restApiUtil).getAllPagesForCurrentUser(anyString());
+
+        RequestDTO request = new RequestDTO();
+        request.setNationalIds(List.of("9999999999"));
+
+        IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class,
+                () -> householdService.getMemberFhirIdsByNationalIds(request),
+                "A failure inside a parallel chunk must surface as its original exception type, "
+                        + "not wrapped in a CompletionException");
+        Assertions.assertEquals("simulated FHIR search failure", thrown.getMessage());
+    }
+
+    private List<String> buildSyntheticIds(int count) {
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            ids.add(String.format("SYN-ID-%04d", i));
+        }
+        return ids;
     }
 
     private Bundle bundleWithRelatedPerson(RelatedPerson relatedPerson) {

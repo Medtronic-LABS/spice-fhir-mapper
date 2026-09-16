@@ -1021,6 +1021,27 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_MEMBERS_BY_NATIONAL_IDS =
             "RelatedPerson?identifier=%s&active=true&_sort=-_lastUpdated,_id&_count=%s&_revinclude=Patient:link";
     public static final int NATIONAL_ID_LOOKUP_BATCH_SIZE = 50;
+    /**
+     * Backstop on how many identifiers {@code getMemberFhirIdsByNationalIds} accepts in one list
+     * (checked against {@code nationalIds} and {@code baseEntityIds} independently), so a single
+     * request can't fan out into an unbounded number of {@link #NATIONAL_ID_LOOKUP_BATCH_SIZE}-sized
+     * chunk searches.
+     * <p>
+     * <b>Known gap, set deliberately by product decision:</b> the Dev-environment bisection in the
+     * performance investigation for this endpoint found that on real data volume, a *single*
+     * {@code NATIONAL_ID_LOOKUP_BATCH_SIZE}-sized chunk (one FHIR search, before cross-chunk
+     * parallelism even applies) already 504-timed out at ~31-32 identifiers. A cap of 500 does
+     * <em>not</em> prevent that failure - any request roughly in the 32-500 range can still hit it on
+     * Dev-like data volume, since that failure happens inside one chunk, not across many, and
+     * cross-chunk parallelism (see {@code HouseholdServiceImpl#mergeMemberFhirIdsByIdentifierSystem})
+     * cannot speed up a single chunk's own FHIR search time. 500 was chosen anyway to keep this
+     * endpoint usable for large legitimate batches; it only guards against pathologically large
+     * requests (e.g. tens of thousands of ids), not against the timeout risk documented above. Lower
+     * this value (25 sits with real margin below the measured ~31-32 ID edge) if closing that gap
+     * becomes the priority over batch-size convenience.
+     * </p>
+     */
+    public static final int NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE = 500;
     public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",

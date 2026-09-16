@@ -36,6 +36,7 @@ import org.springframework.util.CollectionUtils;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
@@ -78,6 +79,19 @@ public class HouseholdServiceImpl implements HouseholdService {
 
     @Value("${app.parallel-household-sub-bundles:false}")
     private boolean parallelHouseholdSubBundles;
+
+    /**
+     * Caps how many {@link Constants#NATIONAL_ID_LOOKUP_BATCH_SIZE}-sized chunk lookups
+     * {@link #mergeMemberFhirIdsByIdentifierSystem} runs concurrently at once. Unlike
+     * {@link #parallelHouseholdSubBundles} and its {@code PatientServiceImpl} counterpart (both
+     * disabled by default because even a 2-4-future fan-out per request caused fhirserver to OOM
+     * under load), this loop's fan-out width scales with request size - a large batch could produce
+     * dozens of chunks - so it is bounded to a small fixed width rather than run all at once or
+     * gated behind an on/off flag. Set to {@code 1} to fall back to fully sequential chunk
+     * processing without a code change.
+     */
+    @Value("${app.national-id-lookup-max-concurrent-chunks:4}")
+    private int nationalIdLookupMaxConcurrentChunks;
 
     private final AdminServiceApiInterface adminServiceApiInterface;
     private final SpiceServiceApiInterface spiceServiceApiInterface;
@@ -1683,8 +1697,10 @@ public class HouseholdServiceImpl implements HouseholdService {
         if (Objects.isNull(request)) {
             return Map.of();
         }
+        validateLookupSize(request.getNationalIds());
+        validateLookupSize(request.getBaseEntityIds());
 
-        Map<String, MemberFhirLookupDTO> result = new HashMap<>();
+        Map<String, MemberFhirLookupDTO> result = new ConcurrentHashMap<>();
         mergeMemberFhirIdsByIdentifierSystem(request.getNationalIds(),
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
                 relatedPerson -> extractIdentifierValue(relatedPerson,
@@ -1698,6 +1714,33 @@ public class HouseholdServiceImpl implements HouseholdService {
         return result;
     }
 
+    /**
+     * Rejects a lookup list larger than {@link Constants#NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE} before
+     * any FHIR call is made, so a pathologically large request fails fast instead of tying up
+     * FHIR-client concurrency permits for however long that many parallel chunk searches take.
+     */
+    private void validateLookupSize(List<String> lookupIds) {
+        if (Objects.nonNull(lookupIds) && lookupIds.size() > Constants.NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE) {
+            throw new BadRequestException(1038, String.valueOf(lookupIds.size()),
+                    String.valueOf(Constants.NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE));
+        }
+    }
+
+    /**
+     * Resolves every {@link Constants#NATIONAL_ID_LOOKUP_BATCH_SIZE}-sized chunk of {@code lookupIds}
+     * in bounded-width parallel batches instead of one after another - previously wall-clock time
+     * scaled linearly with {@code ceil(lookupIds.size() / NATIONAL_ID_LOOKUP_BATCH_SIZE)} sequential
+     * blocking FHIR calls (see the performance investigation for this endpoint). At most
+     * {@link #nationalIdLookupMaxConcurrentChunks} chunks run at once, each batch fully joined before
+     * the next starts - this loop can produce far more chunks per request than the small fixed
+     * fan-outs elsewhere in this class, so it deliberately does not fire every chunk at once. Chunks
+     * are guaranteed disjoint (each requested value is deduped into exactly one chunk below), so
+     * concurrent chunks never write the same key into {@code result} - only the map itself (a
+     * {@link ConcurrentHashMap}) needs to be concurrency-safe, not the per-chunk merge logic in
+     * {@link #mergeMemberFhirIdsFromIdentifierChunk}. {@link UserContextAsync} propagates the calling
+     * thread's district/user context onto each worker thread so
+     * {@code restApiUtil.getAllPagesForCurrentUser} still resolves the right district there.
+     */
     private void mergeMemberFhirIdsByIdentifierSystem(List<String> lookupIds, String identifierSystem,
             Function<RelatedPerson, String> lookupKeyExtractor, Map<String, MemberFhirLookupDTO> result) {
         if (CollectionUtils.isEmpty(lookupIds)) {
@@ -1714,10 +1757,33 @@ public class HouseholdServiceImpl implements HouseholdService {
             return;
         }
 
+        List<List<String>> chunks = new ArrayList<>();
         for (int i = 0; i < normalizedIds.size(); i += Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE) {
             int end = Math.min(i + Constants.NATIONAL_ID_LOOKUP_BATCH_SIZE, normalizedIds.size());
-            List<String> chunk = normalizedIds.subList(i, end);
-            mergeMemberFhirIdsFromIdentifierChunk(chunk, identifierSystem, lookupKeyExtractor, result);
+            chunks.add(normalizedIds.subList(i, end));
+        }
+
+        int concurrency = Math.max(1, nationalIdLookupMaxConcurrentChunks);
+        for (int batchStart = 0; batchStart < chunks.size(); batchStart += concurrency) {
+            List<List<String>> batch = chunks.subList(batchStart, Math.min(batchStart + concurrency, chunks.size()));
+            List<CompletableFuture<Void>> batchFutures = batch.stream()
+                    .map(chunk -> UserContextAsync.<Void>supplyAsync(() -> {
+                        mergeMemberFhirIdsFromIdentifierChunk(chunk, identifierSystem, lookupKeyExtractor, result);
+                        return null;
+                    }))
+                    .toList();
+            try {
+                CompletableFuture.allOf(batchFutures.toArray(new CompletableFuture[0])).join();
+            } catch (CompletionException e) {
+                Throwable cause = Objects.nonNull(e.getCause()) ? e.getCause() : e;
+                if (cause instanceof Error err) {
+                    throw err;
+                }
+                if (cause instanceof RuntimeException re) {
+                    throw re;
+                }
+                throw new CompletionException("Parallel national-id chunk lookup failed", cause);
+            }
         }
     }
 
@@ -1735,7 +1801,6 @@ public class HouseholdServiceImpl implements HouseholdService {
 
         Set<String> requestedLookupIds = new HashSet<>(lookupIds);
         Map<String, Patient> patientByMemberId = buildPatientByMemberIdMap(bundle);
-        int resolvedBefore = result.size();
 
         bundle.getEntry().forEach(entry -> {
             if (!(entry.getResource() instanceof RelatedPerson relatedPerson)) {
@@ -1753,7 +1818,12 @@ public class HouseholdServiceImpl implements HouseholdService {
             result.put(lookupKey, new MemberFhirLookupDTO(memberId, patientId));
         });
 
-        int resolvedInThisChunk = result.size() - resolvedBefore;
+        // Computed against requestedLookupIds (this chunk's own set) rather than a before/after
+        // result.size() delta, since other chunks may be inserting their own (disjoint) keys into the
+        // shared map concurrently - a size-delta would double-count or miss entries depending on
+        // interleaving. Every id here belongs to exactly one chunk (normalizedIds is deduped before
+        // chunking), so no other chunk can resolve one of these specific keys concurrently.
+        long resolvedInThisChunk = requestedLookupIds.stream().filter(result::containsKey).count();
         if (resolvedInThisChunk < requestedLookupIds.size()) {
             Set<String> unresolved = new HashSet<>(requestedLookupIds);
             unresolved.removeIf(result::containsKey);

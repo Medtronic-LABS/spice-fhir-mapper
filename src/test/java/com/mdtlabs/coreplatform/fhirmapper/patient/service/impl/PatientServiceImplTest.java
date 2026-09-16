@@ -3815,7 +3815,7 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getMemberAssessmentHistory_appendsObservationAndServiceProviderIncludes() {
+    void getMemberAssessmentHistory_appendsServiceProviderIncludeButNotObservationRevinclude() {
         RequestDTO request = new RequestDTO();
         request.setMemberIds(List.of("1001"));
         request.setSkip(0);
@@ -3827,8 +3827,10 @@ class PatientServiceImplTest {
         patientService.getMemberAssessmentHistory(request);
 
         String url = urlCaptor.getValue();
-        Assertions.assertTrue(url.contains("_revinclude=Observation:encounter"));
         Assertions.assertTrue(url.contains("_include=Encounter:service-provider"));
+        Assertions.assertFalse(url.contains("_revinclude=Observation:encounter"),
+            "Observation revinclude was removed (UHIS-2428) since HAPI silently truncates it under load; "
+                + "Observations must come from the dedicated backfill fetch instead.");
     }
 
     @Test

@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -781,7 +782,10 @@ public class CommonConverter {
      */
     public Date calculateBirthDate(Date recordedAt, Integer age) {
         Date birthDate = null;
-        SimpleDateFormat simpleDateFormat = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy");
+        // Date.toString() always renders English month/day names regardless of the JVM's default
+        // locale, so parsing it back must pin Locale.US too — otherwise this throws ParseException
+        // (and is silently swallowed below) on any non-English-default JVM (e.g. en_IN).
+        SimpleDateFormat simpleDateFormat = new SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", Locale.US);
 
         try {
             Date date = simpleDateFormat.parse(recordedAt.toString());

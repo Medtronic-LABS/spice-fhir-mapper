@@ -491,10 +491,20 @@ public class RestApiUtil {
         }
         String authToken = CommonUtil.getAuthToken();
         headers.set(Constants.CLIENT, client);
-        if (Objects.nonNull(authToken) && !authToken.contains("null")) {
+        // CommonUtil.getAuthToken() now returns null when the context holds only the
+        // internal-assertion placeholder, so that case lands here too. The explicit
+        // placeholder check is belt-and-braces for any caller that builds the header itself:
+        // "Bearer internal-assertion" is non-blank AND correctly prefixed, so it passed the old
+        // contains("null") guard and reached auth-service, which cannot parse it.
+        if (Objects.nonNull(authToken) && !authToken.contains("null")
+                && !authToken.contains(
+                        com.mdtlabs.coreplatform.commonservice.common.Constants.INTERNAL_ASSERTION_AUTH_PLACEHOLDER)) {
             headers.set(Constants.AUTHORIZATION, authToken);
         } else {
-            log.warn("buildHeaders - skipping Authorization header: authToken is null or contains 'null': {}", authToken);
+            // Not an error: on the assertion fast path the X-Internal-Assertion header added by
+            // RestTemplateConfig's interceptor is what authenticates this call.
+            log.debug("buildHeaders - omitting Authorization header; relying on internal assertion. authToken={}",
+                    authToken);
         }
         headers.setContentType(MediaType.APPLICATION_JSON);
         return headers;

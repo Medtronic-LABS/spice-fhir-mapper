@@ -1188,12 +1188,15 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
                     + "&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
     public static final String ENCOUNTER_PARTICIPANT_PRACTITIONER_PARAM = "participant=Practitioner/%s";
     /**
-     * Appended to every member-assessment-history Encounter query so vitals/RMNCH Observations and
-     * the Encounter's service-provider Organization ride along in the same response bundle instead
-     * of needing separate follow-up FHIR calls.
+     * Appended to every member-assessment-history Encounter query so the Encounter's service-provider
+     * Organization rides along in the same response bundle instead of needing a separate follow-up
+     * FHIR call. Deliberately does NOT revinclude Observations: HAPI silently truncates revinclude'd
+     * resources when a page pulls in more combined resources than its default include-count allows
+     * (worse under load, no error surfaced), which was causing observations to come back null/partial
+     * non-deterministically. Observations are instead always fetched via the dedicated, non-revinclude
+     * {@code backfillMissingRevincludedObservations} path, which is reliable regardless of load.
      */
-    public static final String ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES =
-            "&_revinclude=Observation:encounter&_include=Encounter:service-provider";
+    public static final String ASSESSMENT_HISTORY_ENCOUNTER_INCLUDES = "&_include=Encounter:service-provider";
     public static final String PATIENT_HIV_CARE_HISTORY = "Observation?identifier=%s|%s&performer=%s&status=preliminary&_count=10&_sort=-_lastUpdated";
     public static final String PATIENT_CD4_HISTORY = "Observation?identifier=%s&subject=Patient/%s&_sort=-_lastUpdated";
 

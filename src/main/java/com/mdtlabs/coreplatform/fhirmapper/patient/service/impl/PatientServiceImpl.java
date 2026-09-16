@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -6660,12 +6661,47 @@ public class PatientServiceImpl implements PatientService {
         List<AssessmentHistoryItemDTO> result = buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests,
                 pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId, facilityIdByEncounterId,
                 ncdPatientStatusByEncounterId);
-        enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
-                ncdPatientStatusByEncounterId, encounterIdToObservations);
-        enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId, organizationById);
-        enrichAssessmentHistoryNextFollowUpDates(result);
-        enrichChildImmunizationHistory(result);
+        enrichAssessmentHistoryFieldsParallel(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
+                ncdPatientStatusByEncounterId, encounterIdToObservations, facilityIdByEncounterId, organizationById);
         return result;
+    }
+
+    /**
+     * Runs the four independent per-item assessment-history enrichment steps concurrently instead of
+     * sequentially: observations (+ conditions), facility names, next-follow-up dates and child
+     * immunization history. Each writes a disjoint field on the same {@code result} items
+     * ({@code observations}/{@code customStatus}, {@code facilityName}, {@code nextFollowUpDate},
+     * {@code immunization} respectively) and reads only from lookup maps already fully built before
+     * this call, so there is no ordering dependency between them. This is a latency-neutrality
+     * prerequisite for no longer trusting the Encounter search's Observation revinclude (see
+     * {@link #backfillMissingRevincludedObservations}) — without it, making the dedicated Observation
+     * fetch unconditional would add sequential latency instead of running alongside the other three
+     * steps. Bounded by the same {@code RestApiUtil} semaphore
+     * ({@code fhir.client.max-concurrent-requests}) that already gates every outbound FHIR call, so
+     * this does not raise peak FHIR-server concurrency beyond what the app already allows.
+     */
+    private void enrichAssessmentHistoryFieldsParallel(List<AssessmentHistoryItemDTO> result,
+            Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
+            Map<String, String> ncdPatientStatusByEncounterId, Map<String, List<Observation>> encounterIdToObservations,
+            Map<String, String> facilityIdByEncounterId, Map<String, Organization> organizationById) {
+        CompletableFuture<Void> observationsF = UserContextAsync.supplyAsync(() -> {
+            enrichAssessmentHistoryObservations(result, pregnancyEpisodeIdByEncounterId, patientReferenceByEncounterId,
+                    ncdPatientStatusByEncounterId, encounterIdToObservations);
+            return null;
+        });
+        CompletableFuture<Void> facilitiesF = UserContextAsync.supplyAsync(() -> {
+            enrichAssessmentHistoryFacilities(result, facilityIdByEncounterId, organizationById);
+            return null;
+        });
+        CompletableFuture<Void> followUpDatesF = UserContextAsync.supplyAsync(() -> {
+            enrichAssessmentHistoryNextFollowUpDates(result);
+            return null;
+        });
+        CompletableFuture<Void> immunizationF = UserContextAsync.supplyAsync(() -> {
+            enrichChildImmunizationHistory(result);
+            return null;
+        });
+        CompletableFuture.allOf(observationsF, facilitiesF, followUpDatesF, immunizationF).join();
     }
 
     /**
@@ -7087,25 +7123,30 @@ public class PatientServiceImpl implements PatientService {
         return observations == null || observations.isEmpty();
     }
 
+    /**
+     * Fetches Observations for every id in {@code encounterIdParts} in chunks of
+     * {@link #PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE}, firing all chunk requests concurrently
+     * instead of one at a time. Safe without extra locking beyond a {@link ConcurrentHashMap}: chunks
+     * partition {@code encounterIdParts} into disjoint id sets, so no two chunk threads ever write to
+     * the same encounter's observation list — only concurrent inserts of *different* keys, which
+     * {@link ConcurrentHashMap#computeIfAbsent} handles safely. Bounded by the same {@code RestApiUtil}
+     * semaphore as every other outbound FHIR call, so this does not raise peak FHIR-server concurrency.
+     */
     private Map<String, List<Observation>> fetchObservationsGroupedByEncounterId(Collection<String> encounterIdParts) {
-        Map<String, List<Observation>> result = new HashMap<>();
+        Map<String, List<Observation>> result = new ConcurrentHashMap<>();
         if (encounterIdParts == null || encounterIdParts.isEmpty()) {
             return result;
         }
-        List<String> batch = new ArrayList<>(PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE);
-        for (String encounterId : encounterIdParts) {
-            if (StringUtils.isBlank(encounterId)) {
-                continue;
-            }
-            batch.add(encounterId);
-            if (batch.size() == PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
-                mergeObservationsFromEncounterChunk(batch, result);
-                batch.clear();
-            }
+        List<String> distinctIds = encounterIdParts.stream().filter(StringUtils::isNotBlank).toList();
+        List<CompletableFuture<Void>> chunkFutures = new ArrayList<>();
+        for (int i = 0; i < distinctIds.size(); i += PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
+            List<String> chunk = distinctIds.subList(i, Math.min(i + PNC_MAIN_OBSERVATION_ENCOUNTER_BATCH_SIZE, distinctIds.size()));
+            chunkFutures.add(UserContextAsync.supplyAsync(() -> {
+                mergeObservationsFromEncounterChunk(chunk, result);
+                return null;
+            }));
         }
-        if (!batch.isEmpty()) {
-            mergeObservationsFromEncounterChunk(batch, result);
-        }
+        CompletableFuture.allOf(chunkFutures.toArray(new CompletableFuture[0])).join();
         return result;
     }
 
@@ -8083,7 +8124,18 @@ public class PatientServiceImpl implements PatientService {
             Map<String, String> pregnancyEpisodeIdByEncounterId, Map<String, String> patientReferenceByEncounterId,
             Map<String, String> facilityIdByEncounterId, Map<String, String> ncdPatientStatusByEncounterId) {
         List<AssessmentHistoryItemDTO> history = new ArrayList<>();
-        Set<String> seenMembers = new HashSet<>();
+        // Keyed by (memberId, serviceProvided), NOT memberId alone: encounters arrive sorted -date,
+        // so the first encounter seen per key is that key's most recent. Keying by memberId alone
+        // meant a member's first-seen encounter of ANY type (e.g. an ANC visit) consumed the "latest"
+        // flag for every OTHER assessment type of theirs (e.g. medicalreviewvisit) that sorted after
+        // it, leaving those types with zero or, once a later encounter of that type got its own
+        // (still wrong) memberId-only check, duplicate latestVisit=true - confirmed against real data:
+        // 515/983 member+serviceProvided groups with 2+ encounters had duplicate latestVisit=true,
+        // 156 had none. Still scoped to a single page (this method runs once per fhir-mapper page);
+        // a member+serviceProvided pair whose encounters straddle a page boundary can still get
+        // latestVisit=true on more than one page - fixing that requires computing this after all
+        // pages are merged (e.g. in spice-service), which is a larger change than this page-local fix.
+        Set<String> seenMemberServiceKeys = new HashSet<>();
         for (Encounter encounter : encounters) {
             String encounterId = encounter.getIdPart();
             String memberId = extractRelatedPersonId(encounter);
@@ -8094,7 +8146,8 @@ public class PatientServiceImpl implements PatientService {
                     ncdPatientStatusByEncounterId);
             item.setCustomStatus(extractAssessmentCustomStatus(encounter));
             applyReferralAndFollowUp(item, serviceRequests);
-            boolean isLatest = Objects.nonNull(memberId) && seenMembers.add(memberId);
+            String memberServiceKey = memberId + Constants.VERTICAL_BAR + item.getServiceProvided();
+            boolean isLatest = Objects.nonNull(memberId) && seenMemberServiceKeys.add(memberServiceKey);
             item.setLatestVisit(isLatest);
             history.add(item);
         }

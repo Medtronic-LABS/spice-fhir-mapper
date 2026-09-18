@@ -3702,15 +3702,24 @@ public class PatientServiceImpl implements PatientService {
         }
     }
 
+    /**
+     * Multiple ANC_VISIT_NUMBER observations (one per visit) fold into this single per-episode
+     * field, and the underlying FHIR fetch carries no {@code _sort} - so observations can arrive
+     * in any order, not chronological. Gate the overwrite on effective date (mirroring
+     * {@code ancVisitDate}'s own comparison) instead of taking whichever observation is processed
+     * last, otherwise an earlier visit's number can clobber a later one's (UHIS-2484).
+     */
     private void applyAncVisitNumberObservation(Observation observation, PregnancyInfo pregnancyInfo) {
-        if (observation.hasValueIntegerType()) {
-            pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
-        }
         Date effectiveDate = getObservationEffectiveDate(observation);
         if (effectiveDate == null) {
             effectiveDate = pregnancyInfo.getEndAt() != null ? pregnancyInfo.getEndAt() : pregnancyInfo.getStartAt();
         }
-        if (effectiveDate != null && (pregnancyInfo.getAncVisitDate() == null || effectiveDate.after(pregnancyInfo.getAncVisitDate()))) {
+        boolean isLatestSoFar = effectiveDate != null
+                && (pregnancyInfo.getAncVisitDate() == null || effectiveDate.after(pregnancyInfo.getAncVisitDate()));
+        if (observation.hasValueIntegerType() && (isLatestSoFar || pregnancyInfo.getAncVisitNo() == null)) {
+            pregnancyInfo.setAncVisitNo(observation.getValueIntegerType().getValue());
+        }
+        if (isLatestSoFar) {
             pregnancyInfo.setAncVisitDate(effectiveDate);
         }
     }

@@ -3099,6 +3099,94 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(result);
     }
 
+    /**
+     * UHIS-2484 regression: multiple ANC_VISIT_NUMBER observations for one episode must not merge
+     * last-processed-wins. Feeding them out of chronological order must still leave the most
+     * recently-dated visit's number, not whichever was applied last.
+     */
+    @Test
+    void applyAncVisitNumberObservation_outOfOrderArrival_keepsMostRecentlyDatedValue() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        Observation visit1 = new Observation();
+        visit1.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        visit1.setValue(new IntegerType(1));
+        visit1.getEffectiveDateTimeType().setValue(new Date(1_000_000L));
+
+        Observation visit2 = new Observation();
+        visit2.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        visit2.setValue(new IntegerType(2));
+        visit2.getEffectiveDateTimeType().setValue(new Date(2_000_000L));
+
+        Observation visit3 = new Observation();
+        visit3.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        visit3.setValue(new IntegerType(3));
+        visit3.getEffectiveDateTimeType().setValue(new Date(3_000_000L));
+
+        Observation visit4 = new Observation();
+        visit4.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        visit4.setValue(new IntegerType(4));
+        visit4.getEffectiveDateTimeType().setValue(new Date(4_000_000L));
+
+        //when - FHIR fetch carries no _sort, so simulate a scan order that returns the
+        //chronologically-latest observation (visit4) before an earlier one (visit2)
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", visit1, pregnancyInfo);
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", visit3, pregnancyInfo);
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", visit4, pregnancyInfo);
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", visit2, pregnancyInfo);
+
+        //then - visit4 is the latest by date and must win regardless of visit2 being applied last
+        Assertions.assertEquals(4, pregnancyInfo.getAncVisitNo());
+        Assertions.assertEquals(new Date(4_000_000L), pregnancyInfo.getAncVisitDate());
+    }
+
+    /**
+     * A single observation with no effective date (and no episode start/end fallback) must still
+     * populate ancVisitNo on first application - the date-based gate only rejects overwrites once
+     * a value already exists.
+     */
+    @Test
+    void applyAncVisitNumberObservation_firstObservationWithNoDate_stillSetsValue() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        Observation visit = new Observation();
+        visit.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        visit.setValue(new IntegerType(10));
+
+        //when
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", visit, pregnancyInfo);
+
+        //then
+        Assertions.assertEquals(10, pregnancyInfo.getAncVisitNo());
+    }
+
+    /**
+     * An earlier-dated observation arriving after a later-dated one must not clobber the
+     * already-applied later value.
+     */
+    @Test
+    void applyAncVisitNumberObservation_earlierObservationAfterLater_doesNotOverwrite() {
+        //given
+        PregnancyInfo pregnancyInfo = new PregnancyInfo();
+        Observation later = new Observation();
+        later.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        later.setValue(new IntegerType(3));
+        later.getEffectiveDateTimeType().setValue(new Date(3_000_000L));
+
+        Observation earlier = new Observation();
+        earlier.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
+        earlier.setValue(new IntegerType(1));
+        earlier.getEffectiveDateTimeType().setValue(new Date(1_000_000L));
+
+        //when
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", later, pregnancyInfo);
+        ReflectionTestUtils.invokeMethod(patientService, "applyAncVisitNumberObservation", earlier, pregnancyInfo);
+
+        //then
+        Assertions.assertEquals(3, pregnancyInfo.getAncVisitNo());
+        Assertions.assertEquals(new Date(3_000_000L), pregnancyInfo.getAncVisitDate());
+    }
+
     @Test
     void fillMissingAncVisitNoFromFinalObservations_skipsWhenAncVisitNoAlreadySet() {
         //given

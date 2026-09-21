@@ -74,6 +74,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String PNC_COMPONENT_MOTHER_RISKS = "motherRisks";
     /** PNC mother Observation.component code.text for JSON-serialized gaps list (request pncGaps / response gapsInPnc). */
     public static final String PNC_COMPONENT_PNC_GAPS = "pncGaps";
+    /** Response key for {@link #PNC_COMPONENT_MOTHER_RISKS} — see {@link com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo#getHighRiskMother()}. */
+    public static final String HIGH_RISK_MOTHER = "highRiskMother";
+    /** Response key for {@link #PNC_COMPONENT_PNC_GAPS} — see {@link com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo#getGapsInPnc()}. */
+    public static final String GAPS_IN_PNC = "gapsInPnc";
     public static final String PNC_MOTHER = "PNC_MOTHER";
     public static final String PNC_NEONATE = "PNC_NEONATE";
     public static final String CHILDHOOD_VISIT = "CHILDHOOD_VISIT";
@@ -313,6 +317,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     //childHood (assessmentDetails.pncChild - JSON shape)
     public static final String VISIT_NO = "visitNo";
     public static final String CONGENITAL_DEFECT = "congenitalDefect";
+    /** Response key for {@link #VISIT_NO} in member-assessment-history, matching PregnancyInfo's childVisitNo. */
+    public static final String CHILD_VISIT_NO = "childVisitNo";
+    /** Response key for {@link #CONGENITAL_DEFECT} in member-assessment-history. */
+    public static final String CHILD_CONGENITAL_DEFECT = "childCongenitalDefect";
     public static final String CHILDHOOD_WEIGHT = "weight";
     public static final String CHILD_REFERRAL = "childReferral";
     public static final String CHILD_REFERRAL_FACILITY_TYPE = "childReferralFacilityType";

@@ -4406,6 +4406,8 @@ class PatientServiceImplTest {
         Encounter encounter = new Encounter();
         encounter.setId("Encounter/500175");
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue("episode-anc-1");
         encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
 
         Bundle encounterBundle = new Bundle();
@@ -4420,9 +4422,23 @@ class PatientServiceImplTest {
         Observation pointOfCare = buildComponentObservation("500175", Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
                 Constants.HEMOGLOBIN, "11.2");
 
+        Observation existingIllness = new Observation();
+        existingIllness.getCode().setText(Constants.PREGNANT_WOMAN_EXISTING_ILLNESS);
+        existingIllness.setEncounter(new Reference("Encounter/500175"));
+        existingIllness.setValue(new CodeableConcept()
+                .addCoding(new Coding().setDisplay("Anemia"))
+                .addCoding(new Coding().setDisplay("Diabetes")));
+
+        Observation highRiskPregnantWoman = buildCodeTextVitalObservation("500175",
+                Constants.HIGH_RISK_PREGNANT_WOMAN, "[\"shortStature\"]");
+        Observation gapsInAnc = buildCodeTextVitalObservation("500175", Constants.GAPS_IN_ANC, "[\"lateBooking\"]");
+
         encounterBundle.addEntry().setResource(visitNumber);
         encounterBundle.addEntry().setResource(medicalHistory);
         encounterBundle.addEntry().setResource(pointOfCare);
+        encounterBundle.addEntry().setResource(existingIllness);
+        encounterBundle.addEntry().setResource(highRiskPregnantWoman);
+        encounterBundle.addEntry().setResource(gapsInAnc);
 
         when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
@@ -4438,6 +4454,10 @@ class PatientServiceImplTest {
         Assertions.assertEquals("58", observations.get(Constants.WEIGHT));
         Assertions.assertEquals("24", observations.get(Constants.FUNDAL_HEIGHT));
         Assertions.assertEquals("11.2", observations.get(Constants.HEMOGLOBIN));
+        Assertions.assertEquals("[\"Anemia\",\"Diabetes\"]", observations.get(Constants.PREGNANT_WOMAN_EXISTING_ILLNESS));
+        Assertions.assertEquals("[\"shortStature\"]", observations.get(Constants.HIGH_RISK_PREGNANT_WOMAN));
+        Assertions.assertEquals("[\"lateBooking\"]", observations.get(Constants.GAPS_IN_ANC));
+        Assertions.assertEquals("episode-anc-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
         verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
     }
 
@@ -4450,12 +4470,34 @@ class PatientServiceImplTest {
         encounter.setId("Encounter/500175");
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(Constants.PWPROFILE);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue("episode-pw-1");
         encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
 
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
         encounterBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.GRAVIDA, "2"));
         encounterBundle.addEntry().setResource(buildCodeTextVitalObservation("500175", Constants.PARITY, "1"));
+        encounterBundle.addEntry().setResource(
+                buildCodeTextVitalObservation("500175", Constants.NUMBER_OF_LIVING_CHILDREN, "3"));
+
+        Observation lastMenstrualPeriod = new Observation();
+        lastMenstrualPeriod.getCode().setText(Constants.LAST_MENSTRUAL_PERIOD);
+        lastMenstrualPeriod.setEncounter(new Reference("Encounter/500175"));
+        lastMenstrualPeriod.setValue(new DateTimeType(new Date(1_600_000_000_000L)));
+        encounterBundle.addEntry().setResource(lastMenstrualPeriod);
+
+        Observation estimatedDeliveryDate = new Observation();
+        estimatedDeliveryDate.getCode().setText(Constants.ESTIMATED_DELIVERY_DATE);
+        estimatedDeliveryDate.setEncounter(new Reference("Encounter/500175"));
+        estimatedDeliveryDate.setValue(new DateTimeType(new Date(1_700_000_000_000L)));
+        encounterBundle.addEntry().setResource(estimatedDeliveryDate);
+
+        Observation ageOfLastChild = new Observation();
+        ageOfLastChild.getCode().setText(Constants.AGE_OF_LAST_CHILD);
+        ageOfLastChild.setEncounter(new Reference("Encounter/500175"));
+        ageOfLastChild.setValue(new DateTimeType(new Date(1_500_000_000_000L)));
+        encounterBundle.addEntry().setResource(ageOfLastChild);
 
         when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
@@ -4467,6 +4509,14 @@ class PatientServiceImplTest {
         Map<String, String> observations = result.get(0).getObservations();
         Assertions.assertEquals("2", observations.get(Constants.GRAVIDA));
         Assertions.assertEquals("1", observations.get(Constants.PARITY));
+        Assertions.assertEquals("3", observations.get(Constants.NUMBER_OF_LIVING_CHILDREN));
+        Assertions.assertEquals(new DateTimeType(new Date(1_600_000_000_000L)).getValueAsString(),
+                observations.get(Constants.LAST_MENSTRUAL_PERIOD));
+        Assertions.assertEquals(new DateTimeType(new Date(1_700_000_000_000L)).getValueAsString(),
+                observations.get(Constants.ESTIMATED_DELIVERY_DATE));
+        Assertions.assertEquals(new DateTimeType(new Date(1_500_000_000_000L)).getValueAsString(),
+                observations.get(Constants.AGE_OF_LAST_CHILD));
+        Assertions.assertEquals("episode-pw-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
     }
 
     @Test
@@ -4504,10 +4554,16 @@ class PatientServiceImplTest {
         Observation birthPreparedness = buildComponentObservation("500175", Constants.ANC_SERVICES_BIRTH_PREPAREDNESS,
                 Constants.ANC_VISITS_OTHER_PROVIDERS, "3");
 
+        Observation dateOfDelivery = new Observation();
+        dateOfDelivery.getCode().setText(Constants.DATE_OF_DELIVERY);
+        dateOfDelivery.setEncounter(new Reference("Encounter/500175"));
+        dateOfDelivery.setValue(new DateTimeType(new Date(1_700_000_000_000L)));
+
         encounterBundle.addEntry().setResource(delivery);
         encounterBundle.addEntry().setResource(newbornAlive);
         encounterBundle.addEntry().setResource(newbornDead);
         encounterBundle.addEntry().setResource(birthPreparedness);
+        encounterBundle.addEntry().setResource(dateOfDelivery);
 
         when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
@@ -4527,6 +4583,8 @@ class PatientServiceImplTest {
         Assertions.assertEquals("1", observations.get(Constants.NEWBORN_DEATH_NUMBERS));
         Assertions.assertEquals("episode-po-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
         Assertions.assertEquals("3", observations.get(Constants.ANC_VISITS_OTHER_PROVIDERS));
+        Assertions.assertEquals(new DateTimeType(new Date(1_700_000_000_000L)).getValueAsString(),
+                observations.get(Constants.DATE_OF_DELIVERY));
     }
 
     @Test
@@ -4574,17 +4632,35 @@ class PatientServiceImplTest {
         encounter.setId("Encounter/500175");
         encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
                 .setValue(Constants.PNC_MOTHER);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue("episode-pnc-1");
         encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
 
         Bundle encounterBundle = new Bundle();
         encounterBundle.addEntry().setResource(encounter);
 
         Observation visitNumber = buildCodeTextVitalObservation("500175", Constants.PNC_VISIT_NUMBER, "2");
+        Observation parity = buildCodeTextVitalObservation("500175", Constants.PARITY, "2");
+        Observation numberOfLivingChildren = buildCodeTextVitalObservation("500175",
+                Constants.NUMBER_OF_LIVING_CHILDREN, "1");
         Observation maternalHealth = buildComponentObservation("500175", Constants.PNC_MOTHER_MEDICAL_REVIEW,
                 Constants.HEMOGLOBIN, "10.5");
 
+        Observation pnc = buildComponentObservation("500175", Constants.PNC,
+                Constants.PNC_COMPONENT_PNC_ILLNESS, null);
+        pnc.getComponentFirstRep().setValue(new StringType("[\"fever\"]"));
+        Observation.ObservationComponentComponent motherRisks = pnc.addComponent();
+        motherRisks.getCode().setText(Constants.PNC_COMPONENT_MOTHER_RISKS);
+        motherRisks.setValue(new StringType("[\"pph\"]"));
+        Observation.ObservationComponentComponent pncGaps = pnc.addComponent();
+        pncGaps.getCode().setText(Constants.PNC_COMPONENT_PNC_GAPS);
+        pncGaps.setValue(new StringType("[\"lateVisit\"]"));
+
         encounterBundle.addEntry().setResource(visitNumber);
+        encounterBundle.addEntry().setResource(parity);
+        encounterBundle.addEntry().setResource(numberOfLivingChildren);
         encounterBundle.addEntry().setResource(maternalHealth);
+        encounterBundle.addEntry().setResource(pnc);
 
         when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
                 .thenReturn(encounterBundle);
@@ -4595,7 +4671,50 @@ class PatientServiceImplTest {
 
         Map<String, String> observations = result.get(0).getObservations();
         Assertions.assertEquals("2", observations.get(Constants.PNC_VISIT_NUMBER));
+        Assertions.assertEquals("2", observations.get(Constants.PARITY));
+        Assertions.assertEquals("1", observations.get(Constants.NUMBER_OF_LIVING_CHILDREN));
         Assertions.assertEquals("10.5", observations.get(Constants.HEMOGLOBIN));
+        Assertions.assertEquals("[\"fever\"]", observations.get(Constants.PNC_COMPONENT_PNC_ILLNESS));
+        Assertions.assertEquals("[\"pph\"]", observations.get(Constants.HIGH_RISK_MOTHER));
+        Assertions.assertEquals("[\"lateVisit\"]", observations.get(Constants.GAPS_IN_PNC));
+        Assertions.assertEquals("episode-pnc-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_populatesObservationsForChildhoodVisitEncounter() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                .setValue(Constants.CHILDHOOD_VISIT);
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
+                .setValue("episode-childhood-1");
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+
+        Observation childhood = buildComponentObservation("500175", Constants.CHILDHOOD,
+                Constants.CONGENITAL_DEFECT, Constants.YES);
+        Observation.ObservationComponentComponent visitNo = childhood.addComponent();
+        visitNo.getCode().setText(Constants.VISIT_NO);
+        visitNo.setValue(new Quantity().setValue(BigDecimal.valueOf(1)));
+
+        encounterBundle.addEntry().setResource(childhood);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("1", observations.get(Constants.CHILD_VISIT_NO));
+        Assertions.assertEquals(Constants.YES, observations.get(Constants.CHILD_CONGENITAL_DEFECT));
+        Assertions.assertEquals("episode-childhood-1", observations.get(Constants.PREGNANCY_EPISODE_ID));
     }
 
     @Test

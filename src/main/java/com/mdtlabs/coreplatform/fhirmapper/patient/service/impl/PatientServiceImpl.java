@@ -146,7 +146,8 @@ public class PatientServiceImpl implements PatientService {
             Constants.PREGNANCYOUTCOME,
             Constants.ANC,
             Constants.PNC_MOTHER,
-            Constants.FAMILY_PLANNING);
+            Constants.FAMILY_PLANNING,
+            Constants.CHILDHOOD_VISIT);
 
     /**
      * {@code bgType} values emitted for ANC's member-assessment-history {@code bg} key — ANC's
@@ -3849,17 +3850,29 @@ public class PatientServiceImpl implements PatientService {
     private void setPregnancyInfoStringFromObservation(Observation observation,
                                                        java.util.function.Consumer<String> setter) {
         if (observation.hasValueCodeableConcept() && observation.getValueCodeableConcept().hasCoding()) {
-            List<String> list = observation.getValueCodeableConcept().getCoding().stream()
-                    .map(c -> StringUtils.isNotBlank(c.getDisplay()) ? c.getDisplay() : c.getCode())
-                    .filter(Objects::nonNull)
-                    .toList();
-            try {
-                setter.accept(new ObjectMapper().writeValueAsString(list));
-            } catch (JsonProcessingException e) {
-                throw new ServicesException(1005);
-            }
+            setter.accept(codingsToJson(observation.getValueCodeableConcept().getCoding()));
         } else if (observation.hasValueStringType()) {
             setter.accept(observation.getValueStringType().getValue());
+        }
+    }
+
+    /**
+     * Shared by {@link #setPregnancyInfoStringFromObservation} and
+     * {@link #findObservationCodeableConceptListAsJson} so the CodeableConcept-list-to-JSON
+     * serialization (display if present else code, blanks filtered) stays identical for both.
+     */
+    private List<String> codingsToDisplayOrCode(List<Coding> codings) {
+        return codings.stream()
+                .map(coding -> StringUtils.isNotBlank(coding.getDisplay()) ? coding.getDisplay() : coding.getCode())
+                .filter(StringUtils::isNotBlank)
+                .toList();
+    }
+
+    private String codingsToJson(List<Coding> codings) {
+        try {
+            return new ObjectMapper().writeValueAsString(codingsToDisplayOrCode(codings));
+        } catch (JsonProcessingException e) {
+            throw new ServicesException(1005);
         }
     }
 
@@ -7337,7 +7350,8 @@ public class PatientServiceImpl implements PatientService {
 
     private boolean shouldEnrichObservations(String serviceProvided) {
         return isVitalObservationEnrichment(serviceProvided) || isRmnchObservationEnrichment(serviceProvided)
-                || isOtherServicesObservationEnrichment(serviceProvided);
+                || isOtherServicesObservationEnrichment(serviceProvided)
+                || isChildhoodVisitObservationEnrichment(serviceProvided);
     }
 
     private boolean isVitalObservationEnrichment(String serviceProvided) {
@@ -7350,6 +7364,10 @@ public class PatientServiceImpl implements PatientService {
 
     private boolean isOtherServicesObservationEnrichment(String serviceProvided) {
         return Constants.OTHER_SERVICES.equals(serviceProvided);
+    }
+
+    private boolean isChildhoodVisitObservationEnrichment(String serviceProvided) {
+        return Constants.CHILDHOOD_VISIT.equals(serviceProvided);
     }
 
     private boolean isEnrollmentEnrichment(String serviceProvided) {
@@ -7696,11 +7714,16 @@ public class PatientServiceImpl implements PatientService {
         List<Observation> safeObservations = observations == null ? List.of() : observations;
         Map<String, String> result = new LinkedHashMap<>();
         switch (item.getServiceProvided()) {
-            case Constants.PWPROFILE -> populatePwProfileObservations(result, safeObservations);
+            case Constants.PWPROFILE -> populatePwProfileObservations(result, safeObservations,
+                    pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
             case Constants.PREGNANCYOUTCOME -> populatePregnancyOutcomeObservations(result, safeObservations,
                     pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
-            case Constants.ANC -> populateAncObservations(result, safeObservations);
-            case Constants.PNC_MOTHER -> populatePncMotherObservations(result, safeObservations);
+            case Constants.ANC -> populateAncObservations(result, safeObservations,
+                    pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
+            case Constants.PNC_MOTHER -> populatePncMotherObservations(result, safeObservations,
+                    pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
+            case Constants.CHILDHOOD_VISIT -> populateChildhoodVisitObservations(result, safeObservations,
+                    pregnancyEpisodeIdByEncounterId.get(item.getEncounterId()));
             case Constants.FAMILY_PLANNING -> populateFamilyPlanningObservations(result, safeObservations);
             case Constants.OTHER_SERVICES -> populateOtherServicesObservations(result, safeObservations);
             default -> { /* no RMNCH observation mapping for this service type */ }
@@ -7708,9 +7731,19 @@ public class PatientServiceImpl implements PatientService {
         return result;
     }
 
-    private void populatePwProfileObservations(Map<String, String> result, List<Observation> observations) {
+    private void populatePwProfileObservations(Map<String, String> result, List<Observation> observations,
+            String pregnancyEpisodeId) {
         putIfPresent(result, Constants.GRAVIDA, findObservationValueByCodeText(observations, Constants.GRAVIDA));
         putIfPresent(result, Constants.PARITY, findObservationValueByCodeText(observations, Constants.PARITY));
+        putIfPresent(result, Constants.LAST_MENSTRUAL_PERIOD,
+                findObservationValueByCodeText(observations, Constants.LAST_MENSTRUAL_PERIOD));
+        putIfPresent(result, Constants.ESTIMATED_DELIVERY_DATE,
+                findObservationValueByCodeText(observations, Constants.ESTIMATED_DELIVERY_DATE));
+        putIfPresent(result, Constants.AGE_OF_LAST_CHILD,
+                findObservationValueByCodeText(observations, Constants.AGE_OF_LAST_CHILD));
+        putIfPresent(result, Constants.NUMBER_OF_LIVING_CHILDREN,
+                findObservationValueByCodeText(observations, Constants.NUMBER_OF_LIVING_CHILDREN));
+        putIfPresent(result, Constants.PREGNANCY_EPISODE_ID, pregnancyEpisodeId);
     }
 
     private void populatePregnancyOutcomeObservations(Map<String, String> result, List<Observation> observations,
@@ -7718,6 +7751,8 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.MODE_OF_DELIVERY,
                 findComponentValueOnObservation(observations, Constants.PREGNANCY_OUTCOME_DELIVERY,
                         Constants.MODE_OF_DELIVERY));
+        putIfPresent(result, Constants.DATE_OF_DELIVERY,
+                findObservationValueByCodeText(observations, Constants.DATE_OF_DELIVERY));
         putIfPresent(result, Constants.ANC_VISITS_OTHER_PROVIDERS,
                 findComponentValueOnObservation(observations, Constants.ANC_SERVICES_BIRTH_PREPAREDNESS,
                         Constants.ANC_VISITS_OTHER_PROVIDERS));
@@ -7774,7 +7809,8 @@ public class PatientServiceImpl implements PatientService {
                 && (Constants.YES.equalsIgnoreCase(value) || Constants.YES_CODE.equalsIgnoreCase(value));
     }
 
-    private void populateAncObservations(Map<String, String> result, List<Observation> observations) {
+    private void populateAncObservations(Map<String, String> result, List<Observation> observations,
+            String pregnancyEpisodeId) {
         putIfPresent(result, Constants.ANC_VISIT_NUMBER,
                 findObservationValueByCodeText(observations, Constants.ANC_VISIT_NUMBER));
         putIfPresent(result, Constants.WEIGHT,
@@ -7786,6 +7822,13 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.HEMOGLOBIN,
                 findComponentValueOnObservation(observations, Constants.ANC_POINT_OF_CARE_INVESTIGATIONS,
                         Constants.HEMOGLOBIN));
+        putIfPresent(result, Constants.PREGNANT_WOMAN_EXISTING_ILLNESS,
+                findObservationCodeableConceptListAsJson(observations, Constants.PREGNANT_WOMAN_EXISTING_ILLNESS));
+        putIfPresent(result, Constants.HIGH_RISK_PREGNANT_WOMAN,
+                findObservationValueByCodeText(observations, Constants.HIGH_RISK_PREGNANT_WOMAN));
+        putIfPresent(result, Constants.GAPS_IN_ANC,
+                findObservationValueByCodeText(observations, Constants.GAPS_IN_ANC));
+        putIfPresent(result, Constants.PREGNANCY_EPISODE_ID, pregnancyEpisodeId);
         populateAncVitalsIntoObservationMap(result, observations);
     }
 
@@ -7836,11 +7879,31 @@ public class PatientServiceImpl implements PatientService {
                         Constants.BLOOD_SUGAR));
     }
 
-    private void populatePncMotherObservations(Map<String, String> result, List<Observation> observations) {
+    private void populatePncMotherObservations(Map<String, String> result, List<Observation> observations,
+            String pregnancyEpisodeId) {
         putIfPresent(result, Constants.PNC_VISIT_NUMBER,
                 findObservationValueByCodeText(observations, Constants.PNC_VISIT_NUMBER));
+        putIfPresent(result, Constants.PARITY, findObservationValueByCodeText(observations, Constants.PARITY));
+        putIfPresent(result, Constants.NUMBER_OF_LIVING_CHILDREN,
+                findObservationValueByCodeText(observations, Constants.NUMBER_OF_LIVING_CHILDREN));
         putIfPresent(result, Constants.HEMOGLOBIN,
                 findComponentValueAcrossObservations(observations, Constants.HEMOGLOBIN));
+        putIfPresent(result, Constants.PNC_COMPONENT_PNC_ILLNESS,
+                findComponentValueOnObservation(observations, Constants.PNC, Constants.PNC_COMPONENT_PNC_ILLNESS));
+        putIfPresent(result, Constants.HIGH_RISK_MOTHER,
+                findComponentValueOnObservation(observations, Constants.PNC, Constants.PNC_COMPONENT_MOTHER_RISKS));
+        putIfPresent(result, Constants.GAPS_IN_PNC,
+                findComponentValueOnObservation(observations, Constants.PNC, Constants.PNC_COMPONENT_PNC_GAPS));
+        putIfPresent(result, Constants.PREGNANCY_EPISODE_ID, pregnancyEpisodeId);
+    }
+
+    private void populateChildhoodVisitObservations(Map<String, String> result, List<Observation> observations,
+            String pregnancyEpisodeId) {
+        putIfPresent(result, Constants.CHILD_VISIT_NO,
+                findComponentValueOnObservation(observations, Constants.CHILDHOOD, Constants.VISIT_NO));
+        putIfPresent(result, Constants.CHILD_CONGENITAL_DEFECT,
+                findComponentValueOnObservation(observations, Constants.CHILDHOOD, Constants.CONGENITAL_DEFECT));
+        putIfPresent(result, Constants.PREGNANCY_EPISODE_ID, pregnancyEpisodeId);
     }
 
     private void populateFamilyPlanningObservations(Map<String, String> result, List<Observation> observations) {
@@ -7946,8 +8009,34 @@ public class PatientServiceImpl implements PatientService {
             if (observation.hasValueCodeableConcept()) {
                 return formatCodeableConceptValue(observation.getValueCodeableConcept());
             }
+            if (observation.hasValueDateTimeType()) {
+                return observation.getValueDateTimeType().getValueAsString();
+            }
         }
         return null;
+    }
+
+    /**
+     * Same JSON-array-of-codes serialization used for PregnancyInfo (see
+     * {@link #setPregnancyInfoStringFromObservation}, via the shared {@link #codingsToJson} /
+     * {@link #codingsToDisplayOrCode} helpers), e.g. {@code ["heartDisease","tuberculosis"]},
+     * so assessment-history observations stay consistent with the fetch-synced-data pregnancyInfos shape.
+     */
+    private String findObservationCodeableConceptListAsJson(List<Observation> observations, String codeText) {
+        for (Observation observation : observations) {
+            List<String> codes = matchesCodeableConceptObservation(observation, codeText)
+                    ? codingsToDisplayOrCode(observation.getValueCodeableConcept().getCoding())
+                    : List.of();
+            if (!codes.isEmpty()) {
+                return codingsToJson(observation.getValueCodeableConcept().getCoding());
+            }
+        }
+        return null;
+    }
+
+    private boolean matchesCodeableConceptObservation(Observation observation, String codeText) {
+        return observation.hasCode() && codeText.equals(observation.getCode().getText())
+                && observation.hasValueCodeableConcept() && observation.getValueCodeableConcept().hasCoding();
     }
 
     private String findComponentValueOnObservation(List<Observation> observations, String observationCodeText,
@@ -8140,7 +8229,7 @@ public class PatientServiceImpl implements PatientService {
         // it, leaving those types with zero or, once a later encounter of that type got its own
         // (still wrong) memberId-only check, duplicate latestVisit=true - confirmed against real data:
         // 515/983 member+serviceProvided groups with 2+ encounters had duplicate latestVisit=true,
-        // 156 had none. Still scoped to a single page (this method runs once per fhir-mapper page);
+        // 156 had none. Still scoped to a single page (this method runs once per fhir-mapper page); //NOSONAR
         // a member+serviceProvided pair whose encounters straddle a page boundary can still get
         // latestVisit=true on more than one page - fixing that requires computing this after all
         // pages are merged (e.g. in spice-service), which is a larger change than this page-local fix.

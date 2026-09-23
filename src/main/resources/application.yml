@@ -37,9 +37,10 @@ spring:
     # fhir-mapper's repositories serialize lazy associations in an HTTP response, so turning
     # this off is safe and lets each JPA/JDBC call release its connection as soon as it commits.
     open-in-view: ${JPA_OPEN_IN_VIEW:false}
-  redis:
-    host: ${REDIS_HOST}
-    port: ${REDIS_PORT}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
 
 springdoc:
   packagesToScan: com.mdtlabs.coreplatform.fhirmapper
@@ -135,7 +136,7 @@ management:
       enabled: true
   endpoint:
     info:
-      enabled: true
+      access: read-only
 info:
   git:
     commit: ${GIT_COMMIT:unknown}

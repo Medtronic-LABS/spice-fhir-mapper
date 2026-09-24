@@ -128,6 +128,25 @@ public class EncounterConverter {
     * @return Encounter
     */
    public Encounter createEncounter(String patientReference, String memberReference, String systemeUrl, String value, ProvenanceDTO provenance, String villageId) {
+        return createEncounter(patientReference, memberReference, systemeUrl, value, provenance, villageId, null);
+   }
+
+   /**
+    * Creates encounter with patient and member reference, additionally tagging the SS (Shasthya Shebika)
+    * that the assessment was created under. Only used where the caller's payload carries a
+    * {@code shasthyaShebikaId} (e.g. the NCD assessment flow) — {@code null} elsewhere.
+    *
+    * @param patientReference
+    * @param memberReference
+    * @param systemeUrl
+    * @param value
+    * @param provenance
+    * @param villageId
+    * @param shasthyaShebikaId the SS id tagged for this assessment, may be {@code null}
+    * @return Encounter
+    */
+   public Encounter createEncounter(String patientReference, String memberReference, String systemeUrl, String value,
+                                     ProvenanceDTO provenance, String villageId, String shasthyaShebikaId) {
         Encounter encounter = new Encounter();
         Date visitDate = Objects.nonNull(provenance) && Objects.nonNull(provenance.getModifiedDate())
                 ? provenance.getModifiedDate()
@@ -140,6 +159,11 @@ public class EncounterConverter {
 
         if (!Objects.isNull(villageId)) {
             encounter.addIdentifier().setSystem(FhirIdentifierConstants.VILLAGE_SYSTEM_URL).setValue(villageId);
+        }
+
+        // Immutable transaction data: only stamped when this Encounter is first created.
+        if (!Objects.isNull(shasthyaShebikaId)) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL).setValue(shasthyaShebikaId);
         }
 
         if (Objects.nonNull(provenance)) {

@@ -341,7 +341,7 @@ public class AssessmentServiceImplTest {
         when(restApiUtil.getBatchRequestForCurrentUser("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=500")).thenReturn(conditionBundle);
         when(restApiUtil.getBatchRequest(eq("Condition?asserter=RelatedPerson/abcd-efgh-ijkl-mnop&verification-status:text=provisional&_count=500"), any())).thenReturn(conditionBundle);
         when(mentalHealthService.createQuestionnaireResponse(any(), any(), any(), any(), any(), any())).thenReturn(new HashMap<>());
-        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(TestConstants.STRING_THREE)).thenReturn(matchUrl);
         doAnswer(invocation -> {

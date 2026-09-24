@@ -18,6 +18,7 @@ import org.mockito.quality.Strictness;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -106,5 +107,28 @@ class EncounterConverterTest {
         Assertions.assertNotNull(response.getPeriod().getStart());
         Assertions.assertFalse(response.getPeriod().getStart().before(before));
         Assertions.assertFalse(response.getPeriod().getStart().after(after));
+    }
+
+    @Test
+    void createEncounterWithShasthyaShebikaIdAddsIdentifier() {
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+
+        Encounter response = encounterConverter.createEncounter(TestConstants.PATIENT_REFERENCE, TestConstants.PATIENT_REFERENCE,
+                TestConstants.URL, TestConstants.STRING_VALUE, provenance, null, TestConstants.STRING_VALUE);
+
+        Assertions.assertTrue(response.getIdentifier().stream().anyMatch(identifier ->
+                FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(identifier.getSystem())
+                        && TestConstants.STRING_VALUE.equals(identifier.getValue())));
+    }
+
+    @Test
+    void createEncounterWithNullShasthyaShebikaIdOmitsIdentifier() {
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+
+        Encounter response = encounterConverter.createEncounter(TestConstants.PATIENT_REFERENCE, TestConstants.PATIENT_REFERENCE,
+                TestConstants.URL, TestConstants.STRING_VALUE, provenance, null, null);
+
+        Assertions.assertTrue(response.getIdentifier().stream().noneMatch(identifier ->
+                FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(identifier.getSystem())));
     }
 }

@@ -23,18 +23,26 @@ public interface NcdMedicalReviewEncounterResolver {
      * adding the returned Encounter to their own transaction bundle when
      * {@link ResolvedEncounter#isNew()} is {@code true}.
      *
-     * @param visitId          the {@code medicalreviewvisit} Encounter id this review belongs to
-     * @param patientReference the FHIR Patient reference
-     * @param memberReference  the FHIR RelatedPerson reference
-     * @param villageId        the village identifier, may be {@code null}
-     * @param provenance       provenance to stamp onto a newly built Encounter; when an existing
-     *                         Encounter is found, a strictly later {@code modifiedDate} advances
-     *                         {@code period.start}/{@code period.end} (Last Visit Date) and sets
-     *                         {@link ResolvedEncounter#needsUpdate()}
+     * <p>Every caller must pass {@code shasthyaShebikaId} explicitly (even as {@code null}) rather
+     * than relying on an overload default: this Encounter can be first created by the Assessment
+     * (BP/glucose), Investigation, Prescription or NcdMedicalReview call for a visit, whichever
+     * happens to run first, and the SS it's tagged with is immutable transaction data — set only
+     * on that first creation, never retagged on reuse (UHIS-2556). Silently omitting it from any
+     * one caller reproduces the SS attribution gap UHIS-2533 exists to fix.</p>
+     *
+     * @param visitId           the {@code medicalreviewvisit} Encounter id this review belongs to
+     * @param patientReference  the FHIR Patient reference
+     * @param memberReference   the FHIR RelatedPerson reference
+     * @param villageId         the village identifier, may be {@code null}
+     * @param shasthyaShebikaId the SS (Shasthya Shebika) id tagged for this assessment, may be {@code null}
+     * @param provenance        provenance to stamp onto a newly built Encounter; when an existing
+     *                          Encounter is found, a strictly later {@code modifiedDate} advances
+     *                          {@code period.start}/{@code period.end} (Last Visit Date) and sets
+     *                          {@link ResolvedEncounter#needsUpdate()}
      * @return the resolved Encounter and whether it still needs to be persisted
      */
     ResolvedEncounter resolveOrBuild(String visitId, String patientReference, String memberReference,
-                                     String villageId, ProvenanceDTO provenance);
+                                     String villageId, String shasthyaShebikaId, ProvenanceDTO provenance);
 
     /**
      * Read-only lookup: finds the existing {@code ncdmedicalreview} Encounter id under the given

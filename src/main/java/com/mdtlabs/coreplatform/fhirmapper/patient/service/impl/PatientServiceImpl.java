@@ -8261,7 +8261,19 @@ public class PatientServiceImpl implements PatientService {
                 ? encounter.getPeriod().getStart() : null);
         item.setServiceProvided(extractEncounterType(encounter));
         item.setEncounterId(encounterId);
+        item.setShasthyaShebikaId(extractShasthyaShebikaId(encounter));
         return item;
+    }
+
+    /**
+     * Reads the SS (Shasthya Shebika) tagged on the Encounter at creation (UHIS-2556).
+     */
+    private String extractShasthyaShebikaId(Encounter encounter) {
+        return encounter.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
     }
 
     private void collectAssessmentHistoryLookups(Encounter encounter, String encounterId, String serviceProvided,

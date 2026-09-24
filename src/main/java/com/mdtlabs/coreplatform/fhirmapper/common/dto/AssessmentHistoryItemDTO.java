@@ -17,6 +17,8 @@ public class AssessmentHistoryItemDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String householdMemberId;
+    /** SS (Shasthya Shebika) tagged when this assessment's Encounter was created (UHIS-2556); may be {@code null}. */
+    private String shasthyaShebikaId;
     /**
      * Service-specific observation details. NCD types: bp, bg, bgType (fbs|rbs), height, weight.
      * RMNCH types: gravida/parity, ANC vitals, PNC vitals, familyPlanningMethods, delivery mode, etc.

@@ -149,7 +149,7 @@ public class InvestigationServiceImpl implements InvestigationService {
         String patientReference = fhirUtils.getIdFromReference(encounterDetails.getPatientReference());
         NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
                 encounterDetails.getVisitId(), patientReference, encounterDetails.getMemberId(),
-                encounterDetails.getVillageId(), encounterDetails.getProvenance());
+                encounterDetails.getVillageId(), encounterDetails.getShasthyaShebikaId(), encounterDetails.getProvenance());
         Encounter encounter = resolvedEncounter.encounter();
         boolean hasInvestigationStatus = encounter.getIdentifier().stream()
                 .anyMatch(identifier -> FhirIdentifierConstants.INVESTIGATION_STATUS_SYSTEM_URL.equals(identifier.getSystem()));

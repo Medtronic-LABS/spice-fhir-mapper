@@ -268,7 +268,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         String visitId = request.getEncounterReference();
         NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
                 visitId, request.getPatientReference(), request.getMemberReference(),
-                request.getVillageId(), request.getProvenance());
+                request.getVillageId(), request.getShasthyaShebikaId(), request.getProvenance());
         Encounter ncdEncounter = resolvedEncounter.encounter();
         boolean patientStatusApplied = applyStringExtension(ncdEncounter,
                 FhirIdentifierConstants.NCD_PATIENT_STATUS_EXTENSION_URL, request.getPatientStatus());

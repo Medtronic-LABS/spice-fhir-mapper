@@ -706,6 +706,69 @@ class FhirAssessmentMapperTest {
     }
 
     @Test
+    void setEncounterWithShasthyaShebikaIdAddsIdentifier() {
+        //given
+        Encounter encounter = TestDataProvider.getEncounter();
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPrescribed(Boolean.TRUE);
+        encounterDetails.setDispensed(Boolean.FALSE);
+        encounterDetails.setDiagnosisType(TestConstants.DIAGNOSIS_TYPE);
+        encounterDetails.setShasthyaShebikaId(TestConstants.STRING_VALUE);
+        String encounterType = TestConstants.ENCOUNTER;
+        boolean isEncounterCreate = Boolean.TRUE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
+        Assertions.assertTrue(result.getIdentifier().stream().anyMatch(identifier ->
+                FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(identifier.getSystem())
+                        && TestConstants.STRING_VALUE.equals(identifier.getValue())));
+    }
+
+    @Test
+    void setEncounterWithoutShasthyaShebikaIdOmitsIdentifier() {
+        //given
+        Encounter encounter = TestDataProvider.getEncounter();
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPrescribed(Boolean.TRUE);
+        encounterDetails.setDispensed(Boolean.FALSE);
+        encounterDetails.setDiagnosisType(TestConstants.DIAGNOSIS_TYPE);
+        String encounterType = TestConstants.ENCOUNTER;
+        boolean isEncounterCreate = Boolean.TRUE;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then
+        Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
+        Assertions.assertTrue(result.getIdentifier().stream().noneMatch(identifier ->
+                FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(identifier.getSystem())));
+    }
+
+    @Test
+    void setEncounterDoesNotDuplicateShasthyaShebikaIdIdentifierOnReprocessing() {
+        //given
+        Encounter encounter = TestDataProvider.getEncounter();
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPrescribed(Boolean.TRUE);
+        encounterDetails.setDispensed(Boolean.FALSE);
+        encounterDetails.setDiagnosisType(TestConstants.DIAGNOSIS_TYPE);
+        encounterDetails.setShasthyaShebikaId(TestConstants.STRING_VALUE);
+        String encounterType = TestConstants.ENCOUNTER;
+
+        //when
+        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+
+        //then - immutable transaction data: reprocessing the same encounter must not duplicate the identifier
+        fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, Boolean.TRUE);
+        Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, Boolean.FALSE);
+        Assertions.assertEquals(1, result.getIdentifier().stream().filter(identifier ->
+                FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(identifier.getSystem())).count());
+    }
+
+    @Test
     void mapToDiagnosis() {
         //given
         Condition condition = TestDataProvider.getCondition();

@@ -18,6 +18,8 @@ public class FhirIdentifierConstants {
     public static final String PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-id");
     public static final String MOTHER_PATIENT_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "mother-patient-id");
     public static final String VILLAGE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "village-id");
+    /** SS (Shasthya Shebika) tagged on an Encounter by the PO/FO who created it; immutable transaction data. */
+    public static final String ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "assessment-shasthya-shebika-id");
     public static final String UNION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "union-id");
     public static final String UPAZILA_SYSTEM_URL = StringUtil.concatString(BASE_URL, "upazila-id");
     public static final String DECEASED_REASON_URL = StringUtil.concatString(BASE_URL, "deceased-reason");

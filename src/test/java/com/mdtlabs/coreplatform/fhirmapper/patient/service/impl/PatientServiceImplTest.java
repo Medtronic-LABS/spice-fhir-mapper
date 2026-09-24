@@ -4036,6 +4036,58 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getMemberAssessmentHistory_mapsShasthyaShebikaIdFromEncounterIdentifier() {
+        // UHIS-2557: return the SS (Shasthya Shebika) tagged on the Encounter at creation (UHIS-2556).
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("35"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500562");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("CATARACT");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL).setValue("123");
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500556"));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500556")).thenReturn("500556");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertEquals("123", result.get(0).getShasthyaShebikaId());
+    }
+
+    @Test
+    void getMemberAssessmentHistory_omitsShasthyaShebikaIdWhenEncounterHasNone() {
+        // Backward compatibility: older assessments (or ones not created under a tagged SS) must
+        // not surface a stale/fabricated value.
+        RequestDTO request = new RequestDTO();
+        request.setVillageIds(List.of("35"));
+        request.setSkip(0);
+        request.setLimit(10);
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500562");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("CATARACT");
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500556"));
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(encounter);
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500556")).thenReturn("500556");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Assertions.assertEquals(1, result.size());
+        Assertions.assertNull(result.get(0).getShasthyaShebikaId());
+    }
+
+    @Test
     void getMemberAssessmentHistory_populatesObservationsForNcdEncounter() {
         RequestDTO request = new RequestDTO();
         request.setMemberId("500160");

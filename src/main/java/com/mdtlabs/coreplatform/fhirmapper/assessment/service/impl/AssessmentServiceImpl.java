@@ -230,6 +230,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.getEncounter().setFollowUpId(
                     Objects.nonNull(assessmentDTO.getFollowUp()) ? assessmentDTO.getFollowUp().getId() : null);
             assessmentDTO.getEncounter().setVillageId(assessmentDTO.getVillageId());
+            assessmentDTO.getEncounter().setShasthyaShebikaId(assessmentDTO.getShasthyaShebikaId());
             String encounterId = fhirAssessmentMapper.createEncounter(assessmentDTO.getEncounter(), bundle,
                     assessmentDTO.getAssessmentType(), null);
             assessmentDTO.setId(encounterId);
@@ -378,7 +379,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (StringUtils.isNotBlank(ncdVisitId)) {
             NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver
                     .resolveOrBuild(ncdVisitId, assessmentDTO.getPatientReference(), assessmentDTO.getMemberReference(),
-                            assessmentDTO.getVillageId(), provenanceDTO);
+                            assessmentDTO.getVillageId(), assessmentDTO.getShasthyaShebikaId(), provenanceDTO);
             encounter = resolvedEncounter.encounter();
             encounterNeedsPersisting = resolvedEncounter.needsPersisting();
             if (resolvedEncounter.isNew()) {

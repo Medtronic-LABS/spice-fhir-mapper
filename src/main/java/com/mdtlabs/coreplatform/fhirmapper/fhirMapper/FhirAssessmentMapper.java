@@ -843,6 +843,13 @@ public class FhirAssessmentMapper {
             }
         }
 
+        // Immutable transaction data: the SS tagged at creation is never overwritten on a later update.
+        if (Objects.nonNull(encounterDetails.getShasthyaShebikaId()) && encounter.getIdentifier().stream().noneMatch(
+                identifier -> identifier.getSystem().equals(FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL))) {
+            encounter.addIdentifier().setSystem(FhirIdentifierConstants.ASSESSMENT_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)
+                    .setValue(encounterDetails.getShasthyaShebikaId());
+        }
+
         if (StringUtils.isNotBlank(encounterDetails.getPregnancyEpisodeId())
                 && encounter.getIdentifier().stream().noneMatch(
                         identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL))) {

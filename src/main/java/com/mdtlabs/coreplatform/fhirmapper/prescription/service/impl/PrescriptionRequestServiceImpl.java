@@ -116,7 +116,8 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
         Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         NcdMedicalReviewEncounterResolver.ResolvedEncounter resolvedEncounter = ncdMedicalReviewEncounterResolver.resolveOrBuild(
                 encounterDetails.getPatientVisitId(), fhirUtils.getIdFromReference(encounterDetails.getPatientReference()),
-                encounterDetails.getMemberId(), encounterDetails.getVillageId(), encounterDetails.getProvenance());
+                encounterDetails.getMemberId(), encounterDetails.getVillageId(), encounterDetails.getShasthyaShebikaId(),
+                encounterDetails.getProvenance());
         Encounter encounter = resolvedEncounter.encounter();
         boolean hasPrescriptionStatus = encounter.getIdentifier().stream()
                 .anyMatch(identifier -> FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL.equals(identifier.getSystem()));

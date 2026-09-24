@@ -262,7 +262,7 @@ class NcdMedicalReviewServiceImplTest {
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
-        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
         String matchUrl = "part-of=1&identifier=system|ncdmedicalreview&status:not=cancelled";
         when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(any())).thenReturn(matchUrl);
@@ -316,7 +316,7 @@ class NcdMedicalReviewServiceImplTest {
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
         when(fhirUtils.getIdFromReference(anyString())).thenReturn("ncd-encounter-1");
-        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
         when(patientVisitService.updatePatientVisitStatus(any(), any(Boolean.class), any(Boolean.class),
                 any(Boolean.class), any())).thenReturn(new Encounter());
@@ -360,7 +360,7 @@ class NcdMedicalReviewServiceImplTest {
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
-        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any()))
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(existingEncounter, false));
         when(patientVisitService.updatePatientVisitStatus(any(), any(Boolean.class), any(Boolean.class),
                 any(Boolean.class), any())).thenReturn(new Encounter());

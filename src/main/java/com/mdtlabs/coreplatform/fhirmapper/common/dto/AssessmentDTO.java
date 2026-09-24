@@ -44,6 +44,8 @@ public class AssessmentDTO {
 
     private String villageId;
 
+    private String shasthyaShebikaId;
+
     private BpLogDTO bpLog;
 
     private GlucoseLogDTO glucoseLog;

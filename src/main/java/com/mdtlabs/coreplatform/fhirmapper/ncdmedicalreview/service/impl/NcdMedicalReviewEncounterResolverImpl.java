@@ -54,7 +54,7 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
      */
     @Override
     public ResolvedEncounter resolveOrBuild(String visitId, String patientReference, String memberReference,
-                                            String villageId, ProvenanceDTO provenance) {
+                                            String villageId, String shasthyaShebikaId, ProvenanceDTO provenance) {
         Optional<Encounter> existingEncounter = findExisting(visitId);
         if (existingEncounter.isPresent()) {
             Encounter encounter = existingEncounter.get();
@@ -63,7 +63,7 @@ public class NcdMedicalReviewEncounterResolverImpl implements NcdMedicalReviewEn
         }
         Encounter encounter = encounterConverter.createEncounter(patientReference, memberReference,
                 FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE,
-                provenance, villageId);
+                provenance, villageId, shasthyaShebikaId);
         encounter.setPartOf(fhirUtils.getReferenceUrl(ResourceType.Encounter, visitId));
         // Centralized here, not in a specific caller: Assessment (BP/glucose log), Investigation,
         // Prescription and NcdMedicalReview services can all be the one that first creates this

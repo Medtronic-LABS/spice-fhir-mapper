@@ -55,6 +55,8 @@ public class EncounterDetailsDTO {
 
     private String villageId;
 
+    private String shasthyaShebikaId;
+
     private String signature;
 
     private boolean isLabTest;

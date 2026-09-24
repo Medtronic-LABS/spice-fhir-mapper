@@ -812,6 +812,7 @@ class PatientServiceImplTest {
 
         Bundle bundle = new Bundle();
         Observation observation = new Observation();
+        observation.setStatus(Observation.ObservationStatus.PRELIMINARY);
         observation.setCode(new CodeableConcept().setText(Constants.ANC_VISIT_NUMBER));
         observation.setValue(new IntegerType(TestConstants.TEN));
         observation.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
@@ -847,6 +848,7 @@ class PatientServiceImplTest {
 
         Bundle observationBundle = new Bundle();
         Observation delivery = new Observation();
+        delivery.setStatus(Observation.ObservationStatus.PRELIMINARY);
         delivery.setCode(new CodeableConcept().setText(Constants.DATE_OF_DELIVERY));
         delivery.setValue(new DateTimeType(new Date()));
         delivery.setPerformer(List.of(new Reference("RelatedPerson/" + TestConstants.STRING_THREE)));
@@ -3554,6 +3556,69 @@ class PatientServiceImplTest {
                         && url.contains("code:text=" + Constants.ANC_VISIT_NUMBER)
                         && url.contains("RelatedPerson/" + m1)
                         && url.contains("RelatedPerson/" + m2)));
+    }
+
+    /**
+     * More than one encounter chunk (&gt;25 RMNCH encounters) drives
+     * {@code getRmnchPatientVitalObservations} down its bounded-concurrency parallel wave - the
+     * single-chunk fast path is already covered by
+     * {@link #getPregnancyInfoFromPatientVitals_issuesSingleBatchedFinalAncSearchAcrossAllMembers_timeoutRegression()}.
+     * Also asserts the client-side {@code isPreliminaryObservation} filter keeps only preliminary vitals
+     * (the non-preliminary observation below is dropped).
+     */
+    @Test
+    void getPregnancyInfoFromPatientVitals_parallelFetchAcrossMultipleEncounterChunks() {
+        String m1 = "parallel-preg-m1";
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String ref = invocation.getArgument(0);
+            int slash = ref.lastIndexOf('/');
+            return slash >= 0 ? ref.substring(slash + 1) : ref;
+        });
+
+        // Benign empty bundle for every downstream FHIR call (ANC-weight / final backfill etc.);
+        // the encounter-resolution and vitals stubs below override it for their specific URLs.
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        // 26 RMNCH encounters -> 2 chunks (25 + 1) -> exercises the parallel wave, not the size==1 fast path.
+        Bundle rmnchEncounterBundle = new Bundle();
+        for (int i = 0; i < 26; i++) {
+            Encounter enc = new Encounter();
+            enc.setId("Encounter/rmnch-enc-" + i);
+            rmnchEncounterBundle.addEntry().setResource(enc);
+        }
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+                && url.startsWith("Encounter?identifier=")
+                && url.contains("participant=RelatedPerson/" + m1))))
+                .thenReturn(rmnchEncounterBundle);
+
+        Observation lmp = new Observation();
+        lmp.setStatus(Observation.ObservationStatus.PRELIMINARY);
+        lmp.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        lmp.setValue(new DateTimeType(new Date(100_000L)));
+        lmp.addPerformer().setReference("RelatedPerson/" + m1);
+        lmp.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        lmp.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL).setValue("ep-1");
+        Observation nonPreliminary = new Observation();
+        nonPreliminary.setStatus(Observation.ObservationStatus.FINAL);
+        nonPreliminary.setCode(new CodeableConcept().setText(Constants.LAST_MENSTRUAL_PERIOD));
+        nonPreliminary.addPerformer().setReference("RelatedPerson/" + m1);
+        nonPreliminary.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
+                .setValue(Constants.PATIENT_VITAL_INFORMATION);
+        Bundle vitalBundle = new Bundle();
+        vitalBundle.addEntry().setResource(lmp);
+        vitalBundle.addEntry().setResource(nonPreliminary);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null
+                && url.startsWith("Observation?identifier=" + FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
+                        + "|" + Constants.PATIENT_VITAL_INFORMATION)
+                && url.contains("encounter="))))
+                .thenReturn(vitalBundle);
+
+        Map<String, List<PregnancyInfo>> result = patientService.getPregnancyInfoFromPatientVitals(List.of(m1));
+
+        Assertions.assertNotNull(result.get(m1));
+        Assertions.assertEquals(1, result.get(m1).size());
+        Assertions.assertEquals("ep-1", result.get(m1).getFirst().getPregnancyEpisodeId());
     }
 
     @Test

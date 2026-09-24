@@ -1287,7 +1287,7 @@ public class HouseholdServiceImplTest {
                 && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")
                 && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|14")
                 && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")
-                && url.contains("_sort=_id")));
+                && !url.contains("_sort=")));
         verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
                 && url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|15")
                 && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")));

@@ -890,12 +890,21 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * {@code performer.identifier} is a chained search; callers MUST chunk village tokens
      * (wide OR lists are the fetch-synced-data timeout hotspot) and page via {@code _getpagesoffset}
      * / next-link rather than relying on {@code _sort=-performer}, which is expensive on chained
-     * searches. {@code _sort=_id} is a cheap stable order for offset paging inside a village chunk.
-     * Unique member ids are then sliced in memory ({@code skip}/{@code limit}); page boundaries can
-     * differ from the old {@code _sort=-performer} order, but the full unique member set does not.
+     * searches.
+     * <p>
+     * Do <b>not</b> add {@code _sort=_id} / {@code _sort=-_pid} here. Local EXPLAIN (ANALYZE) on
+     * {@code sl_fhir} showed ORDER BY {@code RES_ID} makes Postgres start from
+     * {@code idx_res_resid_updated} and nested-loop into the performer chain — abort-early cost
+     * and 15+ minute timeouts. Also omit {@code _lastUpdated} on this discovery URL (call sites
+     * no longer append it): the chained join is already expensive, and a {@code RES_UPDATED}
+     * filter keeps the same bad shape. Without sort/lastUpdated, LIMIT 100 finishes in ~30s.
+     * Unique member ids are sliced in memory ({@code skip}/{@code limit}); page order is
+     * undefined without a sort, but the full unique member set for a completed scan does not
+     * change.
+     * </p>
      */
     public static final String HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS = "Observation?performer.identifier=%s&" +
-            "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer&_sort=_id";
+            "identifier=%s&status=%s&_getpagesoffset=%s&_count=%s&_elements=performer";
     public static final String RELATED_PERSON_QUERY = "RelatedPerson?identifier=%s&identifier=%s&active=true&_sort=-_lastUpdated&_count=1&_include=RelatedPerson:patient";
     public static final String MENTAL_HEALTH_OBSERVATION_QUERY = "Observation?identifier=%s&performer=%s&_sort=-_lastUpdated&_count=1&_include=Observation:has-member";
     public static final String GET_RED_RISK_DETAILS = "Observation?identifier=%s&performer=RelatedPerson/%s&_sort=-_lastUpdated";
@@ -1082,9 +1091,19 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     /**
      * PatientVitalInformation observations scoped to specific encounters (so only RMNCH-encounter vitals
      * are returned, excluding NCD/registration vitals that share the same generic observation-type tag).
+     * <p>
+     * Deliberately omits {@code status=preliminary}: that token is non-selective (nearly every
+     * observation in a district partition is preliminary), and ANDing it with the selective
+     * {@code encounter} reference pushed Postgres into a plan that scanned the district-wide status
+     * token index instead of driving off the encounter join - a single page took 80-136s on
+     * {@code sl_fhir}, long enough to trip the FHIR server's connection-leak detector. The status is
+     * filtered client-side instead (see
+     * {@code PatientServiceImpl#fetchPatientVitalObservationsForEncounterChunk}); the sibling
+     * identifier+encounter search {@link #OBSERVATION_BY_ENCOUNTER_AND_TYPE} runs fast with the same
+     * shape, confirming the status token was the plan-killer.
      */
     public static final String PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS =
-            "Observation?identifier=%s|%s&status=preliminary&encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
+            "Observation?identifier=%s|%s&encounter=%s&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String ANC_ENCOUNTER_QUERY = "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=" + FHIR_SEARCH_PAGE_SIZE + "";
     public static final String OBSERVATION_BY_ENCOUNTER_AND_TYPE = "Observation?identifier=%s|%s&encounter=%s&_count=%s";
     public static final String PREVIOUS_SERVICE_REQUEST = "ServiceRequest?identifier=%s|%s&priority=urgent" +

@@ -180,6 +180,14 @@ public class PatientServiceImpl implements PatientService {
     private static final int RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE = 25;
 
     /**
+     * How many PatientVitals-by-encounter chunks to fetch concurrently. Each chunk can take tens of
+     * seconds on a large partitioned FHIR DB; running a few in parallel cuts wall-clock time for
+     * {@code /patient/pregnancy/info} (and pre-sync) without changing the query shape. Bounded so
+     * we stay under {@code fhir.client.max-concurrent-requests}.
+     */
+    private static final int RMNCH_VITAL_OBSERVATION_FETCH_CONCURRENCY = 4;
+
+    /**
      * Max household member ids per {@code RelatedPerson?_id=a,...} request when checking TB contact
      * tracing status in {@link #enableContactTracing}.
      */
@@ -4105,10 +4113,27 @@ public class PatientServiceImpl implements PatientService {
         if (encounterIds.isEmpty()) {
             return List.of();
         }
-        List<Observation> observations = new ArrayList<>();
+        List<List<String>> chunks = new ArrayList<>();
         for (int i = 0; i < encounterIds.size(); i += RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE) {
             int end = Math.min(i + RMNCH_VITAL_OBSERVATION_ENCOUNTER_BATCH_SIZE, encounterIds.size());
-            observations.addAll(fetchPatientVitalObservationsForEncounterChunk(encounterIds.subList(i, end), districtCode));
+            chunks.add(List.copyOf(encounterIds.subList(i, end)));
+        }
+        if (chunks.size() == 1) {
+            return fetchPatientVitalObservationsForEncounterChunk(chunks.get(0), districtCode);
+        }
+        // Each wave submits up to RMNCH_VITAL_OBSERVATION_FETCH_CONCURRENCY chunk fetches, then joins
+        // them. future.join() surfaces any failure as an unchecked CompletionException with the original
+        // cause preserved, so a failed chunk propagates without a bespoke catch here.
+        List<Observation> observations = new ArrayList<>();
+        for (int waveStart = 0; waveStart < chunks.size(); waveStart += RMNCH_VITAL_OBSERVATION_FETCH_CONCURRENCY) {
+            int waveEnd = Math.min(waveStart + RMNCH_VITAL_OBSERVATION_FETCH_CONCURRENCY, chunks.size());
+            List<CompletableFuture<List<Observation>>> futures = new ArrayList<>(waveEnd - waveStart);
+            for (int j = waveStart; j < waveEnd; j++) {
+                List<String> chunk = chunks.get(j);
+                futures.add(UserContextAsync.supplyAsync(
+                        () -> fetchPatientVitalObservationsForEncounterChunk(chunk, districtCode)));
+            }
+            futures.forEach(future -> observations.addAll(future.join()));
         }
         return observations;
     }
@@ -4162,7 +4187,18 @@ public class PatientServiceImpl implements PatientService {
                 .map(Bundle.BundleEntryComponent::getResource)
                 .filter(Observation.class::isInstance)
                 .map(Observation.class::cast)
+                .filter(PatientServiceImpl::isPreliminaryObservation)
                 .toList();
+    }
+
+    /**
+     * Client-side replacement for the {@code status=preliminary} search token that was dropped from
+     * {@link Constants#PATIENT_VITAL_OBSERVATION_BY_ENCOUNTERS_PARAMS} (see that constant for why).
+     * The result set is identical to the old server-side filter - only the location of the filter
+     * moved, off a non-selective token index and onto the already-fetched, encounter-scoped page.
+     */
+    private static boolean isPreliminaryObservation(Observation observation) {
+        return Observation.ObservationStatus.PRELIMINARY.equals(observation.getStatus());
     }
 
     /**

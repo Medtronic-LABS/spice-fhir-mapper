@@ -112,7 +112,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Unique member ids are collected across pages, then {@code skip}/{@code limit} are applied
      * in memory so spice-service paginates members rather than raw observations.
      */
-    private static final int PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE = 1000;
+    private static final int PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE = 100;
 
     /**
      * Spice offline sync walks pregnancy members with skip/limit across separate HTTP calls.
@@ -1102,6 +1102,14 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Exhausts pregnancy-vital Observation pages for one village-identifier chunk and adds unique
      * RelatedPerson performer ids. Chunking keeps the chained {@code performer.identifier} OR list
      * small; next-link paging avoids a single {@code _count=9999} scan.
+     * <p>
+     * Deliberately omits {@code _lastUpdated} range filters. Local EXPLAIN (ANALYZE) on
+     * {@code sl_fhir} showed the chained performer search already joins {@code HFJ_RES_LINK} +
+     * multiple token indexes; adding {@code RES_UPDATED} (and especially pairing it with a sort)
+     * pushes Postgres into multi-minute / timeout plans. Member discovery only needs the current
+     * unique performer set — sync-window filtering happens later when pregnancy info is loaded
+     * for those members.
+     * </p>
      */
     private void collectMembersWithPatientVitalsForVillageChunk(List<String> villageIdentifierChunk,
             String vitalTokens, String statusTokens, Date lastSyncTime, Date currentSyncTime,
@@ -1109,14 +1117,6 @@ public class HouseholdServiceImpl implements HouseholdService {
         String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
                 String.join(Constants.COMMA, villageIdentifierChunk),
                 vitalTokens, statusTokens, 0, PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE);
-        if (Objects.nonNull(lastSyncTime)) {
-            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.LAST_SYNC_QUERY_PARAMS,
-                    lastSyncTime.toInstant().toString()));
-        }
-        if (Objects.nonNull(currentSyncTime)) {
-            url = StringUtil.concatString(url, Constants.AND, String.format(Constants.CURRENT_SYNC_QUERY_PARAMS,
-                    currentSyncTime.toInstant().toString()));
-        }
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         while (bundle != null && bundle.getEntry() != null && !bundle.getEntry().isEmpty()) {
             addMemberIdsFromVitalObservations(bundle, memberIds);

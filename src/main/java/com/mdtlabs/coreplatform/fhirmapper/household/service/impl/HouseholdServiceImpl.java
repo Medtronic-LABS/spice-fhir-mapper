@@ -1058,8 +1058,6 @@ public class HouseholdServiceImpl implements HouseholdService {
                     villageIdentifiers.subList(i, end),
                     vitalTokens,
                     statusTokens,
-                    lastSyncTime,
-                    currentSyncTime,
                     memberIds);
         }
         return memberIds;
@@ -1112,8 +1110,7 @@ public class HouseholdServiceImpl implements HouseholdService {
      * </p>
      */
     private void collectMembersWithPatientVitalsForVillageChunk(List<String> villageIdentifierChunk,
-            String vitalTokens, String statusTokens, Date lastSyncTime, Date currentSyncTime,
-            Set<String> memberIds) {
+            String vitalTokens, String statusTokens, Set<String> memberIds) {
         String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
                 String.join(Constants.COMMA, villageIdentifierChunk),
                 vitalTokens, statusTokens, 0, PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE);

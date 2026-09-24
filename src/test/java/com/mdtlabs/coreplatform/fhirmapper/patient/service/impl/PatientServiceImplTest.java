@@ -3575,8 +3575,7 @@ class PatientServiceImplTest {
             return slash >= 0 ? ref.substring(slash + 1) : ref;
         });
 
-        // Benign empty bundle for every downstream FHIR call (ANC-weight / final backfill etc.);
-        // the encounter-resolution and vitals stubs below override it for their specific URLs.
+        // Default empty FHIR responses; encounter and vitals stubs below override matching URLs.
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
 
         // 26 RMNCH encounters -> 2 chunks (25 + 1) -> exercises the parallel wave, not the size==1 fast path.

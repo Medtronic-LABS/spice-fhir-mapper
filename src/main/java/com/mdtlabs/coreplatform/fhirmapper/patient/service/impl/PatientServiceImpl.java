@@ -1862,7 +1862,13 @@ public class PatientServiceImpl implements PatientService {
         HouseholdMemberDTO householdMember = householdService.getHouseholdMemberById(requestDTO.getMemberId());
         String pregnancyStatus = (Objects.nonNull(requestDTO.getEncounterType()) &&
                 requestDTO.getEncounterType().equals(Constants.PREGNANCY_ANC_MEDICAL_REVIEW)) ? Constants.PREGNANCY : null;
-        if (Constants.FEMALE.equalsIgnoreCase(householdMember.getGender())) {
+        if (Objects.isNull(householdMember)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member not found; unable to determine pregnancy status for encounterId=",
+                    String.valueOf(requestDTO.getEncounterId()), ", encounterType=",
+                    String.valueOf(requestDTO.getEncounterType()), ", memberId=",
+                    String.valueOf(requestDTO.getMemberId())));
+        } else if (Constants.FEMALE.equalsIgnoreCase(householdMember.getGender())) {
             Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(
                     List.of(requestDTO.getMemberId()));
             PregnancyInfo pregnancyInfo = pregnancyInfoMap.get(requestDTO.getMemberId());
@@ -2391,7 +2397,11 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(isPregnant)) {
             HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
                     referralTicketDTO.getMemberId());
-            if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
+            if (Objects.isNull(householdMemberDTO)) {
+                Logger.logWarn(StringUtil.concatString(
+                        "Household member not found; skipping pregnancy-status lookup for referral ticket, memberId=",
+                        String.valueOf(referralTicketDTO.getMemberId())));
+            } else if (Constants.FEMALE.equalsIgnoreCase(householdMemberDTO.getGender())) {
                 Map<String, PregnancyInfo> pregnancyInfoMap = getPrimaryPregnancyInfoFromPatientVitals(
                         List.of(householdMemberDTO.getId()),
                         fhirBundlePoster.resolveDistrictCode(referralTicketDTO.getProvenance().getOrganizationId()));
@@ -2417,7 +2427,13 @@ public class PatientServiceImpl implements PatientService {
             updatePreviousServiceRequest(referralTicketDTO, serviceRequest);
         }
         HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(referralTicketDTO.getMemberId());
-        referralTicketDTO.setPatientId(householdMemberDTO.getPatientId());
+        if (Objects.isNull(householdMemberDTO)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member not found; keeping existing patientId for referral ticket, memberId=",
+                    String.valueOf(referralTicketDTO.getMemberId())));
+        } else {
+            referralTicketDTO.setPatientId(householdMemberDTO.getPatientId());
+        }
         fhirUtils.setBundle(id, StringUtil.concatString(Constants.FHIR_BASE_URL, uuidServiceRequest),
                 Bundle.HTTPVerb.POST, serviceRequest, bundle, referralTicketDTO.getProvenance());
         if (createRecord) {

@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Condition;
@@ -25,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -866,19 +868,34 @@ public class IccmMedicalReviewServiceImpl implements IccmMedicalReviewService {
      * @param bundle           Bundle object
      */
     public void checkAndCloseRmnchDetails(UnderFiveIccmDTO underFiveIccmDTO, Bundle bundle) {
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(underFiveIccmDTO.getEncounter().getMemberId());
+        String memberId = underFiveIccmDTO.getEncounter().getMemberId();
+        String encounterId = underFiveIccmDTO.getEncounter().getId();
+        String assessmentType = underFiveIccmDTO.getAssessmentName();
+        if (StringUtils.isBlank(memberId)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member ID is blank; skipping RMNCH auto-close for encounterId=",
+                    String.valueOf(encounterId), ", assessmentType=", String.valueOf(assessmentType)));
+            return;
+        }
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(memberId);
+        if (Objects.isNull(householdMemberDTO)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member not found; skipping DOB-based RMNCH auto-close for encounterId=",
+                    String.valueOf(encounterId), ", assessmentType=", String.valueOf(assessmentType), ", memberId=",
+                    memberId));
+        }
         PregnancyInfo pregnancyInfo = getPatientVitals(underFiveIccmDTO.getEncounter().getMemberId());
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setProvenance(underFiveIccmDTO.getEncounter().getProvenance());
         requestDTO.setMemberId(underFiveIccmDTO.getEncounter().getMemberId());
         requestDTO.setEncounterId(underFiveIccmDTO.getEncounter().getId());
         requestDTO.setClosedEncounterType(underFiveIccmDTO.getAssessmentName());
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+        if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
             patientService.closeChildhoodDetails(bundle, requestDTO);
         }
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+        if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);

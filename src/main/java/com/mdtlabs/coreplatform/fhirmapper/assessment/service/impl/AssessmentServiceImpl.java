@@ -1332,9 +1332,24 @@ public class AssessmentServiceImpl implements AssessmentService {
                     if (Objects.nonNull(pncChild.getVisitNo()) && assessmentDTO.getEncounter().getVisitNumber() == 0) {
                         assessmentDTO.getEncounter().setVisitNumber(pncChild.getVisitNo());
                     }
-                    HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
-                            assessmentDTO.getEncounter().getMemberId());
-                    if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) && Constants.PNC_VISIT_CLOSE_DAYS <
+                    String memberId = assessmentDTO.getEncounter().getMemberId();
+                    HouseholdMemberDTO householdMemberDTO = null;
+                    if (StringUtils.isBlank(memberId)) {
+                        Logger.logWarn(StringUtil.concatString(
+                                "Household member ID is blank; skipping DOB-based PNC auto-close for encounterId=",
+                                String.valueOf(assessmentDTO.getEncounter().getId()), Constants.LOG_ASSESSMENT_TYPE,
+                                String.valueOf(assessmentDTO.getAssessmentType())));
+                    } else {
+                        householdMemberDTO = householdService.getHouseholdMemberById(memberId);
+                    }
+                    if (Objects.isNull(householdMemberDTO) && StringUtils.isNotBlank(memberId)) {
+                        Logger.logWarn(StringUtil.concatString(
+                                "Household member not found; skipping DOB-based PNC auto-close for encounterId=",
+                                String.valueOf(assessmentDTO.getEncounter().getId()), Constants.LOG_ASSESSMENT_TYPE,
+                                String.valueOf(assessmentDTO.getAssessmentType()), ", memberId=", memberId));
+                    }
+                    if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+                            Constants.PNC_VISIT_CLOSE_DAYS <
                             DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
                         RequestDTO requestDTO = new RequestDTO();
                         requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
@@ -3053,20 +3068,36 @@ public class AssessmentServiceImpl implements AssessmentService {
      * @param bundle        Bundle object
      */
     public void checkAndCloseRmnchDetails(AssessmentDTO assessmentDTO, Bundle bundle) {
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(assessmentDTO.getEncounter().getMemberId());
-        PregnancyInfo pregnancyInfo = getPatientVitals(assessmentDTO.getEncounter().getMemberId());
+        String memberId = assessmentDTO.getEncounter().getMemberId();
+        String encounterId = assessmentDTO.getEncounter().getId();
+        String assessmentType = assessmentDTO.getAssessmentType();
+        if (StringUtils.isBlank(memberId)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member ID is blank; skipping RMNCH auto-close for encounterId=",
+                    String.valueOf(encounterId), Constants.LOG_ASSESSMENT_TYPE, String.valueOf(assessmentType)));
+            return;
+        }
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(memberId);
+        if (Objects.isNull(householdMemberDTO)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Household member not found; skipping DOB-based RMNCH auto-close for encounterId=",
+                    String.valueOf(encounterId), Constants.LOG_ASSESSMENT_TYPE, String.valueOf(assessmentType), ", memberId=",
+                    memberId));
+        }
+        Date dateOfBirth = Objects.nonNull(householdMemberDTO) ? householdMemberDTO.getDateOfBirth() : null;
+        PregnancyInfo pregnancyInfo = getPatientVitals(memberId);
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setProvenance(assessmentDTO.getEncounter().getProvenance());
-        requestDTO.setMemberId(assessmentDTO.getEncounter().getMemberId());
-        requestDTO.setEncounterId(assessmentDTO.getEncounter().getId());
-        requestDTO.setClosedEncounterType(assessmentDTO.getAssessmentType());
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
-                Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+        requestDTO.setMemberId(memberId);
+        requestDTO.setEncounterId(encounterId);
+        requestDTO.setClosedEncounterType(assessmentType);
+        if (Objects.nonNull(dateOfBirth) &&
+                Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(dateOfBirth)) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
             patientService.closeChildhoodDetails(bundle, requestDTO);
         }
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
-                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
+        if (Objects.nonNull(dateOfBirth) &&
+                Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(dateOfBirth)) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);
         }

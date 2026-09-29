@@ -865,6 +865,45 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(response);
     }
 
+    @Test
+    void getPregnancyStatusWhenHouseholdMemberMissingPreservesAncStatus() {
+        RequestDTO requestDTO = new RequestDTO();
+        requestDTO.setMemberId(TestConstants.STRING_THREE);
+        requestDTO.setEncounterType(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
+        when(householdService.getHouseholdMemberById(TestConstants.STRING_THREE)).thenReturn(null);
+
+        String response = patientService.getPregnancyStatus(requestDTO);
+
+        Assertions.assertEquals(Constants.PATIENT_STATUS_DISPLAY_NAMES.get(Constants.PREGNANCY.toLowerCase()),
+                response);
+    }
+
+    @Test
+    void createReferralTicketWhenHouseholdMemberMissingPreservesPatientIdAndSkipsPregnancyLookup() {
+        ProvenanceDTO provenanceDTO = new ProvenanceDTO();
+        provenanceDTO.setUserId(TestConstants.TWO_STR);
+        provenanceDTO.setOrganizationId(TestConstants.TWO_STR);
+
+        ReferralDetailsDTO referralDetailsDTO = TestDataProvider.getReferralDetailsDTO();
+        referralDetailsDTO.setMemberId(TestConstants.STRING_THREE);
+        referralDetailsDTO.setPatientStatus(TestConstants.RECOVERED);
+        referralDetailsDTO.setPatientId(TestConstants.TWO_STR);
+        referralDetailsDTO.setProvenance(provenanceDTO);
+
+        Bundle bundle = new Bundle();
+
+        when(householdService.getHouseholdMemberById(TestConstants.STRING_THREE)).thenReturn(null);
+        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.TWO_STR);
+        when(fhirAssessmentMapper.createReferralTicket(referralDetailsDTO)).thenReturn(new ServiceRequest());
+
+        ReferralDetailsDTO response = patientService.createReferralTicket(referralDetailsDTO, bundle, false, false,
+                null);
+
+        Assertions.assertNotNull(response);
+        Assertions.assertEquals(TestConstants.TWO_STR, response.getPatientId());
+        verify(householdService, times(2)).getHouseholdMemberById(TestConstants.STRING_THREE);
+    }
+
 //    @Test
     void getPatientDetailsWithBundleTotalOne() {
         //given

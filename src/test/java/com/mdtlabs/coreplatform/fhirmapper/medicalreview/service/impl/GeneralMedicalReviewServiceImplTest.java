@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -700,6 +701,7 @@ class GeneralMedicalReviewServiceImplTest {
         //given
         GeneralMedicalReviewDTO generalMedicalReviewDTO = TestDataProvider.getGeneralMedicalReviewDTO();
         generalMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDTO());
+        generalMedicalReviewDTO.getEncounter().setMemberId("member-123");
         Bundle bundle = new Bundle();
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         LocalDate currentDate = LocalDate.now();
@@ -716,5 +718,31 @@ class GeneralMedicalReviewServiceImplTest {
         //then
         generalMedicalReviewService.checkAndCloseRmnchDetails(generalMedicalReviewDTO, bundle);
     }
+
+        @Test
+        void checkAndCloseRmnchDetailsWhenHouseholdMemberMissing() {
+                GeneralMedicalReviewDTO generalMedicalReviewDTO = TestDataProvider.getGeneralMedicalReviewDTO();
+                generalMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDTO());
+                when(householdService.getHouseholdMemberById(any())).thenReturn(null);
+                when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+                Assertions.assertDoesNotThrow(() ->
+                                generalMedicalReviewService.checkAndCloseRmnchDetails(generalMedicalReviewDTO, new Bundle()));
+                verify(patientService, never()).closeChildhoodDetails(any(), any());
+                verify(patientService, never()).closePncNeonateDetails(any(), any());
+        }
+
+        @Test
+        void checkAndCloseRmnchDetailsWhenMemberIdBlankSkipsLookups() {
+                GeneralMedicalReviewDTO generalMedicalReviewDTO = TestDataProvider.getGeneralMedicalReviewDTO();
+                generalMedicalReviewDTO.setEncounter(TestDataProvider.getEncounterDTO());
+                generalMedicalReviewDTO.getEncounter().setMemberId(" ");
+
+                Assertions.assertDoesNotThrow(() ->
+                                generalMedicalReviewService.checkAndCloseRmnchDetails(generalMedicalReviewDTO, new Bundle()));
+
+                verify(householdService, never()).getHouseholdMemberById(any());
+                verify(patientService, never()).getPatientVitals(any());
+        }
 
 }

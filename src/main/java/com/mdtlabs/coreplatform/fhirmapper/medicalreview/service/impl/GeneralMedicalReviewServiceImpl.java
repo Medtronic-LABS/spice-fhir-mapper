@@ -32,6 +32,7 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotAcceptableException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -663,20 +664,33 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @param bundle                  Bundle object
      */
     public void checkAndCloseRmnchDetails(GeneralMedicalReviewDTO generalMedicalReviewDTO, Bundle bundle) {
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(
-                generalMedicalReviewDTO.getEncounter().getMemberId());
+        String memberId = generalMedicalReviewDTO.getEncounter().getMemberId();
+        String encounterId = generalMedicalReviewDTO.getEncounter().getId();
+        if (StringUtils.isBlank(memberId)) {
+            Logger.logWarn(StringUtil.concatString(
+                "Household member ID is blank; skipping RMNCH auto-close for encounterId=",
+                String.valueOf(encounterId), ", assessmentType=", Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW));
+            return;
+        }
+        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberById(memberId);
+        if (Objects.isNull(householdMemberDTO)) {
+            Logger.logWarn(StringUtil.concatString(
+                "Household member not found; skipping DOB-based RMNCH auto-close for encounterId=",
+                String.valueOf(encounterId), ", assessmentType=", Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW,
+                ", memberId=", memberId));
+        }
         PregnancyInfo pregnancyInfo = getPatientVitals(generalMedicalReviewDTO.getEncounter().getMemberId());
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setProvenance(generalMedicalReviewDTO.getEncounter().getProvenance());
         requestDTO.setMemberId(generalMedicalReviewDTO.getEncounter().getMemberId());
         requestDTO.setEncounterId(generalMedicalReviewDTO.getEncounter().getId());
         requestDTO.setClosedEncounterType(Constants.ABOVE_5_GENERAL_MEDICAL_REVIEW);
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+        if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.CHILD_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_CHILHOOD_REASON);
             patientService.closeChildhoodDetails(bundle, requestDTO);
         }
-        if (Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
+        if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(householdMemberDTO.getDateOfBirth())) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);

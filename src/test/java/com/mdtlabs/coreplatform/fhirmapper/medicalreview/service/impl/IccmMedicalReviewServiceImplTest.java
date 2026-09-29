@@ -168,6 +168,7 @@ class IccmMedicalReviewServiceImplTest {
     void checkAndCloseRmnchDetails() {
         //given
         UnderFiveIccmDTO underFiveIccmDTO = TestDataProvider.getUnderFiveIccmData();
+        underFiveIccmDTO.getEncounter().setMemberId("member-123");
         Bundle bundle = new Bundle();
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         LocalDate currentDate = LocalDate.now();
@@ -184,6 +185,30 @@ class IccmMedicalReviewServiceImplTest {
         //then
         iccmMedicalReviewService.checkAndCloseRmnchDetails(underFiveIccmDTO, bundle);
     }
+
+        @Test
+        void checkAndCloseRmnchDetailsWhenHouseholdMemberMissing() {
+                UnderFiveIccmDTO underFiveIccmDTO = TestDataProvider.getUnderFiveIccmData();
+                when(householdService.getHouseholdMemberById(any())).thenReturn(null);
+                when(patientService.getPatientVitals(any())).thenReturn(TestDataProvider.getPregnancyInfo());
+
+                Assertions.assertDoesNotThrow(() ->
+                                iccmMedicalReviewService.checkAndCloseRmnchDetails(underFiveIccmDTO, new Bundle()));
+                verify(patientService, never()).closeChildhoodDetails(any(), any());
+                verify(patientService, never()).closePncNeonateDetails(any(), any());
+        }
+
+        @Test
+        void checkAndCloseRmnchDetailsWhenMemberIdBlankSkipsLookups() {
+                UnderFiveIccmDTO underFiveIccmDTO = TestDataProvider.getUnderFiveIccmData();
+                underFiveIccmDTO.getEncounter().setMemberId(" ");
+
+                Assertions.assertDoesNotThrow(() ->
+                                iccmMedicalReviewService.checkAndCloseRmnchDetails(underFiveIccmDTO, new Bundle()));
+
+                verify(householdService, never()).getHouseholdMemberById(any());
+                verify(patientService, never()).getPatientVitals(any());
+        }
 
     @Test
     void getMedicalReviewDetailsForUnderFive() {

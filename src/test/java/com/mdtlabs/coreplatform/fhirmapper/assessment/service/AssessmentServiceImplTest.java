@@ -218,6 +218,39 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
+    void checkAndCloseRmnchDetailsWhenHouseholdMemberMissingStillClosesPncMotherFromVitals() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.getEncounter().setMemberId("member-123");
+        PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
+        Date dateBefore500Days = Date.from(LocalDate.now().minusDays(500)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant());
+        pregnancyInfo.setDateOfDelivery(dateBefore500Days);
+        pregnancyInfo.setPncCreatedDate(null);
+        Bundle bundle = new Bundle();
+
+        when(householdService.getHouseholdMemberById(any())).thenReturn(null);
+        when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
+
+        Assertions.assertDoesNotThrow(() -> assessmentService.checkAndCloseRmnchDetails(assessmentDTO, bundle));
+
+        verify(patientService).getPatientVitals(any());
+        verify(patientService, never()).closeChildhoodDetails(any(), any());
+        verify(patientService, never()).closePncNeonateDetails(any(), any());
+        verify(patientService).closePncDetails(any(), any());
+    }
+
+    @Test
+    void checkAndCloseRmnchDetailsWhenMemberIdBlankSkipsHouseholdAndVitalsLookups() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.getEncounter().setMemberId(" ");
+
+        Assertions.assertDoesNotThrow(() -> assessmentService.checkAndCloseRmnchDetails(assessmentDTO, new Bundle()));
+
+        verify(householdService, never()).getHouseholdMemberById(any());
+        verify(patientService, never()).getPatientVitals(any());
+    }
+
+    @Test
     void createNcdAssessment() {
         //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
@@ -806,7 +839,7 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
-    void createAssessmentWithChildHoodVisit() {
+    void createAssessmentWithChildHoodVisitWhenHouseholdMemberMissing() {
         //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
         assessmentDTO.setAssessmentType("CHILDHOOD_VISIT");
@@ -825,11 +858,6 @@ public class AssessmentServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
         Map<String, List<String>> response = new HashMap<>();
         response.put("Encounter" ,List.of(TestConstants.BLANK_STRING));
-        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
-        LocalDate currentDate = LocalDate.now();
-        LocalDate dateBefore500Days = currentDate.minusDays(500);
-        Date dateOfBirth = Date.from(dateBefore500Days.atStartOfDay(ZoneId.systemDefault()).toInstant());
-        householdMemberDTO.setDateOfBirth(dateOfBirth);
         PregnancyInfo pregnancyInfo = TestDataProvider.getPregnancyInfo();
         pregnancyInfo.setDateOfDelivery(new Date());
         pregnancyInfo.setPncCreatedDate(new Date());
@@ -839,13 +867,14 @@ public class AssessmentServiceImplTest {
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
         when(fhirAssessmentMapper.setObservation(any(), any(), any())).thenReturn(TestDataProvider.getSubstanceAbuseObservation());
-        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(householdService.getHouseholdMemberById(any())).thenReturn(null);
         when(patientService.getPatientVitals(any())).thenReturn(pregnancyInfo);
         when(fhirAssessmentMapper.createSignsObservation(any(), any(), any(), any())).thenReturn(TestDataProvider.getHeightObservation());
 
         //then
         AssessmentDTO result = assessmentService.createAssessment(assessmentDTO);
         Assertions.assertNotNull(result);
+        verify(patientService, never()).closePncNeonateDetails(any(), any());
     }
 
     @Test

@@ -22,6 +22,7 @@ import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Reference;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,10 @@ public class RegistrationServiceTest {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
                         invocation.getArgument(1)))
                 .when(restApiUtil).getAllPages(anyString(), any());
+        lenient().when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference == null ? null : reference.substring(reference.lastIndexOf('/') + 1);
+        });
     }
 
     @InjectMocks
@@ -179,6 +184,185 @@ public class RegistrationServiceTest {
         } finally {
             TestDataProvider.cleanUp();
         }
+    }
+
+    @Test
+    void registerPatientAndMember_shortCircuitsOnVerifiedReplayWithoutAnyFhirWrite() {
+        //given: the member and Patient this same request would resolve to are already enrolled,
+        //the Patient's own link points back at this exact member, and an ENROLLMENT Encounter
+        //already exists for that member - a verified replay of an already-succeeded registration.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId("member-1");
+        request.setPatientId(null);
+        // Simulate an online second submission carrying genuinely new clinical data for an
+        // already-enrolled member (not just a plain offline retry) - this data must never be
+        // echoed back as if it had been saved, since the short-circuit writes nothing.
+        request.setDateOfEnrollment(new Date());
+        request.setPatientDiagnosisStatus(new com.mdtlabs.coreplatform.fhirmapper.common.dto.NcdPatientStatus());
+        request.setPatientHealthHistory(new com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientHealthHistoryDTO());
+
+        RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+        existingMember.setId("member-1");
+
+        Patient existingPatient = new Patient();
+        existingPatient.setId("patient-1");
+        existingPatient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+        existingPatient.setLink(List.of(new Patient.PatientLinkComponent()
+                .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, "member-1")))));
+
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(existingMember);
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(existingPatient);
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(new org.hl7.fhir.r4.model.Encounter());
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString()))
+                .thenReturn(memberBundle, patientBundle, encounterBundle);
+        doNothing().when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class),
+                any(EnrollmentResponseDTO.class));
+
+        //when
+        EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+        //then: response built straight from the existing records, nothing written to FHIR
+        assertNotNull(response);
+        Assertions.assertEquals("patient-1", response.getPatientId());
+        Assertions.assertEquals("member-1", response.getMemberId());
+        verify(fhirBundlePoster, never()).post(any(Bundle.class));
+        verify(patientConverter, never()).mapPatient(any(), any(), any(), any());
+        verify(patientConverter, never()).mapRelatedPerson(any(), any(), any());
+        verify(fhirUtils, never()).setBundle(any(), any(), any(), any(), any(), any());
+        // The request's own dateOfEnrollment/patientDiagnosisStatus/patientHealthHistory/bmi must
+        // never be echoed back on this path - nothing from this request was actually persisted.
+        Assertions.assertNull(response.getDateOfEnrollment());
+        Assertions.assertNull(response.getPatientDiagnosisStatus());
+        Assertions.assertNull(response.getPatientHealthHistory());
+        Assertions.assertNull(response.getBmi());
+    }
+
+    @Test
+    void registerPatientAndMember_duplicateNudgeStillWritesForVerifiedEnrolledMember() {
+        //given: the exact same verified-replay setup as
+        //registerPatientAndMember_shortCircuitsOnVerifiedReplayWithoutAnyFhirWrite (an already
+        //enrolled member/Patient, linked, with a prior ENROLLMENT encounter), but this call is a
+        //duplicate-nudge "proceed enrollment" - the short-circuit must not fire for it, so the
+        //request's edits (conditions, biometrics, patient remap) are still written rather than
+        //silently dropped. Mirrors createPatient's own alreadyEnrolled && !isDuplicateNudge bypass.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId("member-1");
+            request.setPatientId(null);
+            request.setIsDuplicateNudge(Boolean.TRUE);
+            stubRegistrationDependencies(request);
+            doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
+            doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class),
+                    any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
+            when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(),
+                    request.getDateOfEnrollment())).thenReturn(new Observation());
+
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+
+            Patient existingPatient = new Patient();
+            existingPatient.setId("patient-1");
+            existingPatient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                    .setValue(Constants.ENROLLED);
+            existingPatient.setLink(List.of(new Patient.PatientLinkComponent()
+                    .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, "member-1")))));
+
+            Bundle memberBundle = new Bundle();
+            memberBundle.addEntry().setResource(existingMember);
+            Bundle patientBundle = new Bundle();
+            patientBundle.addEntry().setResource(existingPatient);
+            Bundle emptyBundle = new Bundle();
+
+            // findExistingMember, then findExistingPatient - isVerifiedEnrollmentReplay's own
+            // encounter lookup must never run: the isDuplicateNudge guard short-circuits it away
+            // before isVerifiedEnrollmentReplay is even invoked. Every call after that (e.g.
+            // getConditionsForPatient) gets the last stubbed value.
+            when(restApiUtil.getBatchRequestForCurrentUser(anyString()))
+                    .thenReturn(memberBundle, patientBundle, emptyBundle);
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then: not short-circuited - the write path ran exactly once.
+            assertNotNull(response);
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+            verify(patientConverter, times(1)).mapPatient(any(Patient.class), any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void isVerifiedEnrollmentReplay_falseWhenPatientLinkDoesNotMatchMember() {
+        //given: an already-enrolled Patient resolved via a weaker signal (e.g. a national-ID
+        //collision) whose own link points at a different member entirely.
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        member.setId("member-1");
+
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+        patient.setLink(List.of(new Patient.PatientLinkComponent()
+                .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, "some-other-member")))));
+
+        boolean isReplay = ReflectionTestUtils.invokeMethod(registrationService,
+                "isVerifiedEnrollmentReplay", patient, member);
+
+        Assertions.assertFalse(isReplay);
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    @Test
+    void isVerifiedEnrollmentReplay_falseWhenNoEnrollmentEncounterExistsForMember() {
+        //given: the Patient's link matches this member, but there is no proof (an ENROLLMENT
+        //Encounter) that this member was ever actually enrolled before.
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        member.setId("member-1");
+
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+        patient.setLink(List.of(new Patient.PatientLinkComponent()
+                .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, "member-1")))));
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+
+        boolean isReplay = ReflectionTestUtils.invokeMethod(registrationService,
+                "isVerifiedEnrollmentReplay", patient, member);
+
+        Assertions.assertFalse(isReplay);
+    }
+
+    @Test
+    void isVerifiedEnrollmentReplay_trueWhenLinkedAndEnrollmentEncounterExists() {
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        member.setId("member-1");
+
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+        patient.setLink(List.of(new Patient.PatientLinkComponent()
+                .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, "member-1")))));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(new org.hl7.fhir.r4.model.Encounter());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(encounterBundle);
+
+        boolean isReplay = ReflectionTestUtils.invokeMethod(registrationService,
+                "isVerifiedEnrollmentReplay", patient, member);
+
+        Assertions.assertTrue(isReplay);
     }
 
     private EnrollmentRequestDTO buildEnrollmentRequest() {
@@ -260,7 +444,7 @@ public class RegistrationServiceTest {
     }
 
     @Test
-    void createMember_skipsDuplicateLookupWhenIdentityValueBlank() {
+    void findExistingMember_skipsDuplicateLookupWhenIdentityValueBlank() {
         // Regression test for UHIS-2316: ID Type = "Not Available" leaves bioData.identityValue
         // blank. Building "RelatedPerson?identifier=<system>|" with the value missing is FHIR
         // wildcard token-search syntax ("any value under this system"), which previously matched
@@ -269,42 +453,95 @@ public class RegistrationServiceTest {
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         request.setId(null);
         request.getBioData().setIdentityValue("");
-        Bundle transactionBundle = new Bundle();
-
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
-        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
-        doNothing().when(patientConverter).mapRelatedPerson(any(RelatedPerson.class),
-                any(EnrollmentRequestDTO.class), anyString());
 
         RelatedPerson member = ReflectionTestUtils.invokeMethod(
-                registrationService, "createMember", request, transactionBundle);
+                registrationService, "findExistingMember", request);
 
         verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
-        assertNotNull(member);
-        assertNotNull(request.getMemberReference());
+        Assertions.assertNull(member);
     }
 
     @Test
-    void createMember_looksUpByIdentityValueWhenPresent() {
+    void findExistingMember_looksUpByIdentityValueWhenPresent() {
         // BRN/National ID path: a real identity value must still be used to scope the duplicate
         // lookup exactly as before this fix.
         EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
         request.setId(null);
         request.getBioData().setIdentityValue("101201301");
-        Bundle transactionBundle = new Bundle();
         Bundle emptyBundle = new Bundle();
 
         when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
-        when(fhirUtils.getUniqueId()).thenReturn(TestConstants.UNIQUE_ID);
-        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
 
         RelatedPerson member = ReflectionTestUtils.invokeMethod(
-                registrationService, "createMember", request, transactionBundle);
+                registrationService, "findExistingMember", request);
 
         verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(
                 String.format("RelatedPerson?identifier=%s|%s", FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
                         "101201301").concat(Constants.PATIENT_ACTIVE_STATUS));
-        assertNotNull(member);
+        Assertions.assertNull(member);
+    }
+
+    @Test
+    void findExistingMember_returnsMemberFoundById() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId("member-42");
+        RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(existingMember);
+
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(memberBundle);
+
+        RelatedPerson member = ReflectionTestUtils.invokeMethod(
+                registrationService, "findExistingMember", request);
+
+        Assertions.assertSame(existingMember, member);
+    }
+
+    @Test
+    void createMember_reusesAndPutsExistingMemberWhenProvided() {
+        // A member already resolved up front (by findExistingMember) must be PUT in place, not
+        // looked up again and not recreated.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+        Bundle transactionBundle = new Bundle();
+
+        doNothing().when(patientConverter).mapRelatedPerson(any(RelatedPerson.class),
+                any(EnrollmentRequestDTO.class), anyString());
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
+
+        RelatedPerson member = ReflectionTestUtils.invokeMethod(
+                registrationService, "createMember", request, transactionBundle, existingMember);
+
+        Assertions.assertSame(existingMember, member);
+        Assertions.assertEquals(existingMember.getIdPart(), request.getMemberId());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+        verify(fhirUtils).setBundle(anyString(), anyString(), eq(Bundle.HTTPVerb.PUT),
+                eq(existingMember), eq(transactionBundle), any());
+    }
+
+    @Test
+    void createMember_doesNotThrowForAlreadyRegisteredMember() {
+        // The member-level "already enrolled" guard (DataConflictException 20101, keyed off
+        // PATIENT_REGISTERED_SYSTEM_URL) was removed as part of unifying replay/conflict policy
+        // onto createPatient's single Validation(4000) check (see isVerifiedEnrollmentReplay /
+        // createPatient) - createMember must now always PUT a resolved existing member, regardless
+        // of this flag, and never throw on its own.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setIsDuplicateNudge(Boolean.FALSE);
+        RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+        existingMember.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
+                .setValue(Constants.STRING_TRUE);
+        Bundle transactionBundle = new Bundle();
+
+        doNothing().when(patientConverter).mapRelatedPerson(any(RelatedPerson.class),
+                any(EnrollmentRequestDTO.class), anyString());
+        doNothing().when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(), any());
+
+        RelatedPerson member = ReflectionTestUtils.invokeMethod(
+                registrationService, "createMember", request, transactionBundle, existingMember);
+
+        Assertions.assertSame(existingMember, member);
+        verify(restApiUtil, never()).getSiteDetails(anyString());
     }
 
     @Test
@@ -471,6 +708,59 @@ public class RegistrationServiceTest {
         //when
         when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
         assertThrows(Validation.class, () -> registrationService.isPatientPresentInRelatedPerson(request));
+    }
+
+    @Test
+    void createPatient_alreadyEnrolledPatientNotVerifiedAsReplayThrowsConflict() {
+        //given: the verified-replay short-circuit in registerPatientAndMember (isVerifiedEnrollmentReplay)
+        //only treats a Patient as this same member's own prior enrollment when its own Patient.link
+        //points back at this member AND an ENROLLMENT Encounter already exists for that member.
+        //createPatient is only reached when that check did NOT match, so an already-enrolled Patient
+        //resolved here (e.g. via a stale patientId, or a national-ID collision with a different
+        //registration) must now surface as a genuine conflict rather than a silent no-op.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientId("123");
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        Bundle transactionBundle = new Bundle();
+
+        Patient existingEnrolledPatient = new Patient();
+        existingEnrolledPatient.setId("123");
+        existingEnrolledPatient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+
+        //when/then
+        assertThrows(Validation.class, () -> ReflectionTestUtils.invokeMethod(registrationService, "createPatient",
+                request, member, transactionBundle, existingEnrolledPatient));
+        verify(patientConverter, never()).mapPatient(any(), any(), any(), any());
+        verify(fhirUtils, never()).setBundle(any(), any(), any(), any(), any(), any());
+        // The conflict is thrown before updateVirtualId runs, so a rejected request must not
+        // consume a virtual-id sequence value it will never use.
+        verify(jdbcTemplate, never()).queryForObject(anyString(), eq(Long.class), any());
+    }
+
+    @Test
+    void createPatient_duplicateNudgeStillRewritesAlreadyEnrolledPatient() {
+        //given: the pre-existing explicit "duplicate nudge" bypass must still let a caller
+        //deliberately re-map/re-write an already-enrolled patient when it opts in.
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientId("123");
+        request.setIsDuplicateNudge(Boolean.TRUE);
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        Bundle transactionBundle = new Bundle();
+
+        Patient existingEnrolledPatient = new Patient();
+        existingEnrolledPatient.setId("123");
+        existingEnrolledPatient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.ENROLLED);
+
+        //when
+        ReflectionTestUtils.invokeMethod(registrationService, "createPatient",
+                request, member, transactionBundle, existingEnrolledPatient);
+
+        //then
+        verify(patientConverter, times(1)).mapPatient(any(), any(), any(), any());
+        // createPatient's own PUT, plus one from createCoverage adding the Coverage resource.
+        verify(fhirUtils, times(2)).setBundle(any(), any(), any(), any(), any(), any());
     }
 
     @Test

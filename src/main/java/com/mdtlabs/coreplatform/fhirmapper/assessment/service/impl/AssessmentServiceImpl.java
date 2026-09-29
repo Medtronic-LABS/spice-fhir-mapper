@@ -1346,7 +1346,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         Logger.logWarn(StringUtil.concatString(
                                 "Household member not found; skipping DOB-based PNC auto-close for encounterId=",
                                 String.valueOf(assessmentDTO.getEncounter().getId()), Constants.LOG_ASSESSMENT_TYPE,
-                                String.valueOf(assessmentDTO.getAssessmentType()), ", memberId=", memberId));
+                                String.valueOf(assessmentDTO.getAssessmentType()), Constants.LOG_MEMBER_ID, memberId));
                     }
                     if (Objects.nonNull(householdMemberDTO) && Objects.nonNull(householdMemberDTO.getDateOfBirth()) &&
                             Constants.PNC_VISIT_CLOSE_DAYS <
@@ -1706,19 +1706,27 @@ public class AssessmentServiceImpl implements AssessmentService {
     private void handleFirstVisit(Bundle bundle, String memberId, String encounterId, Boolean isPregnant,
                                   AssessmentDTO assessment) {
         PregnancyInfo pregnancyInfo = getPatientVitals(memberId);
+        if (Objects.isNull(pregnancyInfo)) {
+            Logger.logWarn(StringUtil.concatString(
+                    "Pregnancy vitals not found; skipping ANC/PNC auto-close for encounterId=",
+                    String.valueOf(encounterId), Constants.LOG_ASSESSMENT_TYPE, String.valueOf(assessment.getAssessmentType()),
+                    Constants.LOG_MEMBER_ID, memberId));
+        }
         RequestDTO requestDTO = new RequestDTO();
         requestDTO.setMemberId(memberId);
         requestDTO.setEncounterId(encounterId);
         requestDTO.setProvenance(assessment.getEncounter().getProvenance());
         requestDTO.setClosedEncounterType(assessment.getAssessmentType());
-        if (Constants.ANC.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
+        if (Objects.nonNull(pregnancyInfo) && Constants.ANC.equals(assessment.getAssessmentType()) &&
+                (Objects.nonNull(pregnancyInfo.getPncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getPncMotherMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_REASON);
             requestDTO.setAncStarted(Boolean.TRUE);
             patientService.closePncDetails(bundle, requestDTO);
         }
 
-        if (Constants.PNC_MOTHER.equals(assessment.getAssessmentType()) && (Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
+        if (Objects.nonNull(pregnancyInfo) && Constants.PNC_MOTHER.equals(assessment.getAssessmentType()) &&
+                (Objects.nonNull(pregnancyInfo.getAncVisitNo()) ||
                 Objects.nonNull(pregnancyInfo.getAncMedicalReviewVisitNo()))) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_ANC_REASON);
             patientService.closeAncDetails(bundle, requestDTO);
@@ -3081,8 +3089,8 @@ public class AssessmentServiceImpl implements AssessmentService {
         if (Objects.isNull(householdMemberDTO)) {
             Logger.logWarn(StringUtil.concatString(
                     "Household member not found; skipping DOB-based RMNCH auto-close for encounterId=",
-                    String.valueOf(encounterId), Constants.LOG_ASSESSMENT_TYPE, String.valueOf(assessmentType), ", memberId=",
-                    memberId));
+                    String.valueOf(encounterId), Constants.LOG_ASSESSMENT_TYPE, String.valueOf(assessmentType),
+                    Constants.LOG_MEMBER_ID, memberId));
         }
         Date dateOfBirth = Objects.nonNull(householdMemberDTO) ? householdMemberDTO.getDateOfBirth() : null;
         PregnancyInfo pregnancyInfo = getPatientVitals(memberId);
@@ -3101,8 +3109,19 @@ public class AssessmentServiceImpl implements AssessmentService {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_CHILD_REASON);
             patientService.closePncNeonateDetails(bundle, requestDTO);
         }
-        Date pncDeliveryDate = Objects.nonNull(pregnancyInfo.getDateOfDelivery()) ? pregnancyInfo.getDateOfDelivery() :
-                pregnancyInfo.getPncCreatedDate();
+        if (Objects.isNull(pregnancyInfo)) {
+            Logger.logWarn(StringUtil.concatString(
+                "Pregnancy vitals not found; skipping PNC-mother auto-close for memberId=",
+                String.valueOf(assessmentDTO.getEncounter().getMemberId())));
+        }
+        Date pncDeliveryDate = null;
+        if (Objects.nonNull(pregnancyInfo)) {
+            if (Objects.nonNull(pregnancyInfo.getDateOfDelivery())) {
+                pncDeliveryDate = pregnancyInfo.getDateOfDelivery();
+            } else {
+                pncDeliveryDate = pregnancyInfo.getPncCreatedDate();
+            }
+        }
         if (Objects.nonNull(pncDeliveryDate) &&
                 Constants.PNC_VISIT_CLOSE_DAYS < DateUtil.daysSincePast(pncDeliveryDate)) {
             requestDTO.setClosedReason(Constants.AUTO_CLOSE_PNC_MOTHER_REASON);

@@ -1304,6 +1304,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String AUTO_ClOSED_TICKET = "Ticket closed by our system(AutoClose).";
     public static final String RMNCH_VISIT_COMPLETED = "VISIT COMPLETED";
     public static final String LOG_ASSESSMENT_TYPE = ", assessmentType=";
+    public static final String LOG_MEMBER_ID = ", memberId=";
     public static final String AUTO_REFERRAL = "AutoReferral";
     public static final String AUTO_CLOSE = "AutoClose";
     public static final String PATIENT_DEAD = "Patient Dead";

@@ -251,6 +251,25 @@ public class AssessmentServiceImplTest {
     }
 
     @Test
+    void checkAndCloseRmnchDetailsWhenPregnancyVitalsMissingDoesNotThrow() {
+        AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();
+        assessmentDTO.getEncounter().setMemberId("member-456");
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setDateOfBirth(null);
+        Bundle bundle = new Bundle();
+
+        when(householdService.getHouseholdMemberById(any())).thenReturn(householdMemberDTO);
+        when(patientService.getPatientVitals(any())).thenReturn(null);
+
+        Assertions.assertDoesNotThrow(() -> assessmentService.checkAndCloseRmnchDetails(assessmentDTO, bundle));
+
+        verify(patientService).getPatientVitals(any());
+        verify(patientService, never()).closeChildhoodDetails(any(), any());
+        verify(patientService, never()).closePncNeonateDetails(any(), any());
+        verify(patientService, never()).closePncDetails(any(), any());
+    }
+
+    @Test
     void createNcdAssessment() {
         //given
         AssessmentDTO assessmentDTO = TestDataProvider.getAssessmentDTO();

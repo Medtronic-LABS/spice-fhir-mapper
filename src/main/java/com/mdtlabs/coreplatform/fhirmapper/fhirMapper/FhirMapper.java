@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -779,9 +780,11 @@ public class FhirMapper {
     }
 
     private void mapMemberNameFields(RelatedPerson relatedPerson, HouseholdMemberDTO householdMemberDTO) {
-        HumanName name = relatedPerson.getName().getFirst();
+        HumanName name = !CollectionUtils.isEmpty(relatedPerson.getName()) ? relatedPerson.getName().getFirst() : null;
         householdMemberDTO.setName(Objects.nonNull(name) ? name.getText() : null);
         if (Objects.isNull(name)) {
+            Logger.logWarn("RelatedPerson " + relatedPerson.getIdElement().getIdPart()
+                    + " has no name entries; mapping member name as null");
             return;
         }
         List<StringType> givenParts = name.getGiven();

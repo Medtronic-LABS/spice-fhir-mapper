@@ -227,6 +227,15 @@ class FhirMapperTest {
     }
 
     @Test
+    void toHouseholdMemberWithEmptyNameList() {
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        relatedPerson.setName(new ArrayList<>());
+        HouseholdMemberDTO householdMemberDTO = underTest.toHouseholdMember(relatedPerson);
+        Assertions.assertNotNull(householdMemberDTO);
+        Assertions.assertNull(householdMemberDTO.getName());
+    }
+
+    @Test
     void toHouseholdMembers() {
         Bundle bundle = new Bundle();
         bundle.addEntry().setResource(TestDataProvider.getRelatedPerson());

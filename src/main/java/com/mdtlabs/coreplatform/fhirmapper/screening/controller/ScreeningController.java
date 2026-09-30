@@ -7,6 +7,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
@@ -90,5 +91,20 @@ public class ScreeningController {
     @PostMapping("/rmnch-service-count")
     public RmnchServiceCountDTO getRmnchServiceCount(@RequestBody DashboardDetailsRequestDTO request) {
         return screeningService.getRmnchServiceCount(request);
+    }
+
+    /**
+     * <p>
+     * Method used to get every metric shown on the SK App Dashboard for a given user and date
+     * range, optionally scoped to a single SS (Shasthya Shebika), to validate the SK App
+     * Dashboard's counts.
+     * <p/>
+     *
+     * @param request Patient request DTO containing the user id, date range, and optional SS id.
+     * @return {@link SkDashboardServiceCountDTO} SK dashboard services count.
+     */
+    @PostMapping("/sk-dashboard-service-count")
+    public SkDashboardServiceCountDTO getSkDashboardServiceCount(@RequestBody DashboardDetailsRequestDTO request) {
+        return screeningService.getSkDashboardServiceCount(request);
     }
 }

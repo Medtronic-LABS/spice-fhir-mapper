@@ -2,6 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.apiinterface;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicationDTO;
 import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaShebikaDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.LabTestCustomizationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -124,5 +127,24 @@ public interface AdminServiceApiInterface {
     List<MedicationDTO> getAllMedicationByIds(@RequestHeader(Constants.AUTHORIZATION) String authorization,
                                               @RequestHeader(Constants.CLIENT) String client,
                                               @RequestBody List<Long> ids);
+
+    /**
+     * <p>
+     *     Retrieves all Shasthya Shebikas (SS) assigned to a single Shasthya Kormi (SK) user, each
+     *     including its assigned sub-villages. Used by the SK App Dashboard count API to resolve
+     *     which sub-villages (and therefore which Encounters, tagged with a {@code village-id}
+     *     identifier) fall under a given SK, or under a single SS of that SK.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param shasthyaKormiId The internal (admin-service) user id of the Shasthya Kormi.
+     * @return The {@link ShasthyaShebikaDTO} list assigned to the SK, each with its sub-villages.
+     */
+    @GetMapping("/shasthya-shebika/by-shasthya-kormi-id/{shasthyaKormiId}")
+    List<ShasthyaShebikaDTO> getShasthyaShebikasByShasthyaKormiId(
+            @RequestHeader(Constants.AUTHORIZATION) String authorization,
+            @RequestHeader(Constants.CLIENT) String client,
+            @PathVariable("shasthyaKormiId") Long shasthyaKormiId);
 
 }

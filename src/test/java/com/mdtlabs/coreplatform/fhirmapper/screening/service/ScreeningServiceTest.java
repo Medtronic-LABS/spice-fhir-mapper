@@ -77,6 +77,9 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConver
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.UserServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -129,6 +132,12 @@ class ScreeningServiceTest {
     VitalSignsConverter vitalSignsConverter;
     @Mock
     SymptomConverter symptomConverter;
+    @Mock
+    PatientService patientService;
+    @Mock
+    AdminServiceApiInterface adminServiceApiInterface;
+    @Mock
+    UserServiceApiInterface userServiceApiInterface;
 
     private MockedStatic<DateUtil> dateUtil;
 

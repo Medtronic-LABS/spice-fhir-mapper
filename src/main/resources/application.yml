@@ -71,6 +71,7 @@ app:
   fhir-partition-mode-enabled: ${FHIR_PARTITION_MODE_ENABLED:false}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
+  user-service: ${USER_SERVICE}
   spice-service: ${SPICE_SERVICE}
   # ES256 public key (base64-encoded X.509 DER) used to verify an inbound X-Internal-Assertion.
   internal-assertion-public-key: ${INTERNAL_ASSERTION_PUBLIC_KEY:}

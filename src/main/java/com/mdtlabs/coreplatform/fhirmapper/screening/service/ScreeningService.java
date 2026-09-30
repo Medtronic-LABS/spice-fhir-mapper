@@ -7,6 +7,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
 
 /**
  * <p>
@@ -61,4 +62,17 @@ public interface ScreeningService {
      * @return {@link RmnchServiceCountDTO} RMNCH services count, overall and by assessment type.
      */
     RmnchServiceCountDTO getRmnchServiceCount(DashboardDetailsRequestDTO requestDTO);
+
+    /**
+     * <p>
+     * Method used to get every metric shown on the SK App Dashboard for a user within a date
+     * range, optionally scoped to a single SS (Shasthya Shebika), computed live from the FHIR
+     * store. Intended to validate the SK App Dashboard's counts without depending on the Report
+     * DB ETL pipeline.
+     * <p/>
+     *
+     * @param requestDTO Patient request DTO containing the user id, date range, and optional SS id.
+     * @return {@link SkDashboardServiceCountDTO} SK dashboard services count.
+     */
+    SkDashboardServiceCountDTO getSkDashboardServiceCount(DashboardDetailsRequestDTO requestDTO);
 }

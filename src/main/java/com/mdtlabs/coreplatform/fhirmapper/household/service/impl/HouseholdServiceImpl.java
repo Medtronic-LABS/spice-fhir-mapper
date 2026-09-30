@@ -1029,15 +1029,14 @@ public class HouseholdServiceImpl implements HouseholdService {
             LoggerFactory.getLogger(HouseholdServiceImpl.class)
                     .info("Pregnancy member discovery cache miss for {} villages; scanning FHIR",
                             villages.size());
-            List<String> discovered = List.copyOf(discoverMembersWithPatientVitals(villages, lastSyncTime, currentSyncTime));
+            List<String> discovered = List.copyOf(discoverMembersWithPatientVitals(villages, lastSyncTime));
             return new CachedMemberIds(discovered, System.currentTimeMillis() + MEMBER_DISCOVERY_CACHE_TTL_MS);
         });
         evictMemberDiscoveryCache();
         return resolved.memberIds();
     }
 
-    private LinkedHashSet<String> discoverMembersWithPatientVitals(List<String> villages, Date lastSyncTime,
-            Date currentSyncTime) {
+    private LinkedHashSet<String> discoverMembersWithPatientVitals(List<String> villages, Date lastSyncTime) {
         List<String> villageIdentifiers = villages.stream()
                 .map(village -> StringUtil.concatString(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(village)))

@@ -1221,9 +1221,76 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "Encounter?identifier=%s|%s&participant=%s&_sort=-date&_count=%s";
     public static final String ENCOUNTER_BY_VILLAGE_QUERY =
             "Encounter?identifier=%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    /**
+     * Same as {@link #ENCOUNTER_BY_VILLAGE_QUERY} but without a baked-in {@code _getpagesoffset}, so
+     * {@code RestApiUtil.getAllPagesForCurrentUser} can append the offset itself and walk every page
+     * (a pre-set offset makes it fetch that single page only).
+     */
+    public static final String ENCOUNTER_BY_VILLAGE_ALL_PAGES_QUERY =
+            "Encounter?identifier=%s&_sort=-date&_count=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    /**
+     * Date-bound variant of {@link #ENCOUNTER_BY_VILLAGE_QUERY}, used by the SK App Dashboard count
+     * API. Encounters are scoped by sub-village (the {@code village-id} identifier tag Encounters
+     * carry directly — see {@code FhirAssessmentMapper}), not by the member-level
+     * {@code member-shasthya-kormi-id}/{@code member-shasthya-shebika-id} identifiers: those are only
+     * sparsely populated (legacy/synced members can predate that tagging), whereas every Encounter's
+     * own {@code village-id} tag is reliably present, matching what the mobile app itself relies on
+     * when it hydrates its local dashboard via {@code villageIds}.
+     */
+    public static final String ENCOUNTER_BY_VILLAGE_AND_DATE_QUERY =
+            "Encounter?identifier=%s&date=ge%s&date=le%s"
+                    + "&_sort=-date&_count=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
     /** Encounters for members (RelatedPerson participant) created by the given Spice user id. */
     public static final String ENCOUNTER_BY_RELATED_PERSON_CREATOR_QUERY =
             "Encounter?participant:RelatedPerson.identifier=%s|%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    /**
+     * <p>
+     * Households (FHIR {@code Group} resources — see {@code FhirMapper.setGroup}) for the given
+     * sub-villages, used by the SK App Dashboard count API's {@code householdRegisteredCount}.
+     * Mirrors the mobile app's {@code HouseholdDAO.getHouseholdRegisteredCount}, which counts the
+     * local {@code Household} table's own {@code created_at}/{@code sub_village_id} — unrelated to
+     * any {@code 'enrollment'} Encounter, and with no practitioner scoping.
+     * </p>
+     * <p>
+     * Deliberately does <b>not</b> filter by date server-side: {@code Group} has no native FHIR date
+     * search parameter, and the seemingly-purpose-built {@code _has:Provenance:target:recorded}
+     * reverse-chain (see the dormant {@code HOUSEHOLD_COUNT} constant this codebase already has, and
+     * its {@code PATIENT_COUNT}/etc. siblings — all like it, unused anywhere) was verified against a
+     * live HAPI FHIR JPA server to hang indefinitely and log "Apparent connection leak detected" on
+     * this {@code Group} resource type, rather than returning quickly the way the equivalent
+     * {@code Encounter} {@code date=ge/le} search does. Callers instead fetch by {@code identifier}
+     * only and filter by each Group's own {@code created-at} identifier (set alongside {@code
+     * village-id} — see {@code FhirMapper.setGroup}) client-side.
+     * </p>
+     */
+    public static final String GROUP_BY_VILLAGE_QUERY =
+            "Group?identifier=%s&_sort=_id&_count=%s";
+    /** Default page size ({@code _count}) used when walking every page of the SK App Dashboard count queries. */
+    public static final int SK_DASHBOARD_COUNT_PAGE_SIZE = 100;
+    /**
+     * Lower-cased {@code serviceProvided}/encounter-type literals used to classify a
+     * {@code SkAssessmentRecord} for the SK App Dashboard count API, mirroring the mobile dashboard
+     * SQL's own {@code LOWER(serviceProvided) IN (...)} comparisons (encounter-type identifier values
+     * are inconsistently cased across app flows, so every comparison lower-cases first).
+     */
+    public static final String PWPROFILE_LOWERCASE = "pwprofile";
+    public static final String ANC_LOWERCASE = "anc";
+    public static final String PREGNANCYOUTCOME_LOWERCASE = "pregnancyoutcome";
+    public static final String PNC_MOTHER_LOWERCASE = "pnc_mother";
+    public static final String CHILDHOOD_VISIT_LOWERCASE = "childhood_visit";
+    public static final String FAMILY_PLANNING_LOWERCASE = "family_planning";
+    public static final String EYE_CARE_LOWERCASE = "eye_care";
+    public static final String CATARACT_LOWERCASE = "cataract";
+    public static final String OTHER_SERVICES_LOWERCASE = "other_services";
+    public static final String NCD_LOWERCASE = "ncd";
+    /** Assessment-status tag (see mobile {@code AssessmentStatus}) checked via substring, matching HIGH_RISK_PW/_EMERGENCY/_NON_EMERGENCY variants. */
+    public static final String HIGH_RISK_PW_TAG = "HIGH_RISK_PW";
+    public static final String GLASSES_SOLD_TAG = "GLASSES_SOLD";
+    public static final String NCD_SERVICE_IN_CATARACT_CAMP_TAG = "NCD_SERVICE_IN_CATARACT_CAMP";
+    public static final String REFERRED_FOR_OPERATION_TAG = "REFERRED_FOR_OPERATION";
+    public static final int INT_THREE = 3;
+    public static final int INT_FOUR = 4;
+    public static final int INT_FORTY_FIVE = 45;
     /** Encounters where the household member is a RelatedPerson participant (single member). */
     public static final String ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY =
             "Encounter?participant=RelatedPerson/%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";

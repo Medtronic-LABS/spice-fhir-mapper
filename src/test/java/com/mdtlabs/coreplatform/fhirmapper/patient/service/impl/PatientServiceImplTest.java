@@ -481,6 +481,7 @@ class PatientServiceImplTest {
         Bundle bundle = new Bundle();
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         householdMemberDTO.setId(TestConstants.TWO_STR);
+        householdMemberDTO.setCreatedByRoleName("PO");
 
         //when
         when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(bundle);
@@ -519,6 +520,7 @@ class PatientServiceImplTest {
         //then
         PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
         Assertions.assertNotNull(response);
+        Assertions.assertEquals("PO", response.getCreatedByRoleName());
     }
 
     @Test
@@ -537,6 +539,7 @@ class PatientServiceImplTest {
         householdMemberDTO.setVillageId(1L);
         householdMemberDTO.setHouseholdId(TestConstants.TWO_STR);
         householdMemberDTO.setGender(Constants.FEMALE);
+        householdMemberDTO.setCreatedByRoleName("FO");
 
         HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
         householdDTO.setHouseholdNo(TestConstants.ONE_STR);
@@ -568,6 +571,7 @@ class PatientServiceImplTest {
         PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
         Assertions.assertNotNull(response);
         Assertions.assertEquals(TestConstants.PATIENT_ID, response.getPatientId());
+        Assertions.assertEquals("FO", response.getCreatedByRoleName());
     }
 
     @Test

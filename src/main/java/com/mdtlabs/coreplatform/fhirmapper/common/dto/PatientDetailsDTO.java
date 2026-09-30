@@ -119,6 +119,9 @@ public class PatientDetailsDTO {
 
     private String createdBy;
 
+    /** Role name of the user who created this patient's household member (e.g. SHASTIYA_KORMI, PO, FO). */
+    private String createdByRoleName;
+
     private String updatedBy;
 
     private String cageAid;

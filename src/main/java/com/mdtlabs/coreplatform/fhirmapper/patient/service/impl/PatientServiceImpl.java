@@ -880,6 +880,7 @@ public class PatientServiceImpl implements PatientService {
         patientDetailsDTO.setVillage(householdMemberDTO.getSubVillage());
         patientDetailsDTO.setRelationship(householdMemberDTO.getRelationship());
         patientDetailsDTO.setMotherPatientId(householdMemberDTO.getMotherPatientId());
+        patientDetailsDTO.setCreatedByRoleName(householdMemberDTO.getCreatedByRoleName());
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             RequestDTO householdRequestDTO = new RequestDTO();
             householdRequestDTO.setId(householdMemberDTO.getHouseholdId());

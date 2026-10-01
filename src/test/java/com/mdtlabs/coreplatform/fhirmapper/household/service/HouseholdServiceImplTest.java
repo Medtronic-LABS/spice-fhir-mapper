@@ -1293,6 +1293,44 @@ public class HouseholdServiceImplTest {
                 && !url.contains(FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|10")));
     }
 
+    /**
+     * UHIS-2736 regression: first sync must stay unfiltered (no {@code _lastUpdated}) with the
+     * small page size - re-adding the filter here reproduces the UHIS-2361 Postgres multi-minute
+     * plan risk this test guards against.
+     */
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_firstSync_omitsLastUpdatedAndUsesSmallPage() {
+        List<String> villages = List.of(TestConstants.ONE_STR);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+
+        householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                villages, null, null, List.of(Constants.ID), 0, 10);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && !url.contains("_lastUpdated")
+                && url.contains("_count=100")));
+    }
+
+    /**
+     * UHIS-2736 regression: incremental sync must add a single {@code _lastUpdated=ge} lower
+     * bound and use the larger page size - this is the fix for the prod 65x slowdown (every
+     * incremental sync re-scanning the full pregnancy-vital history with 10x more round trips).
+     */
+    @Test
+    void getHouseholdMemberByVillagesWithPatientVitals_incrementalSync_addsLastUpdatedAndUsesLargePage() {
+        List<String> villages = List.of(TestConstants.ONE_STR);
+        Date lastSyncTime = new Date();
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+
+        householdService.getHouseholdMemberByVillagesWithPatientVitals(
+                villages, lastSyncTime, new Date(), List.of(Constants.ID), 0, 10);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url != null
+                && url.contains("_lastUpdated=ge" + lastSyncTime.toInstant())
+                && url.contains("_count=1000")
+                && !url.contains("_lastUpdated=le")));
+    }
+
     @Test
     void getHouseholdMemberByVillagesWithPatientVitals_appliesSkipLimitOnUniqueMembers() {
         Observation obs1 = new Observation();

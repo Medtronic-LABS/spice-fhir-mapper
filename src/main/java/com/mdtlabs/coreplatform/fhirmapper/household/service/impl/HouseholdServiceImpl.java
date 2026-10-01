@@ -108,11 +108,22 @@ public class HouseholdServiceImpl implements HouseholdService {
     private static final int VILLAGE_IDENTIFIER_BATCH_SIZE = 5;
 
     /**
-     * Page size while exhausting pregnancy-vital Observations inside one village chunk.
-     * Unique member ids are collected across pages, then {@code skip}/{@code limit} are applied
-     * in memory so spice-service paginates members rather than raw observations.
+     * Page size for the first-sync ({@code lastSyncTime == null}) discovery scan, which is
+     * unfiltered and walks the full pregnancy-vital Observation history for the villages. Kept
+     * small (UHIS-2361) because without a {@code _lastUpdated} bound each page is already scanning
+     * a large unfiltered set; a smaller page keeps each individual page request under the FHIR
+     * server's timeout/leak-detector window (~30s, see {@link Constants#HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS}).
      */
     private static final int PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE = 100;
+
+    /**
+     * Page size for incremental ({@code lastSyncTime != null}) discovery scans, which now carry a
+     * {@code _lastUpdated} lower bound (UHIS-2736). The bound makes each page cheap regardless of
+     * total village history size, so there is no need for the smaller first-sync page size - a
+     * larger page here instead cuts the number of HTTP/HAPI round trips per sync. This restores the
+     * pre-UHIS-2361 page size for the (now filtered) incremental case only.
+     */
+    private static final int PATIENT_VITALS_MEMBER_DISCOVERY_INCREMENTAL_PAGE_SIZE = 1000;
 
     /**
      * Spice offline sync walks pregnancy members with skip/limit across separate HTTP calls.
@@ -1058,6 +1069,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     villageIdentifiers.subList(i, end),
                     vitalTokens,
                     statusTokens,
+                    lastSyncTime,
                     memberIds);
         }
         return memberIds;
@@ -1101,19 +1113,35 @@ public class HouseholdServiceImpl implements HouseholdService {
      * RelatedPerson performer ids. Chunking keeps the chained {@code performer.identifier} OR list
      * small; next-link paging avoids a single {@code _count=9999} scan.
      * <p>
-     * Deliberately omits {@code _lastUpdated} range filters. Local EXPLAIN (ANALYZE) on
-     * {@code sl_fhir} showed the chained performer search already joins {@code HFJ_RES_LINK} +
-     * multiple token indexes; adding {@code RES_UPDATED} (and especially pairing it with a sort)
-     * pushes Postgres into multi-minute / timeout plans. Member discovery only needs the current
-     * unique performer set — sync-window filtering happens later when pregnancy info is loaded
-     * for those members.
+     * First sync ({@code lastSyncTime == null}) deliberately omits {@code _lastUpdated} range
+     * filters. Local EXPLAIN (ANALYZE) on {@code sl_fhir} showed the chained performer search
+     * already joins {@code HFJ_RES_LINK} + multiple token indexes; adding {@code RES_UPDATED} (and
+     * especially pairing it with a sort) pushes Postgres into multi-minute / timeout plans for that
+     * unbounded scan (UHIS-2361).
+     * </p>
+     * <p>
+     * Incremental sync ({@code lastSyncTime != null}) instead adds a single
+     * {@code _lastUpdated=ge} lower bound (UHIS-2736). Unlike the first-sync case, an incremental
+     * scan's candidate set is already expected to be small (recent changes only), so the extra
+     * predicate does not reproduce the first-sync full-table-scan plan risk; omitting it entirely
+     * made every incremental sync re-scan the user's whole pregnancy-vital history, a 65x prod
+     * regression. Intentionally a single lower bound (not also upper-bounding by
+     * {@code currentSyncTime}) to keep the added predicate minimal.
      * </p>
      */
     private void collectMembersWithPatientVitalsForVillageChunk(List<String> villageIdentifierChunk,
-            String vitalTokens, String statusTokens, Set<String> memberIds) {
+            String vitalTokens, String statusTokens, Date lastSyncTime, Set<String> memberIds) {
+        boolean incremental = Objects.nonNull(lastSyncTime);
+        int pageSize = incremental ? PATIENT_VITALS_MEMBER_DISCOVERY_INCREMENTAL_PAGE_SIZE
+                : PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE;
         String url = String.format(Constants.HOUSEHOLD_MEMBER_WITH_PATIENT_VITALS_LIST_PARAMS,
                 String.join(Constants.COMMA, villageIdentifierChunk),
-                vitalTokens, statusTokens, 0, PATIENT_VITALS_MEMBER_DISCOVERY_PAGE_SIZE);
+                vitalTokens, statusTokens, 0, pageSize);
+        if (incremental) {
+            url = StringUtil.concatString(url, Constants.AND,
+                    String.format(Constants.PREGNANCY_MEMBER_DISCOVERY_SYNC_WINDOW_PARAM,
+                            lastSyncTime.toInstant().toString()));
+        }
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         while (bundle != null && bundle.getEntry() != null && !bundle.getEntry().isEmpty()) {
             addMemberIdsFromVitalObservations(bundle, memberIds);

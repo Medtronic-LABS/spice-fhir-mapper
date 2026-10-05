@@ -794,7 +794,7 @@ public class CommonConverter {
             calendar.setTime(date);
             calendar.add(Calendar.YEAR, Integer.parseInt("-" + age));
             birthDate = calendar.getTime();
-        } catch (ParseException e) {
+        } catch (ParseException _) {
             Logger.logInfo("Invalid date format");
         }
         return birthDate;

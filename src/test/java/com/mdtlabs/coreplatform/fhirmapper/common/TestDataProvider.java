@@ -197,7 +197,7 @@ public class TestDataProvider {
             if (selectedAppTypeContextHolderMockedStatic != null) {
                 selectedAppTypeContextHolderMockedStatic.close();
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
             // already closed or never used
         } finally {
             commonUtil = null;
@@ -343,7 +343,7 @@ public class TestDataProvider {
         if (dateUtil != null) {
             try {
                 dateUtil.close();
-            } catch (Exception ignored) {
+            } catch (Exception _) {
                 // already closed or never used
             } finally {
                 dateUtil = null;
@@ -1394,7 +1394,7 @@ public class TestDataProvider {
     public static GlucoseLogDTO getGlucoseLogRequest() {
         try {
             return new ObjectMapper().readValue(getGlucoseLogJsonString(), GlucoseLogDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1402,7 +1402,7 @@ public class TestDataProvider {
     public static BpLogDTO getBpLogRequest() {
         try {
             return new ObjectMapper().readValue(getBpLogJsonString(), BpLogDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1422,7 +1422,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getComplianceListJsonString(),
                     new TypeReference<List<ComplianceDTO>>() {});
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1431,7 +1431,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getSymptomsJsonString(),
                     new TypeReference<List<SymptomDTO>>() {});
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1440,7 +1440,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getPregnancyAncJsonString(),
                     PregnancyDetailsDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1449,7 +1449,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getPhq4JsonString(),
                     MentalHealthDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1458,7 +1458,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getSuicideScreenerJsonString(),
                     new TypeReference<Map<String, String>>() {});
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1467,7 +1467,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getSusbtanceAbuseJsonString(),
                     new TypeReference<Map<String, String>>() {});
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1482,7 +1482,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getMetaCodeJsonString(),
                     MetaCodeDetails.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -1504,7 +1504,7 @@ public class TestDataProvider {
         try {
             return new ObjectMapper().readValue(getPregnancyDetailsJsonString(),
                     PregnancyDetailsDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -2539,7 +2539,7 @@ public class TestDataProvider {
     public static NCDMedicalReviewDTO getNCDMedicalReviewDTO() {
         try {
             return new ObjectMapper().readValue(getNCDMedicalReviewDTOjsonString(), NCDMedicalReviewDTO.class);
-        } catch (JsonProcessingException exception) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }

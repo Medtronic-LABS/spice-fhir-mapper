@@ -265,7 +265,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
                     cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
                             CommonUtil.getClient(), fhirBundlePoster.resolveDistrictCode(bundle)).getBody()));
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException _) {
             throw new ServicesException(1005);
         }
     }
@@ -2683,7 +2683,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         try {
             return new ObjectMapper().writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException _) {
             return null;
         }
     }
@@ -3000,7 +3000,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         mapper.writeValueAsString(pnc.getPncGaps()),
                         Constants.PNC_COMPONENT_PNC_GAPS, componentComponents);
             }
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException _) {
             throw new ServicesException(1005);
         }
         return componentComponents;

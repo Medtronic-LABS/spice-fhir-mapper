@@ -156,7 +156,7 @@ public class RestApiUtil {
         boolean acquired;
         try {
             acquired = inFlightLimiter.tryAcquire(fhirClientProperties.getAcquireTimeoutMs(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             throw new ServicesException(1006, "Interrupted waiting for a FHIR client permit: " + callLabel);
         }

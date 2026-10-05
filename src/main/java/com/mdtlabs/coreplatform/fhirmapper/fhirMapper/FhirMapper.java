@@ -108,7 +108,7 @@ public class FhirMapper {
         if (StringUtils.isNotBlank(value)) {
             try {
                 return Long.parseLong(value);
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException _) {
                 return null;
             }
         }
@@ -560,7 +560,7 @@ public class FhirMapper {
                     && StringUtils.isNotBlank(identifier.getValue())) {
                 try {
                     householdDTO.setDisabilityPersonsCount(Integer.valueOf(identifier.getValue()));
-                } catch (NumberFormatException ignored) {
+                } catch (NumberFormatException _) {
                     // leave disabilityPersonsCount null
                 }
             } else if (FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -1002,7 +1002,7 @@ public class FhirMapper {
     private static Optional<Long> parseLongSafely(String value) {
         try {
             return Optional.of(Long.parseLong(value));
-        } catch (NumberFormatException ignored) {
+        } catch (NumberFormatException _) {
             return Optional.empty();
         }
     }
@@ -1069,7 +1069,7 @@ public class FhirMapper {
         if (StringUtils.isNotBlank(disabilityPersonsCountValue)) {
             try {
                 householdDTO.setDisabilityPersonsCount(Integer.valueOf(disabilityPersonsCountValue));
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException _) {
                 // leave disabilityPersonsCount null
             }
         }
@@ -1085,7 +1085,7 @@ public class FhirMapper {
         if (StringUtils.isNotBlank(monthlyIncomeValue)) {
             try {
                 householdDTO.setMonthlyIncome(Double.parseDouble(monthlyIncomeValue));
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException _) {
                 // leave monthlyIncome null
             }
         }

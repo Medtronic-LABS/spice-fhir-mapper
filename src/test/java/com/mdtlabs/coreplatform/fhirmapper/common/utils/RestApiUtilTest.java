@@ -202,7 +202,7 @@ public class RestApiUtilTest {
         when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
                 .thenReturn(responseEntity);
 
-        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+        try (var _ = mockCommonUtilHeaders()) {
             Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
             assertNotNull(response);
             org.mockito.Mockito.verify(restTemplate).exchange(
@@ -219,7 +219,7 @@ public class RestApiUtilTest {
         when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
                 .thenReturn(responseEntity);
 
-        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+        try (var _ = mockCommonUtilHeaders()) {
             Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
             assertNotNull(response);
             org.mockito.Mockito.verify(restTemplate).exchange(
@@ -237,7 +237,7 @@ public class RestApiUtilTest {
         when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
                 .thenReturn(responseEntity);
 
-        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+        try (var _ = mockCommonUtilHeaders()) {
             Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
             assertNotNull(response);
             org.mockito.Mockito.verify(restTemplate).exchange(
@@ -262,7 +262,7 @@ public class RestApiUtilTest {
         when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
                 .thenReturn(responseEntity);
 
-        try (org.mockito.MockedStatic<CommonUtil> commonUtil = mockCommonUtilHeaders()) {
+        try (var _ = mockCommonUtilHeaders()) {
             Bundle response = restApiUtil.getBatchRequestForCurrentUser("Observation?_count=1");
             assertNotNull(response);
             org.mockito.Mockito.verify(restTemplate).exchange(

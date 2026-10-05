@@ -1934,7 +1934,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .map(value -> {
                     try {
                         return new Date(Long.parseLong(value));
-                    } catch (NumberFormatException e) {
+                    } catch (NumberFormatException _) {
                         return null;
                     }
                 })

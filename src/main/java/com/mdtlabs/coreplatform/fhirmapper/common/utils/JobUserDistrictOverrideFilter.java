@@ -70,7 +70,7 @@ public class JobUserDistrictOverrideFilter extends OncePerRequestFilter {
         }
         try {
             return districtPartitionResolver.resolveDistrictCodeForUser(Long.valueOf(spiceUserIdHeader));
-        } catch (NumberFormatException malformedHeader) {
+        } catch (NumberFormatException _) {
             return null;
         }
     }

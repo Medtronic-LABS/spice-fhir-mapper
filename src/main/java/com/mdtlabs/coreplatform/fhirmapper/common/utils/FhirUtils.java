@@ -181,7 +181,7 @@ public class FhirUtils {
         }
         try {
             return Long.parseLong(versionId) > Constants.ONE;
-        } catch (NumberFormatException numberFormatException) {
+        } catch (NumberFormatException _) {
             return Boolean.TRUE;
         }
     }

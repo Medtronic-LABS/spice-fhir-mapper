@@ -1395,7 +1395,7 @@ public class PatientServiceImpl implements PatientService {
                         CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody();
                 pregnancyDetailsDTO.setSmartAncContactDetails(Objects.isNull(results) || results.isEmpty()
                         ? null : new ObjectMapper().writeValueAsString(results));
-            } catch (JsonProcessingException e) {
+            } catch (JsonProcessingException _) {
                 throw new ServicesException(1005);
             }
         }
@@ -3805,7 +3805,7 @@ public class PatientServiceImpl implements PatientService {
             try {
                 pregnancyInfo.setNeonateHouseholdMemberLocalId(
                         Long.parseLong(observation.getValueStringType().getValue()));
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException _) {
                 // ignore
             }
         }
@@ -3865,7 +3865,7 @@ public class PatientServiceImpl implements PatientService {
         if (observation.hasValueStringType()) {
             try {
                 return Integer.parseInt(observation.getValueStringType().getValue());
-            } catch (NumberFormatException ignored) {
+            } catch (NumberFormatException _) {
                 return null;
             }
         }
@@ -3896,7 +3896,7 @@ public class PatientServiceImpl implements PatientService {
     private String codingsToJson(List<Coding> codings) {
         try {
             return new ObjectMapper().writeValueAsString(codingsToDisplayOrCode(codings));
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException _) {
             throw new ServicesException(1005);
         }
     }
@@ -9183,7 +9183,7 @@ public class PatientServiceImpl implements PatientService {
             if (StringUtils.isNotBlank(offset)) {
                 return offset;
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
             // Fall back to default timezone when user context is unavailable.
         }
         return Constants.BD_TIMEZONE_OFFSET;
@@ -11138,7 +11138,7 @@ public class PatientServiceImpl implements PatientService {
         }
         try {
             return Double.parseDouble(score.trim().replace("%", Constants.EMPTY_STRING).trim());
-        } catch (NumberFormatException exception) {
+        } catch (NumberFormatException _) {
             return null;
         }
     }
@@ -11225,10 +11225,9 @@ public class PatientServiceImpl implements PatientService {
     private Long parseLongSafely(String value) {
         try {
             return Long.parseLong(value);
-        } catch (NumberFormatException exception) {
+        } catch (NumberFormatException _) {
             return null;
         }
     }
 
 }
-

@@ -167,7 +167,7 @@ class ScreeningServiceTest {
             if (userContextHolder != null) {
                 userContextHolder.close();
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
             // already closed by test
         } finally {
             userContextHolder = null;
@@ -176,7 +176,7 @@ class ScreeningServiceTest {
             if (dateUtil != null) {
                 dateUtil.close();
             }
-        } catch (Exception ignored) {
+        } catch (Exception _) {
             // already closed by test
         } finally {
             dateUtil = null;

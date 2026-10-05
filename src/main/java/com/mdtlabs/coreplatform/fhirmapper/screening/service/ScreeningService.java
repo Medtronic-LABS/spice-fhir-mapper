@@ -82,4 +82,10 @@ public interface ScreeningService {
      * when both {@code skId} and {@code ssId} are given.
      */
     PractitionerDashboardCountDTO getPoDashboardCount(DashboardDetailsRequestDTO requestDTO);
+
+    /**
+     * Gets the FO dashboard's NCD, eye-care, and cataract card counts. Works exactly like the PO
+     * dashboard ({@link #getPoDashboardCount}), keyed by {@code foId} instead of {@code poId}.
+     */
+    PractitionerDashboardCountDTO getFoDashboardCount(DashboardDetailsRequestDTO requestDTO);
 }

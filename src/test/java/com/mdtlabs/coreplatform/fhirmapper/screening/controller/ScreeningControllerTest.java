@@ -80,4 +80,18 @@ class ScreeningControllerTest {
         PractitionerDashboardCountDTO response = screeningController.getPoDashboardCount(dashboardDetailsRequestDTO);
         Assertions.assertNotNull(response);
     }
+
+    @Test
+    void getFoDashboardCount() {
+        //given
+        DashboardDetailsRequestDTO dashboardDetailsRequestDTO = new DashboardDetailsRequestDTO();
+        dashboardDetailsRequestDTO.setFoId("fo1");
+
+        //when
+        when(screeningService.getFoDashboardCount(dashboardDetailsRequestDTO)).thenReturn(new PractitionerDashboardCountDTO());
+
+        //then
+        PractitionerDashboardCountDTO response = screeningController.getFoDashboardCount(dashboardDetailsRequestDTO);
+        Assertions.assertNotNull(response);
+    }
 }

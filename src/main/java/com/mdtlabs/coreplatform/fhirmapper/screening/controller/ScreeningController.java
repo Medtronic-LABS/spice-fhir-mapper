@@ -113,4 +113,10 @@ public class ScreeningController {
     public PractitionerDashboardCountDTO getPoDashboardCount(@RequestBody DashboardDetailsRequestDTO request) {
         return screeningService.getPoDashboardCount(request);
     }
+
+    /** Returns the requested FO NCD, eye-care, and cataract dashboard cards for one SK and SS. */
+    @PostMapping("/fo-dashboard-count")
+    public PractitionerDashboardCountDTO getFoDashboardCount(@RequestBody DashboardDetailsRequestDTO request) {
+        return screeningService.getFoDashboardCount(request);
+    }
 }

@@ -592,6 +592,95 @@ class ScreeningServiceTest {
     }
 
     @Test
+    void getFoDashboardCount_callerAskingForAnotherFo_isForbidden() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setFoId("fo1");
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+        UserContextDTO caller = new UserContextDTO();
+        caller.setFhirId("fo2");
+        userContextHolder = mockStatic(UserContextHolder.class);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(caller);
+
+        assertThrows(ForbiddenException.class, () -> screeningServiceImpl.getFoDashboardCount(request));
+
+        userContextHolder.close();
+    }
+
+    @Test
+    void getFoDashboardCount_requiresFoId() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getFoDashboardCount(request));
+    }
+
+    @Test
+    void getFoDashboardCount_ssIdWithoutSkId_throwsBadRequest() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setFoId("fo1");
+        request.setSsId(55L);
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getFoDashboardCount(request));
+    }
+
+    @Test
+    void getFoDashboardCount_withSkAndSs_matchesPoCountsForSameScope() {
+        DashboardDetailsRequestDTO foRequest = new DashboardDetailsRequestDTO();
+        foRequest.setFoId("fo1");
+        foRequest.setSkId(99L);
+        foRequest.setSsId(55L);
+        foRequest.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("fo1");
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        UserFhirSummaryDTO foSummary = new UserFhirSummaryDTO();
+        foSummary.setId(201L);
+        when(userServiceApiInterface.getUsersByFhirIds(any(), any(), eq(List.of("fo1"))))
+                .thenReturn(ResponseEntity.ok(List.of(foSummary)));
+        when(userServiceApiInterface.getUserVillageIds(any(), any(), eq(201L)))
+                .thenReturn(ResponseEntity.ok(List.of(30L)));
+        ShasthyaKormiUserSummaryDTO foTeamKormi = new ShasthyaKormiUserSummaryDTO();
+        foTeamKormi.setId(99L);
+        when(userServiceApiInterface.getShasthyaKormiUsersByVillageIds(any(), any(), eq(List.of(30L))))
+                .thenReturn(ResponseEntity.ok(List.of(foTeamKormi)));
+
+        SubVillageDTO subVillageDTO = new SubVillageDTO();
+        subVillageDTO.setId(10L);
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        shasthyaShebikaDTO.setSubVillages(List.of(subVillageDTO));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(List.of(shasthyaShebikaDTO));
+
+        Date visitDate = new Date();
+        dateUtil.when(() -> DateUtil.formatDate(anyString())).thenReturn(visitDate);
+        AssessmentHistoryItemDTO ncdItem = assessmentHistoryItem("500", "rp1", "ncd", visitDate);
+        stubDashboardFetch("village-id", List.of(ncdItem));
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getFoDashboardCount(foRequest);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.getTotalNcdServices());
+        Assertions.assertEquals(1, result.getNcdScreening());
+        Assertions.assertEquals(0, result.getNcdFollowUpAssessment());
+        Assertions.assertEquals(0, result.getNcdReferred());
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat((String url) -> url != null
+                && url.contains("village-id|10") && url.contains("date=ge")));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
     void getPoDashboardCount_requiresPoId() {
         DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
 

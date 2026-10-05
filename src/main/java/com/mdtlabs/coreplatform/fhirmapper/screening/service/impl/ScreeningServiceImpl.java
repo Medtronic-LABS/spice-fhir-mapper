@@ -74,6 +74,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
@@ -1362,6 +1363,25 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
 
         return toPractitionerDashboardCount(computePractitionerDashboardCounts(requestDTO.getPoId(), requestDTO));
+    }
+
+    /**
+     * <p>
+     * Returns exactly the cards rendered for an FO dashboard. Works the same as {@link
+     * #getPoDashboardCount}: both delegate to {@link #computePractitionerDashboardCounts}, keyed by
+     * {@code foId} instead of {@code poId}.
+     * </p>
+     */
+    @Override
+    public PractitionerDashboardCountDTO getFoDashboardCount(DashboardDetailsRequestDTO requestDTO) {
+        if (isNull(requestDTO.getFoId())) {
+            throw new BadRequestException(1016);
+        }
+        if (Objects.nonNull(requestDTO.getSsId()) && isNull(requestDTO.getSkId())) {
+            throw new BadRequestException(1018);
+        }
+
+        return toPractitionerDashboardCount(computePractitionerDashboardCounts(requestDTO.getFoId(), requestDTO));
     }
 
     /**

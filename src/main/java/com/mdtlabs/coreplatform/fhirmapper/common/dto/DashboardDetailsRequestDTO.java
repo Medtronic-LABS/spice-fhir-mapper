@@ -20,7 +20,10 @@ public class DashboardDetailsRequestDTO {
     /** Required for the PO dashboard API; the PO's FHIR Practitioner id. */
     private String poId;
 
-    /** Optional internal SK user id selected by the PO dashboard filter. */
+    /** Required for the FO dashboard API; the FO's FHIR Practitioner id. */
+    private String foId;
+
+    /** Optional internal SK user id selected by the PO/FO dashboard filter. */
     private Long skId;
 
     private String sortField;

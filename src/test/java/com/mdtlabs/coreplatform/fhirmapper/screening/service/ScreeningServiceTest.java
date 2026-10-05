@@ -3,6 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 
@@ -39,14 +41,25 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException;
+import com.mdtlabs.coreplatform.commonservice.common.model.entity.Role;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.AdminServiceApiResponse;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaKormiUserSummaryDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaShebikaDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.SubVillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserFhirSummaryDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Country;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.Timezone;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
@@ -56,9 +69,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
@@ -66,6 +81,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.apiinterface.UserServiceApiInterface;
+import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodGlucoseConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.BloodPressureConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
@@ -77,9 +95,6 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConver
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.UserServiceApiInterface;
-import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.impl.ScreeningServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -574,6 +589,468 @@ class ScreeningServiceTest {
 
         dateUtil.close();
         userContextHolder.close();
+    }
+
+    @Test
+    void getPoDashboardCount_requiresPoId() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+    }
+
+    @Test
+    void getPoDashboardCount_ssIdWithoutSkId_throwsBadRequest() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSsId(55L);
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+    }
+
+    @Test
+    void getPoDashboardCount_withSkAndSs_computesNcdCounts() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSkId(99L);
+        request.setSsId(55L);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        stubPoTeamContainingSk99();
+
+        SubVillageDTO subVillageDTO = new SubVillageDTO();
+        subVillageDTO.setId(10L);
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        shasthyaShebikaDTO.setSubVillages(List.of(subVillageDTO));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(List.of(shasthyaShebikaDTO));
+
+        Date visitDate = new Date();
+        dateUtil.when(() -> DateUtil.formatDate(anyString())).thenReturn(visitDate);
+        AssessmentHistoryItemDTO ncdItem = assessmentHistoryItem("500", "rp1", "ncd", visitDate);
+        stubDashboardFetch("village-id", List.of(ncdItem));
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getPoDashboardCount(request);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.getTotalNcdServices());
+        Assertions.assertEquals(1, result.getNcdScreening());
+        Assertions.assertEquals(0, result.getNcdFollowUpAssessment());
+        Assertions.assertEquals(0, result.getNcdReferred());
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_skOnly_doesNotRequireSs() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSkId(99L);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        stubPoTeamContainingSk99();
+
+        SubVillageDTO subVillageOne = new SubVillageDTO();
+        subVillageOne.setId(10L);
+        ShasthyaShebikaDTO ssOne = new ShasthyaShebikaDTO();
+        ssOne.setId(55L);
+        ssOne.setSubVillages(List.of(subVillageOne));
+        SubVillageDTO subVillageTwo = new SubVillageDTO();
+        subVillageTwo.setId(20L);
+        ShasthyaShebikaDTO ssTwo = new ShasthyaShebikaDTO();
+        ssTwo.setId(56L);
+        ssTwo.setSubVillages(List.of(subVillageTwo));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(List.of(ssOne, ssTwo));
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getPoDashboardCount(request);
+
+        Assertions.assertNotNull(result);
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat((String url) -> url != null
+                && url.contains("village-id|10") && url.contains("village-id|20") && url.contains("date=ge")));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_ssNotBelongingToSk_throwsBadRequest() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSkId(99L);
+        request.setSsId(77L);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        stubPoTeamContainingSk99();
+
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(List.of(shasthyaShebikaDTO));
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_skHasNoShasthyaShebikas_throwsBadRequest() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSkId(99L);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        stubPoTeamContainingSk99();
+
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(null);
+
+        assertThrows(BadRequestException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_noSkNoSs_resolvesPoWideTeamScope() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+
+        UserFhirSummaryDTO poSummary = new UserFhirSummaryDTO();
+        poSummary.setId(200L);
+        when(userServiceApiInterface.getUsersByFhirIds(any(), any(), eq(List.of("po1"))))
+                .thenReturn(ResponseEntity.ok(List.of(poSummary)));
+        when(userServiceApiInterface.getUserVillageIds(any(), any(), eq(200L)))
+                .thenReturn(ResponseEntity.ok(List.of(30L)));
+
+        ShasthyaKormiUserSummaryDTO kormi = new ShasthyaKormiUserSummaryDTO();
+        kormi.setId(99L);
+        when(userServiceApiInterface.getShasthyaKormiUsersByVillageIds(any(), any(), eq(List.of(30L))))
+                .thenReturn(ResponseEntity.ok(List.of(kormi)));
+
+        SubVillageDTO subVillageDTO = new SubVillageDTO();
+        subVillageDTO.setId(10L);
+        subVillageDTO.setVillageId(30L);
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        shasthyaShebikaDTO.setSubVillages(List.of(subVillageDTO));
+        AdminServiceApiResponse<Map<Long, List<ShasthyaShebikaDTO>>> shebikaResponse = new AdminServiceApiResponse<>();
+        shebikaResponse.setData(Map.of(99L, List.of(shasthyaShebikaDTO)));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiIds(any(), any(), eq(List.of(99L))))
+                .thenReturn(shebikaResponse);
+
+        AssessmentHistoryItemDTO ownNcd = assessmentHistoryItem("500", "rp1", "ncd", new Date());
+        ownNcd.setPractitionerId("po1");
+        AssessmentHistoryItemDTO teamEnrollment = assessmentHistoryItem("600", "rp2", "enrollment", new Date());
+        teamEnrollment.setPractitionerId("sk9");
+        stubDashboardFetch("participant=Practitioner/po1", List.of(ownNcd));
+        stubDashboardFetch("|enrollment", List.of(teamEnrollment));
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getPoDashboardCount(request);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(1, result.getTotalNcdServices());
+        Assertions.assertEquals(1, result.getNcdScreening());
+        // The PO's own Encounters are filtered server-side by practitioner, the team is only queried for
+        // in-range enrollments, and every fetch is date-bounded or member-bounded - never an all-time
+        // village-wide sweep.
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat((String url) -> url != null
+                && url.contains("participant=Practitioner/po1") && url.contains("date=ge")));
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(argThat((String url) -> url != null
+                && url.contains("village-id|10") && url.contains("|enrollment") && url.contains("date=ge")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat((String url) -> url != null
+                && !url.contains("date=ge") && !url.contains("participant=RelatedPerson")));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_largeTeam_batchesVillageIdsAcrossRequests() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+
+        UserFhirSummaryDTO poSummary = new UserFhirSummaryDTO();
+        poSummary.setId(200L);
+        when(userServiceApiInterface.getUsersByFhirIds(any(), any(), eq(List.of("po1"))))
+                .thenReturn(ResponseEntity.ok(List.of(poSummary)));
+        when(userServiceApiInterface.getUserVillageIds(any(), any(), eq(200L)))
+                .thenReturn(ResponseEntity.ok(List.of(30L)));
+        ShasthyaKormiUserSummaryDTO kormi = new ShasthyaKormiUserSummaryDTO();
+        kormi.setId(99L);
+        when(userServiceApiInterface.getShasthyaKormiUsersByVillageIds(any(), any(), eq(List.of(30L))))
+                .thenReturn(ResponseEntity.ok(List.of(kormi)));
+
+        int teamSize = Constants.DASHBOARD_VILLAGE_BATCH_SIZE * 2 + 20;
+        List<SubVillageDTO> subVillages = new ArrayList<>();
+        for (long id = 1; id <= teamSize; id++) {
+            SubVillageDTO subVillageDTO = new SubVillageDTO();
+            subVillageDTO.setId(id);
+            subVillageDTO.setVillageId(30L);
+            subVillages.add(subVillageDTO);
+        }
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        shasthyaShebikaDTO.setSubVillages(subVillages);
+        AdminServiceApiResponse<Map<Long, List<ShasthyaShebikaDTO>>> shebikaResponse = new AdminServiceApiResponse<>();
+        shebikaResponse.setData(Map.of(99L, List.of(shasthyaShebikaDTO)));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiIds(any(), any(), eq(List.of(99L))))
+                .thenReturn(shebikaResponse);
+
+        screeningServiceImpl.getPoDashboardCount(request);
+
+        org.mockito.ArgumentCaptor<String> urlCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(urlCaptor.capture());
+        List<String> enrollmentUrls = urlCaptor.getAllValues().stream()
+                .filter(url -> url != null && url.contains("|enrollment")).toList();
+        Assertions.assertEquals(3, enrollmentUrls.size());
+        Set<String> coveredVillageIds = new HashSet<>();
+        for (String url : enrollmentUrls) {
+            String villageParam = url.substring(url.indexOf("identifier=") + "identifier=".length(), url.indexOf('&'));
+            String[] identifiers = villageParam.split(",");
+            Assertions.assertTrue(identifiers.length <= Constants.DASHBOARD_VILLAGE_BATCH_SIZE,
+                    "one request carried " + identifiers.length + " sub-villages");
+            for (String identifier : identifiers) {
+                coveredVillageIds.add(identifier.substring(identifier.indexOf('|') + 1));
+            }
+        }
+        Assertions.assertEquals(teamSize, coveredVillageIds.size());
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_cataractCampRecordDoesNotCountTowardNcdScreening() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId("po1");
+        request.setSkId(99L);
+        request.setSsId(55L);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setFhirId("po1");
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("TimeZone");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+        stubPoTeamContainingSk99();
+
+        SubVillageDTO subVillageDTO = new SubVillageDTO();
+        subVillageDTO.setId(10L);
+        ShasthyaShebikaDTO shasthyaShebikaDTO = new ShasthyaShebikaDTO();
+        shasthyaShebikaDTO.setId(55L);
+        shasthyaShebikaDTO.setSubVillages(List.of(subVillageDTO));
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(99L)))
+                .thenReturn(List.of(shasthyaShebikaDTO));
+
+        // The member's earliest NCD-type contact is a cataract-camp service, not a plain 'ncd' one.
+        // The mobile SQL's ncdScreeningFirstServiceCount/ncdFollowUpAssessmentCount only ever look at
+        // serviceProvided='ncd' rows, so this cataract-camp row must be excluded from both counts, and
+        // the later plain 'ncd' encounter (the member's actual first 'ncd' contact) must be the one
+        // counted as ncdScreening rather than as a follow-up.
+        Date visitDate = new Date();
+        dateUtil.when(() -> DateUtil.formatDate(anyString())).thenReturn(visitDate);
+        AssessmentHistoryItemDTO cataractCampItem = assessmentHistoryItem("400", "rp1", "cataract", visitDate);
+        cataractCampItem.setCustomStatus(List.of(Constants.NCD_SERVICE_IN_CATARACT_CAMP_TAG));
+        AssessmentHistoryItemDTO ncdItem = assessmentHistoryItem("500", "rp1", "ncd", visitDate);
+        stubDashboardFetch("village-id", List.of(cataractCampItem, ncdItem));
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getPoDashboardCount(request);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals(2, result.getTotalNcdServices());
+        Assertions.assertEquals(1, result.getNcdServicesInCataractCamp());
+        Assertions.assertEquals(1, result.getNcdScreening());
+        Assertions.assertEquals(0, result.getNcdFollowUpAssessment());
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    /** Makes "po1" resolve to a team whose only Shasthya Kormi is the internal user id 99. */
+    private void stubPoTeamContainingSk99() {
+        UserFhirSummaryDTO poSummary = new UserFhirSummaryDTO();
+        poSummary.setId(200L);
+        when(userServiceApiInterface.getUsersByFhirIds(any(), any(), eq(List.of("po1"))))
+                .thenReturn(ResponseEntity.ok(List.of(poSummary)));
+        when(userServiceApiInterface.getUserVillageIds(any(), any(), eq(200L)))
+                .thenReturn(ResponseEntity.ok(List.of(30L)));
+        ShasthyaKormiUserSummaryDTO kormi = new ShasthyaKormiUserSummaryDTO();
+        kormi.setId(99L);
+        when(userServiceApiInterface.getShasthyaKormiUsersByVillageIds(any(), any(), eq(List.of(30L))))
+                .thenReturn(ResponseEntity.ok(List.of(kormi)));
+    }
+
+    private DashboardDetailsRequestDTO poRequest(String poId, Long skId) {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        request.setPoId(poId);
+        request.setSkId(skId);
+        request.setCustomDate(Map.of(
+                Constants.START_DATE, new Date(),
+                Constants.END_DATE, new Date()));
+        return request;
+    }
+
+    private void mockCaller(UserContextDTO caller) {
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(caller);
+        dateUtil.when(() -> DateUtil.getISOString(any())).thenReturn("2026-01-01T00:00:00+00:00");
+    }
+
+    @Test
+    void getPoDashboardCount_callerAskingForAnotherPo_isForbidden() {
+        UserContextDTO caller = new UserContextDTO();
+        caller.setFhirId("po2");
+        mockCaller(caller);
+
+        DashboardDetailsRequestDTO request = poRequest("po1", null);
+        assertThrows(ForbiddenException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_callerWithoutFhirId_isForbidden() {
+        mockCaller(new UserContextDTO());
+
+        DashboardDetailsRequestDTO request = poRequest("po1", null);
+        assertThrows(ForbiddenException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_skOutsideCallersTeam_isForbidden() {
+        UserContextDTO caller = new UserContextDTO();
+        caller.setFhirId("po1");
+        mockCaller(caller);
+        stubPoTeamContainingSk99();
+
+        DashboardDetailsRequestDTO request = poRequest("po1", 77L);
+        assertThrows(ForbiddenException.class, () -> screeningServiceImpl.getPoDashboardCount(request));
+
+        verify(adminServiceApiInterface, never()).getShasthyaShebikasByShasthyaKormiId(any(), any(), any());
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_webBypassRoleCanViewAnotherPoAndAnySk() {
+        UserContextDTO caller = new UserContextDTO();
+        caller.setFhirId("admin1");
+        Role hoRole = new Role();
+        hoRole.setName("HO");
+        caller.setRoles(List.of(hoRole));
+        mockCaller(caller);
+        when(adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(any(), any(), eq(77L)))
+                .thenReturn(List.of());
+
+        PractitionerDashboardCountDTO result = screeningServiceImpl.getPoDashboardCount(poRequest("po1", 77L));
+
+        Assertions.assertNotNull(result);
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void getPoDashboardCount_superUserCanViewAnotherPo() {
+        UserContextDTO caller = new UserContextDTO();
+        caller.setFhirId("admin1");
+        caller.setIsSuperUser(true);
+        mockCaller(caller);
+
+        Assertions.assertNotNull(screeningServiceImpl.getPoDashboardCount(poRequest("po1", null)));
+
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    /**
+     * Makes any dashboard Encounter search whose URL contains {@code urlFragment} return a bundle that
+     * {@link PatientService#buildLightweightAssessmentHistory} turns into {@code items}.
+     */
+    private void stubDashboardFetch(String urlFragment, List<AssessmentHistoryItemDTO> items) {
+        Bundle bundle = new Bundle();
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat((String url) -> url != null && url.contains(urlFragment))))
+                .thenReturn(bundle);
+        when(patientService.buildLightweightAssessmentHistory(bundle)).thenReturn(items);
+    }
+
+    private AssessmentHistoryItemDTO assessmentHistoryItem(String encounterId, String memberId,
+            String serviceProvided, Date visitDate) {
+        AssessmentHistoryItemDTO item = new AssessmentHistoryItemDTO();
+        item.setEncounterId(encounterId);
+        item.setHouseholdMemberId(memberId);
+        item.setServiceProvided(serviceProvided);
+        item.setVisitDate(visitDate);
+        return item;
     }
 
     private Bundle getSampleBundle() {

@@ -3956,6 +3956,49 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void buildLightweightAssessmentHistory_buildsBaseItemFieldsWithoutAnyFhirCall() {
+        org.mockito.Mockito.lenient().when(fhirUtils.getIdFromReference(anyString()))
+                .thenAnswer(invocation -> ((String) invocation.getArgument(0)).substring(
+                        ((String) invocation.getArgument(0)).lastIndexOf('/') + 1));
+        Date visitDate = new Date();
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/900");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue("ncd");
+        encounter.setPeriod(new Period().setStart(visitDate));
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/rp1"));
+        encounter.addParticipant().setIndividual(new Reference("Practitioner/po1"));
+        encounter.addExtension(FhirIdentifierConstants.ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL,
+                new StringType("GLASSES_SOLD"));
+        ServiceRequest activeReferral = new ServiceRequest();
+        activeReferral.setStatus(ServiceRequest.ServiceRequestStatus.ACTIVE);
+        activeReferral.setEncounter(new Reference("Encounter/900"));
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(encounter);
+        bundle.addEntry().setResource(activeReferral);
+
+        List<AssessmentHistoryItemDTO> items = patientService.buildLightweightAssessmentHistory(bundle);
+
+        Assertions.assertEquals(1, items.size());
+        AssessmentHistoryItemDTO item = items.getFirst();
+        Assertions.assertEquals("900", item.getEncounterId());
+        Assertions.assertEquals("rp1", item.getHouseholdMemberId());
+        Assertions.assertEquals("po1", item.getPractitionerId());
+        Assertions.assertEquals("ncd", item.getServiceProvided());
+        Assertions.assertEquals(visitDate, item.getVisitDate());
+        Assertions.assertEquals(List.of("GLASSES_SOLD"), item.getCustomStatus());
+        Assertions.assertEquals(Constants.REFERRED, item.getReferralStatus());
+        // None of the per-page enrichment (observations/conditions, facilities, follow-ups, immunizations)
+        // may run: that is the whole point of the lightweight variant.
+        org.mockito.Mockito.verifyNoInteractions(restApiUtil);
+    }
+
+    @Test
+    void buildLightweightAssessmentHistory_nullOrEmptyBundle_returnsEmpty() {
+        Assertions.assertTrue(patientService.buildLightweightAssessmentHistory(null).isEmpty());
+        Assertions.assertTrue(patientService.buildLightweightAssessmentHistory(new Bundle()).isEmpty());
+    }
+
+    @Test
     void getMemberAssessmentHistory_byVillageIdsAndPractitionerId_includesPractitionerParticipantInUrl() {
         RequestDTO request = new RequestDTO();
         request.setVillageIds(List.of("312"));

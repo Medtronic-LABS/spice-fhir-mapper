@@ -15,6 +15,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
@@ -63,6 +64,20 @@ class ScreeningControllerTest {
 
         //then
         DashboardDetails response = screeningController.getPatientCountDetails(dashboardDetailsRequestDTO);
+        Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPoDashboardCount() {
+        //given
+        DashboardDetailsRequestDTO dashboardDetailsRequestDTO = new DashboardDetailsRequestDTO();
+        dashboardDetailsRequestDTO.setPoId("po1");
+
+        //when
+        when(screeningService.getPoDashboardCount(dashboardDetailsRequestDTO)).thenReturn(new PractitionerDashboardCountDTO());
+
+        //then
+        PractitionerDashboardCountDTO response = screeningController.getPoDashboardCount(dashboardDetailsRequestDTO);
         Assertions.assertNotNull(response);
     }
 }

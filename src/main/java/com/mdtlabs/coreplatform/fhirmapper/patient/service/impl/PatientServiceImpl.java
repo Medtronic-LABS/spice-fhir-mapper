@@ -6718,6 +6718,18 @@ public class PatientServiceImpl implements PatientService {
         return result;
     }
 
+    @Override
+    public List<AssessmentHistoryItemDTO> buildLightweightAssessmentHistory(Bundle bundle) {
+        if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<ServiceRequest>> encounterIdToServiceRequests = new HashMap<>();
+        List<Encounter> encounters = new ArrayList<>();
+        classifyBundleEntries(bundle, encounters, encounterIdToServiceRequests, new HashMap<>(), new HashMap<>());
+        return buildAssessmentHistoryItems(encounters, encounterIdToServiceRequests, new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), new HashMap<>());
+    }
+
     private List<AssessmentHistoryItemDTO> fetchAssessmentHistoryFromUrl(String url) {
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry()) || bundle.getEntry().isEmpty()) {

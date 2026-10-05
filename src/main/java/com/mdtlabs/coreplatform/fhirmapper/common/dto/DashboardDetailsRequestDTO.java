@@ -17,13 +17,22 @@ import java.util.Map;
 public class DashboardDetailsRequestDTO {
     private String userId;
 
+    /** Required for the PO dashboard API; the PO's FHIR Practitioner id. */
+    private String poId;
+
+    /** Optional internal SK user id selected by the PO dashboard filter. */
+    private Long skId;
+
     private String sortField;
 
     private Map<String, Date> customDate;
 
     /**
-     * Optional SS (Shasthya Shebika) id to scope the SK dashboard counts to a single SS.
-     * When null, counts are aggregated across every SS assigned to {@link #userId}.
+     * Optional SS (Shasthya Shebika) id to scope the dashboard counts to a single SS. When null,
+     * counts are aggregated across every SS assigned to {@link #userId} (SK dashboard) or, for the
+     * PO dashboard, across every SS under the selected {@link #skId} (or the PO's whole team when
+     * {@link #skId} is also null). An SS may only be selected together with its parent {@link
+     * #skId}; the PO dashboard rejects a non-null {@code ssId} with a null {@code skId}.
      */
     private Long ssId;
 }

@@ -4,9 +4,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
 
 /**
@@ -75,4 +75,11 @@ public interface ScreeningService {
      * @return {@link SkDashboardServiceCountDTO} SK dashboard services count.
      */
     SkDashboardServiceCountDTO getSkDashboardServiceCount(DashboardDetailsRequestDTO requestDTO);
+
+    /**
+     * Gets the PO dashboard's NCD, eye-care, and cataract card counts, scoped to the PO's whole team
+     * when no SK/SS is selected, to a single SK when only {@code skId} is given, or to a single SS
+     * when both {@code skId} and {@code ssId} are given.
+     */
+    PractitionerDashboardCountDTO getPoDashboardCount(DashboardDetailsRequestDTO requestDTO);
 }

@@ -1240,6 +1240,33 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ENCOUNTER_BY_VILLAGE_AND_DATE_QUERY =
             "Encounter?identifier=%s&date=ge%s&date=le%s"
                     + "&_sort=-date&_count=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";
+    /**
+     * Encounters of one type (e.g. {@code enrollment}) within the given sub-villages and date range, for
+     * the PO/FO App Dashboard. No includes/revincludes: only the Encounter's own fields are needed.
+     */
+    public static final String ENCOUNTER_BY_VILLAGE_TYPE_AND_DATE_QUERY =
+            "Encounter?identifier=%s&identifier=%s&date=ge%s&date=le%s&_sort=-date&_count=%s";
+    /**
+     * Encounters one Practitioner took part in within the date range (server-side practitioner and date
+     * filter), for the PO/FO App Dashboard. The ServiceRequest is revincluded so referral status can be
+     * derived; no {@code _getpagesoffset} so {@code RestApiUtil.getAllPagesForCurrentUser} can walk every page.
+     */
+    public static final String ENCOUNTER_BY_PRACTITIONER_AND_DATE_QUERY =
+            "Encounter?participant=Practitioner/%s&date=ge%s&date=le%s&_sort=-date&_count=%s"
+                    + "&_revinclude=ServiceRequest:encounter";
+    /**
+     * All-time Encounters of the given type(s) for a batch of members ({@code RelatedPerson/<id>} refs),
+     * for the PO/FO App Dashboard's NCD first-contact and linked-to-care checks. No includes: only the
+     * Encounter's own fields are needed to order a member's NCD history.
+     */
+    public static final String ENCOUNTER_BY_MEMBERS_AND_TYPES_QUERY =
+            "Encounter?participant=%s&identifier=%s&_sort=-date&_count=%s";
+    /** Max members per member-history Encounter search for the PO/FO dashboard (bounds URL length). */
+    public static final int DASHBOARD_MEMBER_HISTORY_BATCH_SIZE = 50;
+    /** Error code (error_messages.properties) returned when a caller requests a PO/FO dashboard they may not see. */
+    public static final int DASHBOARD_ACCESS_FORBIDDEN_CODE = 1039;
+    /** Max sub-villages per village-scoped Encounter search for the PO/FO dashboard (bounds URL length). */
+    public static final int DASHBOARD_VILLAGE_BATCH_SIZE = 50;
     /** Encounters for members (RelatedPerson participant) created by the given Spice user id. */
     public static final String ENCOUNTER_BY_RELATED_PERSON_CREATOR_QUERY =
             "Encounter?participant:RelatedPerson.identifier=%s|%s&_sort=-date&_count=%s&_getpagesoffset=%s&_revinclude=ServiceRequest:encounter&_include=Encounter:participant";

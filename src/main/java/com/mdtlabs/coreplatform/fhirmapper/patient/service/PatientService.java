@@ -556,6 +556,19 @@ public interface PatientService {
     List<AssessmentHistoryItemDTO> getMemberAssessmentHistory(RequestDTO request);
 
     /**
+     * Converts an Encounter search bundle (Encounters plus their revincluded ServiceRequests) into
+     * assessment-history items using the same member resolution, custom-status, practitioner and
+     * referral logic as {@link #getMemberAssessmentHistory}, but <b>without</b> any of its per-page
+     * enrichment (observations/conditions, facility names, next-follow-up dates, immunizations), and
+     * without issuing any FHIR call. For callers that build their own Encounter query and only need
+     * the base item fields (e.g. the PO/FO App Dashboard counts).
+     *
+     * @param bundle Encounter search bundle, may be null or empty
+     * @return items with member, practitioner, visit date, service type, custom status and referral status set
+     */
+    List<AssessmentHistoryItemDTO> buildLightweightAssessmentHistory(Bundle bundle);
+
+    /**
      * Gets pregnancy information for a single household member (all episodes).
      *
      * @param request request containing memberId

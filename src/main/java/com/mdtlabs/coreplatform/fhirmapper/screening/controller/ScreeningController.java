@@ -4,9 +4,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.screening.service.ScreeningService;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
@@ -106,5 +106,11 @@ public class ScreeningController {
     @PostMapping("/sk-dashboard-service-count")
     public SkDashboardServiceCountDTO getSkDashboardServiceCount(@RequestBody DashboardDetailsRequestDTO request) {
         return screeningService.getSkDashboardServiceCount(request);
+    }
+
+    /** Returns the requested PO NCD, eye-care, and cataract dashboard cards for one SK and SS. */
+    @PostMapping("/po-dashboard-count")
+    public PractitionerDashboardCountDTO getPoDashboardCount(@RequestBody DashboardDetailsRequestDTO request) {
+        return screeningService.getPoDashboardCount(request);
     }
 }

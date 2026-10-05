@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.AdminServiceApiResponse;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.HealthFacilityRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SearchRequestDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaShebikaDTO;
@@ -18,6 +19,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.FeignConfig;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Interface for admin-service communication.
@@ -130,21 +132,54 @@ public interface AdminServiceApiInterface {
 
     /**
      * <p>
-     *     Retrieves all Shasthya Shebikas (SS) assigned to a single Shasthya Kormi (SK) user, each
-     *     including its assigned sub-villages. Used by the SK App Dashboard count API to resolve
-     *     which sub-villages (and therefore which Encounters, tagged with a {@code village-id}
-     *     identifier) fall under a given SK, or under a single SS of that SK.
+     *  Sends a GET request to the admin-service to retrieve every SS (Shasthya Shebika) assigned to
+     *  a given SK (Shasthya Kormi), each including its assigned sub-villages. Used by the SK/PO/FO
+     *  dashboard count APIs to resolve the sub-villages in scope for a selected SK.
+     * </p>
+     * <p>
+     *  <b>Access dependency:</b> admin-service documents this endpoint as SUPER_ADMIN and
+     *  SHASTIYA_KORMI only. The PO and FO dashboards (SK selected) are able to call it solely because
+     *  PROGRAM_ORGANIZER and FIELD_ORGANIZER are in {@code Constants.MOBILE_APP_ROLES}, which bypass the
+     *  {@code api_role_permission} check. If that bypass list shrinks, those calls will fail with 403
+     *  unless this endpoint is granted to PO/FO.
      * </p>
      *
      * @param authorization The authorization token
      * @param client The client identifier
-     * @param shasthyaKormiId The internal (admin-service) user id of the Shasthya Kormi.
-     * @return The {@link ShasthyaShebikaDTO} list assigned to the SK, each with its sub-villages.
+     * @param shasthyaKormiId The internal Shasthya Kormi user id.
+     * @return The {@link ShasthyaShebikaDTO} list assigned to the given SK.
      */
     @GetMapping("/shasthya-shebika/by-shasthya-kormi-id/{shasthyaKormiId}")
-    List<ShasthyaShebikaDTO> getShasthyaShebikasByShasthyaKormiId(
+    List<ShasthyaShebikaDTO> getShasthyaShebikasByShasthyaKormiId(@RequestHeader(Constants.AUTHORIZATION) String authorization,
+                                                                  @RequestHeader(Constants.CLIENT) String client,
+                                                                  @PathVariable("shasthyaKormiId") Long shasthyaKormiId);
+
+    /**
+     * <p>
+     *  Sends a POST request to the admin-service to retrieve every SS (Shasthya Shebika) assigned to
+     *  each of the given SK (Shasthya Kormi) ids, batched, grouped by SK id. Mirrors {@code
+     *  StaticDataServiceImpl.fetchShebikasForLinkedKormis}: used by the PO dashboard count API to
+     *  resolve the sub-village scope for a PO's whole team when no SK/SS is selected. The admin-service
+     *  controller wraps this response in its {@code ApiResponse} envelope, unlike the single-id
+     *  variant above.
+     * </p>
+     * <p>
+     *  <b>Access dependency:</b> {@code api_role_permission} grants {@code POST
+     *  /shasthya-shebika/by-shasthya-kormi-id} to SUPER_ADMIN and SHASTIYA_KORMI only. The PO/FO
+     *  dashboard with no SK selected works solely because PROGRAM_ORGANIZER and FIELD_ORGANIZER are in
+     *  {@code Constants.MOBILE_APP_ROLES}, which bypass that check. If that bypass list ever shrinks, the
+     *  no-SK PO/FO dashboard breaks with a 403 unless this endpoint is granted to PO/FO.
+     * </p>
+     *
+     * @param authorization The authorization token
+     * @param client The client identifier
+     * @param shasthyaKormiIds The internal Shasthya Kormi user ids.
+     * @return Envelope whose {@code data} maps each SK id to its {@link ShasthyaShebikaDTO} list.
+     */
+    @PostMapping("/shasthya-shebika/by-shasthya-kormi-id")
+    AdminServiceApiResponse<Map<Long, List<ShasthyaShebikaDTO>>> getShasthyaShebikasByShasthyaKormiIds(
             @RequestHeader(Constants.AUTHORIZATION) String authorization,
             @RequestHeader(Constants.CLIENT) String client,
-            @PathVariable("shasthyaKormiId") Long shasthyaKormiId);
+            @RequestBody List<Long> shasthyaKormiIds);
 
 }

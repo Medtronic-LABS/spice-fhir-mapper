@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -15,11 +16,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.AdminServiceApiResponse;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaKormiUserSummaryDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ShasthyaShebikaDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.RoleDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.SubVillageDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserFhirSummaryDTO;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
@@ -46,6 +52,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
@@ -54,12 +61,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MessageConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentHistoryItemDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.PatientStatusConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MentalHealthObservationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
@@ -1328,6 +1337,360 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
+     * Returns exactly the cards rendered for a PO dashboard, computed the same way the mobile app's
+     * local {@code MemberAssessmentHistoryDao.getDashboardCounts} does: the same {@code
+     * (practitionerId IS NULL OR practitionerId IS :userId)} row-level filter and NCD/linked-to-care
+     * rules in {@link #computeEncounterBasedCounts}. An SK/SS selection narrows the scope to that SK's
+     * (or SS's) sub-villages; with no selection it is the PO's own Encounters plus their team's
+     * enrollments. See {@link #computePractitionerDashboardCounts} for the exact fetch strategy.
+     * </p>
+     * <p>
+     * The scope is derived from what a PO/FO device actually holds (see {@link
+     * #computePractitionerDashboardCounts}), not from the PO's team villages. It has been derived from
+     * the mobile source but <b>not yet reconciled numerically</b> against a PO device, nor against the
+     * Report DB / ETL numbers mentioned in {@link #getSkDashboardServiceCount}'s javadoc, for any of the
+     * no-SK / SK / SK+SS filter combinations.
+     * </p>
+     */
+    @Override
+    public PractitionerDashboardCountDTO getPoDashboardCount(DashboardDetailsRequestDTO requestDTO) {
+        if (isNull(requestDTO.getPoId())) {
+            throw new BadRequestException(1016);
+        }
+        if (Objects.nonNull(requestDTO.getSsId()) && isNull(requestDTO.getSkId())) {
+            throw new BadRequestException(1018);
+        }
+
+        return toPractitionerDashboardCount(computePractitionerDashboardCounts(requestDTO.getPoId(), requestDTO));
+    }
+
+    /**
+     * <p>
+     * Shared PO/FO dashboard routine: the practitioner ({@code practitionerId}, a PO or FO FHIR
+     * Practitioner id) is always the row-level scope ({@code practitionerId IS NULL OR = practitionerId}).
+     * Keep PO and FO on this one routine so their semantics cannot drift apart.
+     * </p>
+     * <p>
+     * <b>What a PO/FO device holds.</b> Mobile ({@code OfflineSyncRepository.fetchSyncedData}, taken when
+     * {@code CommonUtils.isFoPoOrChcp()}) fills its {@code memberassessmenthistory} table with (1) every
+     * Encounter whose participant is {@code Practitioner/<own FHIR id>}, wherever it was performed, plus
+     * (2) <i>all</i> Encounters, of any practitioner and any date, of the members it synced (the
+     * households/members in the user's own sub-villages, resolved by {@code StaticDataServiceImpl}) and of
+     * the members found in (1). It does <b>not</b> pull every Encounter tagged with a team village. The
+     * dashboard SQL ({@code MemberAssessmentHistoryDao.getDashboardCounts}) then keeps rows with {@code
+     * practitionerId IS NULL OR = :userId}, and an SK/SS selection narrows by the <i>member's</i>
+     * sub-village (the SK's SS-linked sub-villages), not by any Encounter tag; with no selection there is
+     * no geographic filter at all. The team villages therefore only decide which members' history is on
+     * the device, and the practitioner filter then leaves the PO's own Encounters plus any Encounter with
+     * no Practitioner participant.
+     * </p>
+     * <p>
+     * This routine reproduces that without pulling the all-time history of every team member. Every fetch
+     * is date-bounded and skips assessment-history enrichment (see {@link
+     * PatientService#buildLightweightAssessmentHistory}); only members that need their full NCD history for
+     * the first-contact / linked-to-care checks have it fetched:
+     * </p>
+     * <ul>
+     *   <li><b>SK (optionally SS) selected:</b> in-range Encounters of that SK's/SS's sub-villages.</li>
+     *   <li><b>No selection:</b> the practitioner's own in-range Encounters, filtered server-side with
+     *       {@code participant=Practitioner/<id>} (wherever they were performed), plus the in-range
+     *       {@code enrollment} Encounters of the practitioner's whole team (see {@link
+     *       #resolvePoWideSubVillageIds}) for {@code linkedToCare}, which is not practitioner-scoped.</li>
+     * </ul>
+     * <p>
+     * <b>Known differences from a device.</b> (a) Encounters with no Practitioner participant on a synced
+     * member are on the device and counted there, but are not counted on the no-selection path here (new
+     * Encounters always get a Practitioner participant — {@code FhirAssessmentMapper} — so this is
+     * legacy/anomalous data only; they are counted on the SK/SS path, which filters client-side). (b) The
+     * SK/SS path scopes by the Encounter's {@code village-id} tag where the device scopes by the member's
+     * current sub-village; they differ only for members whose sub-village changed after an Encounter.
+     * </p>
+     */
+    private SkDashboardServiceCountDTO computePractitionerDashboardCounts(String practitionerId,
+                                                                          DashboardDetailsRequestDTO requestDTO) {
+        authorizePractitionerDashboardAccess(practitionerId, requestDTO.getSkId());
+        Map<String, String> dateRange = getDateFilter(requestDTO);
+        List<SkAssessmentRecord> allRecordsInRange;
+        List<SkAssessmentRecord> enrollments;
+        if (Objects.nonNull(requestDTO.getSkId())) {
+            List<Long> subVillageIds = resolvePoDashboardSubVillageIds(requestDTO.getSkId(), requestDTO.getSsId());
+            allRecordsInRange = awaitDashboardRecords(fetchDashboardRecordsAsync(
+                    villageBatchUrls(subVillageIds, villageIdentifiers -> String.format(
+                            Constants.ENCOUNTER_BY_VILLAGE_AND_DATE_QUERY, villageIdentifiers,
+                            dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
+                            Constants.SK_DASHBOARD_COUNT_PAGE_SIZE))));
+            enrollments = allRecordsInRange.stream()
+                    .filter(assessmentRecord -> Constants.ENROLLMENT.equals(assessmentRecord.serviceType()))
+                    .toList();
+        } else {
+            // The practitioner's own Encounters are independent of the team scope, so they are fetched
+            // while the team's sub-villages are still being resolved. Batches are launched from this
+            // thread (never from inside another async task) so joining on them cannot starve the pool.
+            CompletableFuture<List<SkAssessmentRecord>> personalF = fetchDashboardRecordsAsync(List.of(
+                    String.format(Constants.ENCOUNTER_BY_PRACTITIONER_AND_DATE_QUERY,
+                            practitionerId, dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
+                            Constants.SK_DASHBOARD_COUNT_PAGE_SIZE)));
+            List<Long> teamSubVillageIds = resolvePoWideSubVillageIds(practitionerId);
+            CompletableFuture<List<SkAssessmentRecord>> enrollmentsF = fetchDashboardRecordsAsync(
+                    villageBatchUrls(teamSubVillageIds, villageIdentifiers -> String.format(
+                            Constants.ENCOUNTER_BY_VILLAGE_TYPE_AND_DATE_QUERY, villageIdentifiers,
+                            FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                                    + Constants.ENROLLMENT,
+                            dateRange.get(Constants.START_DATE), dateRange.get(Constants.END_DATE),
+                            Constants.SK_DASHBOARD_COUNT_PAGE_SIZE)));
+            allRecordsInRange = awaitDashboardRecords(personalF);
+            enrollments = awaitDashboardRecords(enrollmentsF);
+        }
+        List<SkAssessmentRecord> recordsInRange = allRecordsInRange.stream()
+                .filter(assessmentRecord -> Objects.isNull(assessmentRecord.practitionerId()) || practitionerId.equals(assessmentRecord.practitionerId()))
+                .toList();
+        Map<String, List<SkAssessmentRecord>> ncdHistoryByMember =
+                fetchNcdHistoryForDashboardMembers(recordsInRange, enrollments);
+        SkDashboardServiceCountDTO source = new SkDashboardServiceCountDTO();
+        computeEncounterBasedCounts(recordsInRange, enrollments, ncdHistoryByMember, practitionerId, source, true);
+        return source;
+    }
+
+    /**
+     * <p>
+     * Splits {@code subVillageIds} into batches of {@link Constants#DASHBOARD_VILLAGE_BATCH_SIZE} and
+     * builds one Encounter search URL per batch via {@code urlForVillageIdentifiers}. A PO's team can
+     * span hundreds of sub-villages, and each {@code village-id} identifier is 45+ characters, so a
+     * single GET carrying all of them risks a 414 / HAPI URL limit.
+     * </p>
+     */
+    private static List<String> villageBatchUrls(List<Long> subVillageIds,
+                                                 UnaryOperator<String> urlForVillageIdentifiers) {
+        List<String> urls = new ArrayList<>();
+        for (int i = 0; i < subVillageIds.size(); i += Constants.DASHBOARD_VILLAGE_BATCH_SIZE) {
+            urls.add(urlForVillageIdentifiers.apply(buildVillageIdentifiers(subVillageIds.subList(i,
+                    Math.min(i + Constants.DASHBOARD_VILLAGE_BATCH_SIZE, subVillageIds.size())))));
+        }
+        return urls;
+    }
+
+    /**
+     * <p>
+     * Runs one {@link #fetchDashboardRecords} per URL concurrently and completes with the combined
+     * records, de-duplicated by encounter id (first occurrence wins). Never blocks: the merge runs when
+     * the last fetch finishes, so it is safe to call from any thread.
+     * </p>
+     */
+    private CompletableFuture<List<SkAssessmentRecord>> fetchDashboardRecordsAsync(List<String> urls) {
+        List<CompletableFuture<List<SkAssessmentRecord>>> fetches = urls.stream()
+                .map(url -> UserContextAsync.supplyAsync(() -> fetchDashboardRecords(url)))
+                .toList();
+        return CompletableFuture.allOf(fetches.toArray(new CompletableFuture[0])).thenApply(ignored -> {
+            Map<String, SkAssessmentRecord> byEncounterId = new LinkedHashMap<>();
+            fetches.forEach(fetch -> fetch.join()
+                    .forEach(assessmentRecord -> byEncounterId.putIfAbsent(assessmentRecord.encounterId(), assessmentRecord)));
+            return new ArrayList<>(byEncounterId.values());
+        });
+    }
+
+    private List<SkAssessmentRecord> awaitDashboardRecords(CompletableFuture<List<SkAssessmentRecord>> fetch) {
+        try {
+            return fetch.join();
+        } catch (CompletionException e) {
+            throw resolveParallelFetchFailure(e, "fetch PO/FO dashboard records in parallel");
+        }
+    }
+
+    /**
+     * <p>
+     * Loads the all-time NCD-type history ({@code ncd} plus {@code cataract}) of only those members that
+     * need it: members with an in-range NCD-type record (to bucket it as first contact vs follow-up) and
+     * members enrolled in range (for {@code linkedToCare}). Batches of {@link
+     * Constants#DASHBOARD_MEMBER_HISTORY_BATCH_SIZE} members are fetched concurrently. The in-range NCD
+     * records are merged in by encounter id, so they are present even if the history fetch came up short.
+     * </p>
+     */
+    private Map<String, List<SkAssessmentRecord>> fetchNcdHistoryForDashboardMembers(
+            List<SkAssessmentRecord> recordsInRange, List<SkAssessmentRecord> enrollments) {
+        Set<String> memberIds = new LinkedHashSet<>();
+        recordsInRange.stream().filter(ScreeningServiceImpl::isNcdTypeRecord)
+                .forEach(assessmentRecord -> memberIds.add(assessmentRecord.memberId()));
+        enrollments.forEach(assessmentRecord -> memberIds.add(assessmentRecord.memberId()));
+        List<String> memberIdList = new ArrayList<>(memberIds);
+        String typeIdentifiers = FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                + Constants.NCD_LOWERCASE + Constants.COMMA
+                + FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                + Constants.CATARACT_LOWERCASE;
+        List<String> urls = new ArrayList<>();
+        for (int i = 0; i < memberIdList.size(); i += Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE) {
+            String participantRefs = memberIdList
+                    .subList(i, Math.min(i + Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE, memberIdList.size()))
+                    .stream()
+                    .map(memberId -> ResourceType.RelatedPerson + Constants.FORWARD_SLASH + memberId)
+                    .collect(Collectors.joining(Constants.COMMA));
+            urls.add(String.format(Constants.ENCOUNTER_BY_MEMBERS_AND_TYPES_QUERY, participantRefs, typeIdentifiers,
+                    Constants.SK_DASHBOARD_COUNT_PAGE_SIZE));
+        }
+        Map<String, SkAssessmentRecord> historyByEncounterId = new LinkedHashMap<>();
+        awaitDashboardRecords(fetchDashboardRecordsAsync(urls))
+                .forEach(assessmentRecord -> historyByEncounterId.putIfAbsent(assessmentRecord.encounterId(), assessmentRecord));
+        recordsInRange.forEach(assessmentRecord -> historyByEncounterId.putIfAbsent(assessmentRecord.encounterId(), assessmentRecord));
+        return buildNcdHistoryByMember(new ArrayList<>(historyByEncounterId.values()));
+    }
+
+    private PractitionerDashboardCountDTO toPractitionerDashboardCount(SkDashboardServiceCountDTO source) {
+        PractitionerDashboardCountDTO response = new PractitionerDashboardCountDTO();
+        response.setNcdScreening(source.getNcdScreening());
+        response.setNcdReferred(source.getNcdReferred());
+        response.setNcdFollowUpAssessment(source.getNcdFollowUpAssessment());
+        response.setTotalNcdServices(source.getTotalNcdServices());
+        response.setLinkedToCare(source.getLinkedToCare());
+        response.setTotalEyeScreening(source.getEyeCareCount());
+        response.setGlassesSold(source.getGlassesSold());
+        response.setCataractScreening(source.getCataractCount());
+        response.setNcdServicesInCataractCamp(source.getNcdServicesInCataractCampCount());
+        response.setPatientsReferredForOperation(source.getPatientsReferredForOperationCount());
+        return response;
+    }
+
+    private List<Long> resolvePoDashboardSubVillageIds(Long skId, Long ssId) {
+        List<ShasthyaShebikaDTO> shasthyaShebikas = adminServiceApiInterface.getShasthyaShebikasByShasthyaKormiId(
+                CommonUtil.getAuthToken(), CommonUtil.getClient(), skId);
+        if (Objects.isNull(shasthyaShebikas)) {
+            throw new BadRequestException(1018);
+        }
+        if (Objects.nonNull(ssId) && shasthyaShebikas.stream().noneMatch(ss -> ssId.equals(ss.getId()))) {
+            throw new BadRequestException(1018);
+        }
+        return shasthyaShebikas.stream()
+                .filter(ss -> Objects.isNull(ssId) || ssId.equals(ss.getId()))
+                .map(ShasthyaShebikaDTO::getSubVillages)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .map(SubVillageDTO::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * <p>
+     * Resolves the full village scope for a PO dashboard with no SK/SS selected, mirroring exactly
+     * how {@code StaticDataServiceImpl} (the {@code /static-data/user-data} sync the mobile app itself
+     * relies on to populate its local team scope) resolves a PO's team:
+     * </p>
+     * <ol>
+     *   <li>Resolve {@code poId} (a FHIR Practitioner id) to user-service's internal id.</li>
+     *   <li>Load the PO's own assigned villages (user-service {@code user_village} mapping).</li>
+     *   <li>Find every SK whose own assigned villages intersect those villages (user-service's
+     *       {@code /user/shasthya-kormi-by-village-ids}) — a PO's "team" is a village-membership
+     *       intersection, not a reporting-line table.</li>
+     *   <li>Batch-fetch those SKs' SS records from admin-service, then keep only the sub-villages
+     *       that fall within the PO's own villages — the same final scope-prune
+     *       {@code filterShebikasByOrganizerScope}/{@code isSubVillageInOrganizerScope} apply.</li>
+     * </ol>
+     * <p>
+     * This intentionally does NOT expand to every sub-village under the PO's villages (that would
+     * include sub-villages with no SS actually assigned) — only sub-villages an SS on the PO's team
+     * is assigned to.
+     * </p>
+     */
+    private List<Long> resolvePoWideSubVillageIds(String poId) {
+        PoTeam team = resolvePoTeam(poId);
+        if (team.kormiIds().isEmpty()) {
+            return List.of();
+        }
+        AdminServiceApiResponse<Map<Long, List<ShasthyaShebikaDTO>>> shebikaResponse = adminServiceApiInterface
+                .getShasthyaShebikasByShasthyaKormiIds(CommonUtil.getAuthToken(), CommonUtil.getClient(),
+                        team.kormiIds());
+        Map<Long, List<ShasthyaShebikaDTO>> shebikasByKormiId = Objects.nonNull(shebikaResponse)
+                ? shebikaResponse.getData() : null;
+        if (Objects.isNull(shebikasByKormiId) || shebikasByKormiId.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> villageIdScope = new HashSet<>(team.villageIds());
+        return shebikasByKormiId.values().stream()
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(Objects::nonNull)
+                .map(ShasthyaShebikaDTO::getSubVillages)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(subVillage -> Objects.nonNull(subVillage.getVillageId())
+                        && villageIdScope.contains(subVillage.getVillageId()))
+                .map(SubVillageDTO::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * <p>
+     * A PO's/FO's team as {@code StaticDataServiceImpl} resolves it: the villages assigned to the
+     * practitioner and every Shasthya Kormi (SK) whose own villages intersect them. {@code kormiIds} are
+     * user-service's internal SK user ids, the same id space as {@link DashboardDetailsRequestDTO#getSkId}.
+     * </p>
+     */
+    private PoTeam resolvePoTeam(String poId) {
+        Long poInternalId = resolveSkInternalUserId(poId);
+        if (Objects.isNull(poInternalId)) {
+            return PoTeam.EMPTY;
+        }
+        ResponseEntity<List<Long>> villageResponse = userServiceApiInterface.getUserVillageIds(
+                CommonUtil.getAuthToken(), CommonUtil.getClient(), poInternalId);
+        List<Long> villageIds = Objects.nonNull(villageResponse) ? villageResponse.getBody() : null;
+        if (Objects.isNull(villageIds) || villageIds.isEmpty()) {
+            return PoTeam.EMPTY;
+        }
+        ResponseEntity<List<ShasthyaKormiUserSummaryDTO>> kormiResponse = userServiceApiInterface
+                .getShasthyaKormiUsersByVillageIds(CommonUtil.getAuthToken(), CommonUtil.getClient(), villageIds);
+        List<ShasthyaKormiUserSummaryDTO> kormis = Objects.nonNull(kormiResponse) ? kormiResponse.getBody() : null;
+        List<Long> kormiIds = Objects.isNull(kormis) ? List.of() : kormis.stream()
+                .map(ShasthyaKormiUserSummaryDTO::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return new PoTeam(villageIds, kormiIds);
+    }
+
+    private record PoTeam(List<Long> villageIds, List<Long> kormiIds) {
+        private static final PoTeam EMPTY = new PoTeam(List.of(), List.of());
+    }
+
+    /**
+     * <p>
+     * PO and FO are in {@code MOBILE_APP_ROLES}, so the gateway's per-API role check is bypassed for
+     * them, and {@code poId}/{@code foId}/{@code skId} are taken from the request body. Without this
+     * check any mobile user could read any PO's, or any SK's, counts. A caller may therefore only
+     * request their own dashboard ({@code practitionerId} equal to their FHIR id) and, when an SK is
+     * selected, only an SK in their own team (see {@link #resolvePoTeam}). Super users, job users and
+     * {@code WEB_BYPASS_ROLES} (area/divisional manager, HO, super admin) are exempt, which is also what
+     * keeps validation tooling run under such an account working. Anything else is a 403.
+     * </p>
+     */
+    private void authorizePractitionerDashboardAccess(String practitionerId, Long skId) {
+        UserContextDTO caller = UserContextHolder.getUserDto();
+        if (isDashboardAdminCaller(caller)) {
+            return;
+        }
+        if (Objects.isNull(caller) || StringUtils.isBlank(caller.getFhirId())
+                || !practitionerId.trim().equals(caller.getFhirId().trim())) {
+            throw new ForbiddenException(Constants.DASHBOARD_ACCESS_FORBIDDEN_CODE);
+        }
+        if (Objects.nonNull(skId) && !resolvePoTeam(practitionerId).kormiIds().contains(skId)) {
+            throw new ForbiddenException(Constants.DASHBOARD_ACCESS_FORBIDDEN_CODE);
+        }
+    }
+
+    private static boolean isDashboardAdminCaller(UserContextDTO caller) {
+        if (Objects.isNull(caller)) {
+            return false;
+        }
+        return Boolean.TRUE.equals(caller.getIsSuperUser()) || Boolean.TRUE.equals(caller.getIsJobUser())
+                || (Objects.nonNull(caller.getRoles()) && caller.getRoles().stream()
+                        .map(RoleDTO::getName)
+                        .filter(Objects::nonNull)
+                        .anyMatch(roleName -> com.mdtlabs.coreplatform.commonservice.common.Constants.WEB_BYPASS_ROLES
+                                .stream().anyMatch(adminRole -> adminRole.equalsIgnoreCase(roleName))));
+    }
+
+    /**
+     * <p>
      * Resolves the sub-village ids in scope for the SK dashboard request: every sub-village assigned
      * to {@code ssId} when given, otherwise every sub-village assigned to any SS under the SK
      * ({@code userId}). Calls admin-service's {@code /shasthya-shebika/by-shasthya-kormi-id/{id}},
@@ -1381,6 +1744,43 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
+     * Fetches every page of the given Encounter search and converts it into {@link SkAssessmentRecord}s
+     * via {@link PatientService#buildLightweightAssessmentHistory} — the member-assessment-history
+     * item-building and member resolution, without that pipeline's per-page enrichment (observations,
+     * conditions, facility names, follow-up dates, immunizations), none of which the dashboard uses.
+     * The callers' queries are date-bounded (or member-bounded) server-side.
+     * </p>
+     */
+    private List<SkAssessmentRecord> fetchDashboardRecords(String url) {
+        Logger.logInfo("The url to fetch PO/FO dashboard assessment history is: " + url);
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
+        return patientService.buildLightweightAssessmentHistory(bundle).stream()
+                .map(this::toSkAssessmentRecord)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
+    /**
+     * Maps a member-assessment-history item into the dashboard's lightweight {@link
+     * SkAssessmentRecord}, discarding any item missing a member, service type, or visit date —
+     * mirroring the discard rule the old raw-FHIR parser applied to Encounters missing a subject,
+     * type, or visit date. {@code referred} is taken directly from {@code referralStatus} (set by
+     * {@code PatientServiceImpl#applyReferralAndFollowUp} only when a referral {@code ServiceRequest}
+     * is {@code ACTIVE}), not re-derived from raw FHIR here.
+     */
+    private SkAssessmentRecord toSkAssessmentRecord(AssessmentHistoryItemDTO item) {
+        if (StringUtils.isBlank(item.getHouseholdMemberId()) || StringUtils.isBlank(item.getServiceProvided())
+                || Objects.isNull(item.getVisitDate()) || StringUtils.isBlank(item.getEncounterId())) {
+            return null;
+        }
+        return new SkAssessmentRecord(item.getEncounterId(), item.getHouseholdMemberId(),
+                item.getServiceProvided().toLowerCase(Locale.ROOT), item.getVisitDate(),
+                Objects.nonNull(item.getCustomStatus()) ? item.getCustomStatus() : List.of(),
+                StringUtils.isNotBlank(item.getReferralStatus()), item.getPractitionerId());
+    }
+
+    /**
+     * <p>
      * Fetches every Encounter (any type, revincluding its ServiceRequest so referral status can be
      * derived) within the requested date range for the given sub-villages, walking every FHIR page.
      * Scoped by each Encounter's own {@code village-id} identifier tag (see
@@ -1428,8 +1828,12 @@ public class ScreeningServiceImpl implements ScreeningService {
                 buildVillageIdentifiers(subVillageIds), Constants.SK_DASHBOARD_COUNT_PAGE_SIZE);
         Logger.logInfo("The url to fetch SK dashboard NCD history is: " + url);
         Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
+        return buildNcdHistoryByMember(mapBundleToAssessmentRecords(bundle));
+    }
+
+    private static Map<String, List<SkAssessmentRecord>> buildNcdHistoryByMember(List<SkAssessmentRecord> records) {
         Map<String, List<SkAssessmentRecord>> byMember = new HashMap<>();
-        for (SkAssessmentRecord assessmentRecord : mapBundleToAssessmentRecords(bundle)) {
+        for (SkAssessmentRecord assessmentRecord : records) {
             if (isNcdTypeRecord(assessmentRecord)) {
                 byMember.computeIfAbsent(assessmentRecord.memberId(), key -> new ArrayList<>()).add(assessmentRecord);
             }
@@ -1677,8 +2081,27 @@ public class ScreeningServiceImpl implements ScreeningService {
                                              Map<String, List<SkAssessmentRecord>> ncdHistoryByMember,
                                              String userId,
                                              SkDashboardServiceCountDTO response) {
+        computeEncounterBasedCounts(recordsInRange, enrollments, ncdHistoryByMember, userId, response, false);
+    }
+
+    /**
+     * <p>
+     * Same as the five-argument overload, with {@code ncdOnlyFirstContact} choosing how the NCD
+     * first-contact / follow-up split treats cataract-camp NCD services: {@code false} keeps the SK
+     * dashboard's validated (UHIS-2425) behaviour of counting them in the member's NCD history;
+     * {@code true} restricts that split to {@code ncd} records only, as the mobile SQL's
+     * {@code ncdScreeningFirstServiceCount}/{@code ncdFollowUpAssessmentCount} do. Only the PO/FO
+     * dashboards opt in, so this change cannot alter the SK dashboard's numbers.
+     * </p>
+     */
+    private void computeEncounterBasedCounts(List<SkAssessmentRecord> recordsInRange,
+                                             List<SkAssessmentRecord> enrollments,
+                                             Map<String, List<SkAssessmentRecord>> ncdHistoryByMember,
+                                             String userId,
+                                             SkDashboardServiceCountDTO response,
+                                             boolean ncdOnlyFirstContact) {
         tallyServiceTypeCounts(recordsInRange, response);
-        tallyNcdScreeningCounts(recordsInRange, ncdHistoryByMember, response);
+        tallyNcdScreeningCounts(recordsInRange, ncdHistoryByMember, response, ncdOnlyFirstContact);
         response.setLinkedToCare(countLinkedToCare(enrollments, ncdHistoryByMember, userId));
     }
 
@@ -1795,14 +2218,20 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private void tallyNcdScreeningCounts(List<SkAssessmentRecord> recordsInRange,
                                          Map<String, List<SkAssessmentRecord>> ncdHistoryByMember,
-                                         SkDashboardServiceCountDTO response) {
+                                         SkDashboardServiceCountDTO response,
+                                         boolean ncdOnlyFirstContact) {
         Set<String> encounterIdsInRange = recordsInRange.stream()
                 .map(SkAssessmentRecord::encounterId)
                 .collect(Collectors.toSet());
 
         long ncdScreening = 0;
         long ncdFollowUpAssessment = 0;
-        for (List<SkAssessmentRecord> memberNcdHistory : ncdHistoryByMember.values()) {
+        for (List<SkAssessmentRecord> allNcdTypeHistory : ncdHistoryByMember.values()) {
+            List<SkAssessmentRecord> memberNcdHistory = ncdOnlyFirstContact
+                    ? allNcdTypeHistory.stream()
+                            .filter(assessmentRecord -> Constants.NCD_LOWERCASE.equals(assessmentRecord.serviceType()))
+                            .toList()
+                    : allNcdTypeHistory;
             for (int i = 0; i < memberNcdHistory.size(); i++) {
                 if (!encounterIdsInRange.contains(memberNcdHistory.get(i).encounterId())) {
                     continue;

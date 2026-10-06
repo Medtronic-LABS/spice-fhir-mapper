@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.labtest.service.impl;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -23,6 +24,7 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Practitioner;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +45,8 @@ import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mockStatic;
@@ -138,6 +142,10 @@ class InvestigationServiceImplTest {
 
     @Mock
     private AdminServiceApiInterface adminServiceApiInterface;
+
+    private final List<DiagnosticReport> fhirDiagnosticReports = new ArrayList<>();
+
+    private final List<Bundle.HTTPVerb> diagnosticReportWrites = new ArrayList<>();
 
     private MockedStatic<UserContextHolder> userContextHolder;
 
@@ -537,6 +545,7 @@ class InvestigationServiceImplTest {
 
         //when
         when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUserWithoutSearchCache(anyString())).thenReturn(new Bundle());
         when(restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?_id=3")).thenReturn(TestDataProvider.getDiagnosticReportBundle());
         when(restApiUtil.postBatchRequest(null, new HttpEntity<>(bundleDto, new HttpHeaders()))).thenReturn(responseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
@@ -625,6 +634,352 @@ class InvestigationServiceImplTest {
         //then
         Map<String, String> response = investigationService.createOrUpdateNcdInvestigation(labTestRequestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void existingInvestigationIsReusedWhenSentBackAtNextFollowUp() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        String lipidsReportId = fhirDiagnosticReports.getFirst().getIdPart();
+        diagnosticReportWrites.clear();
+        clearInvocations(restApiUtil);
+
+        //when
+        submitFollowUp(prescribedAgain(lipidsReportId, "Lipids", "1", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        Assertions.assertEquals(lipidsReportId, fhirDiagnosticReports.getFirst().getIdPart());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUserWithoutSearchCache(contains("status=registered"));
+    }
+
+    @Test
+    void lookupForExistingInvestigationBypassesTheFhirSearchCache() {
+        //given - the plain search stands for a cached result of an earlier identical lookup: it is empty
+        //even though Lipids has been pending since the first follow-up
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        when(restApiUtil.getBatchRequestForCurrentUser(contains("status=registered"))).thenReturn(new Bundle());
+        diagnosticReportWrites.clear();
+
+        //when
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(contains("status=registered"));
+    }
+
+    @Test
+    void lookupForExistingInvestigationBypassesTheFhirSearchCacheOnCommunityPath() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitVisitFollowUp("869748", prescribed("Lipids", "3", "2026-10-01T09:00:00Z"));
+        when(restApiUtil.getBatchRequestForCurrentUser(contains("status=registered"))).thenReturn(new Bundle());
+        diagnosticReportWrites.clear();
+
+        //when
+        submitVisitFollowUp("869800", prescribed("Lipids", "3", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+    }
+
+    @Test
+    void repeatedPrescriptionKeepsOneInvestigationWithFirstDate() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        diagnosticReportWrites.clear();
+
+        //when
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        Assertions.assertEquals(followUpDate("2026-10-01T09:00:00Z"), fhirDiagnosticReports.getFirst().getIssued());
+    }
+
+    @Test
+    void repeatedPrescriptionIsMatchedByNameWhenNoLabTestIdIsSent() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        diagnosticReportWrites.clear();
+
+        //when
+        submitFollowUp(prescribed("lipids", null, "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+    }
+
+    @Test
+    void threeRepeatedPrescriptionsKeepOneInvestigationWithFirstDate() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        String lipidsReportId = fhirDiagnosticReports.getFirst().getIdPart();
+
+        //when
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-03T09:00:00Z"));
+        submitFollowUp(prescribedAgain(lipidsReportId, "Lipids", "1", "2026-10-05T09:00:00Z"));
+
+        //then
+        Assertions.assertEquals(1, fhirDiagnosticReports.size());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        Assertions.assertEquals(followUpDate("2026-10-01T09:00:00Z"), fhirDiagnosticReports.getFirst().getIssued());
+    }
+
+    @Test
+    void differentInvestigationTypesAreKeptIndependently() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+
+        //when
+        submitFollowUp(prescribed("HbA1c", "2", "2026-10-03T09:00:00Z"));
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-05T09:00:00Z"));
+
+        //then
+        Assertions.assertEquals(List.of("Lipids", "HbA1c"), pendingInvestigationNames());
+        Assertions.assertEquals(followUpDate("2026-10-01T09:00:00Z"), fhirDiagnosticReports.get(0).getIssued());
+        Assertions.assertEquals(followUpDate("2026-10-03T09:00:00Z"), fhirDiagnosticReports.get(1).getIssued());
+    }
+
+    @Test
+    void removedInvestigationsDoNotReappearAtNextFollowUp() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"),
+                prescribed("HbA1c", "2", "2026-10-01T09:00:00Z"),
+                prescribed("Investigation C", "3", "2026-10-01T09:00:00Z"));
+        String lipidsReportId = fhirDiagnosticReports.getFirst().getIdPart();
+        removeInvestigation("HbA1c");
+        removeInvestigation("Investigation C");
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        diagnosticReportWrites.clear();
+
+        //when
+        submitFollowUp(prescribedAgain(lipidsReportId, "Lipids", "1", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+    }
+
+    @Test
+    void removedInvestigationCanBePrescribedAgainAsNewInvestigation() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("HbA1c", "2", "2026-10-01T09:00:00Z"));
+        removeInvestigation("HbA1c");
+
+        //when
+        submitFollowUp(prescribed("HbA1c", "2", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertEquals(List.of("HbA1c"), pendingInvestigationNames());
+        Assertions.assertEquals(2, fhirDiagnosticReports.size());
+    }
+
+    @Test
+    void visitFollowUpOnCommunityPathReusesExistingInvestigationWhenIdIsSentBack() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitVisitFollowUp("869748", prescribed("Lipids", "3", "2026-10-01T09:00:00Z"),
+                prescribed("Urine Protein", "13", "2026-10-01T09:00:00Z"));
+        String lipidsReportId = fhirDiagnosticReports.getFirst().getIdPart();
+        removeInvestigation("Urine Protein");
+        diagnosticReportWrites.clear();
+
+        //when
+        submitVisitFollowUp("869800", prescribedAgain(lipidsReportId, "Lipids", "3", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertTrue(diagnosticReportWrites.isEmpty());
+        Assertions.assertEquals(List.of("Lipids"), pendingInvestigationNames());
+        Assertions.assertEquals(followUpDate("2026-10-01T09:00:00Z"), fhirDiagnosticReports.getFirst().getIssued());
+    }
+
+    @Test
+    void visitFollowUpOnCommunityPathKeepsOneInvestigationAcrossRepeatedPrescriptions() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitVisitFollowUp("1", prescribed("Lipids", "3", "2026-10-01T09:00:00Z"));
+
+        //when
+        submitVisitFollowUp("2", prescribed("Lipids", "3", "2026-10-03T09:00:00Z"));
+        submitVisitFollowUp("3", prescribed("Lipids", "3", "2026-10-05T09:00:00Z"),
+                prescribed("HbA1c", "6", "2026-10-05T09:00:00Z"));
+
+        //then
+        Assertions.assertEquals(List.of("Lipids", "HbA1c"), pendingInvestigationNames());
+        Assertions.assertEquals(followUpDate("2026-10-01T09:00:00Z"), fhirDiagnosticReports.get(0).getIssued());
+        Assertions.assertEquals(followUpDate("2026-10-05T09:00:00Z"), fhirDiagnosticReports.get(1).getIssued());
+    }
+
+    @Test
+    void communityRequestWithoutVisitKeepsCreatingInvestigations() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitVisitFollowUp(null, prescribed("Lipids", "3", "2026-10-01T09:00:00Z"));
+
+        //when
+        submitVisitFollowUp(null, prescribed("Lipids", "3", "2026-10-03T09:00:00Z"));
+
+        //then
+        Assertions.assertEquals(2, fhirDiagnosticReports.size());
+    }
+
+    @Test
+    void investigationWithResultStillUpdatesExistingReport() {
+        //given
+        stubFhirStoreForNcdFollowUps();
+        submitFollowUp(prescribed("Lipids", "1", "2026-10-01T09:00:00Z"));
+        String lipidsReportId = fhirDiagnosticReports.getFirst().getIdPart();
+        diagnosticReportWrites.clear();
+        LabTestResultDTO labTestResult = new LabTestResultDTO();
+        labTestResult.setName("TotalCholesterol");
+        labTestResult.setPerformedBy("11");
+        labTestResult.setPerformedName(TestConstants.NAME);
+        labTestResult.setTestedOn(followUpDate("2026-10-03T09:00:00Z"));
+        LabTestDTO withResult = prescribedAgain(lipidsReportId, "Lipids", "1", "2026-10-03T09:00:00Z");
+        withResult.setLabTestResults(List.of(labTestResult));
+
+        //when
+        submitFollowUp(withResult);
+
+        //then
+        Assertions.assertEquals(List.of(Bundle.HTTPVerb.PUT), diagnosticReportWrites);
+        Assertions.assertEquals(DiagnosticReport.DiagnosticReportStatus.FINAL,
+                fhirDiagnosticReports.getFirst().getStatus());
+        Assertions.assertEquals(1, fhirDiagnosticReports.size());
+    }
+
+    /**
+     * Stands in for the FHIR store of one patient across several Nurse Follow-ups: DiagnosticReports written
+     * by {@code createInvestigation} are kept (and given an id), the pending-investigation search returns
+     * the {@code registered} ones, and the id search returns the matching report - the same contract the
+     * real FHIR server provides to {@code createOrUpdateNcdInvestigation}.
+     */
+    private void stubFhirStoreForNcdFollowUps() {
+        fhirDiagnosticReports.clear();
+        diagnosticReportWrites.clear();
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(TestDataProvider.getRelatedPerson());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (!url.startsWith("DiagnosticReport?")) {
+                return memberBundle;
+            }
+            Bundle searchResult = new Bundle();
+            fhirDiagnosticReports.stream()
+                    .filter(report -> url.contains("status=registered")
+                            ? DiagnosticReport.DiagnosticReportStatus.REGISTERED.equals(report.getStatus())
+                            : url.endsWith("_id=" + report.getIdPart()))
+                    .forEach(report -> searchResult.addEntry().setResource(report));
+            return searchResult;
+        });
+        // The pending-investigation lookup must see the live data, so it uses the cache-bypassing search; the
+        // plain search above may be answered from the FHIR server's search cache and is not allowed to be used
+        // for that lookup (see lookupForExistingInvestigationBypassesTheFhirSearchCache).
+        when(restApiUtil.getBatchRequestForCurrentUserWithoutSearchCache(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Bundle searchResult = new Bundle();
+            fhirDiagnosticReports.stream()
+                    .filter(report -> url.contains("status=registered")
+                            && DiagnosticReport.DiagnosticReportStatus.REGISTERED.equals(report.getStatus()))
+                    .forEach(report -> searchResult.addEntry().setResource(report));
+            return searchResult;
+        });
+        when(fhirUtils.getUniqueId()).thenReturn("uuid");
+        doAnswer(invocation -> {
+            Bundle.HTTPVerb verb = invocation.getArgument(2);
+            Resource resource = invocation.getArgument(3);
+            Bundle target = invocation.getArgument(4);
+            if (resource instanceof DiagnosticReport diagnosticReport) {
+                diagnosticReportWrites.add(verb);
+                if (Bundle.HTTPVerb.POST.equals(verb)) {
+                    diagnosticReport.setId(String.valueOf(fhirDiagnosticReports.size() + 1));
+                    fhirDiagnosticReports.add(diagnosticReport);
+                }
+            }
+            target.addEntry().setResource(resource).getRequest().setMethod(verb);
+            return null;
+        }).when(fhirUtils).setBundle(anyString(), anyString(), any(Bundle.HTTPVerb.class), any(Resource.class),
+                any(Bundle.class), any());
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(0);
+            Encounter encounter = invocation.getArgument(1);
+            target.addEntry().setResource(encounter).getRequest().setMethod(Bundle.HTTPVerb.POST);
+            return null;
+        }).when(commonConverter).setEncounterDetailsInBundle(any(), any(), any(), any());
+        when(fhirBundlePoster.post(any(Bundle.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(new HashMap<>());
+    }
+
+    private void submitFollowUp(LabTestDTO... labTests) {
+        LabTestRequestDTO labTestRequest = new LabTestRequestDTO();
+        labTestRequest.setLabTests(List.of(labTests));
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        labTestRequest.setEncounter(encounter);
+        investigationService.createOrUpdateNcdInvestigation(labTestRequest);
+    }
+
+    private void submitVisitFollowUp(String visitId, LabTestDTO... labTests) {
+        LabTestRequestDTO labTestRequest = new LabTestRequestDTO();
+        labTestRequest.setLabTests(List.of(labTests));
+        EncounterDetailsDTO encounter = TestDataProvider.getEncounterDTO();
+        encounter.setVisitId(visitId);
+        encounter.setProvenance(TestDataProvider.getProvenance());
+        labTestRequest.setEncounter(encounter);
+        investigationService.createOrUpdateInvestigation(labTestRequest);
+    }
+
+    private LabTestDTO prescribed(String testName, String labTestId, String followUpDate) {
+        LabTestDTO labTest = new LabTestDTO();
+        labTest.setTestName(testName);
+        labTest.setLabTestId(labTestId);
+        labTest.setRecommendedBy("11");
+        labTest.setRecommendedOn(followUpDate(followUpDate));
+        return labTest;
+    }
+
+    private LabTestDTO prescribedAgain(String reportId, String testName, String labTestId, String followUpDate) {
+        LabTestDTO labTest = prescribed(testName, labTestId, followUpDate);
+        labTest.setId(reportId);
+        return labTest;
+    }
+
+    private static Date followUpDate(String isoDateTime) {
+        return Date.from(Instant.parse(isoDateTime));
+    }
+
+    private List<String> pendingInvestigationNames() {
+        return fhirDiagnosticReports.stream()
+                .filter(report -> DiagnosticReport.DiagnosticReportStatus.REGISTERED.equals(report.getStatus()))
+                .map(report -> report.getCode().getText())
+                .toList();
+    }
+
+    /**
+     * What {@code removeInvestigation} does to the stored report: it is cancelled, not deleted.
+     */
+    private void removeInvestigation(String testName) {
+        fhirDiagnosticReports.stream()
+                .filter(report -> testName.equals(report.getCode().getText()))
+                .forEach(report -> report.setStatus(DiagnosticReport.DiagnosticReportStatus.CANCELLED));
     }
 
     @Test

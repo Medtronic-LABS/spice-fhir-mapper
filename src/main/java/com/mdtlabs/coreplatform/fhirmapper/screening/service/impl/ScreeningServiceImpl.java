@@ -74,7 +74,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
-import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;

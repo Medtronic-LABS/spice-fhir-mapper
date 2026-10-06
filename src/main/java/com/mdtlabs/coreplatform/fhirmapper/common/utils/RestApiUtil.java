@@ -26,6 +26,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -258,6 +259,22 @@ public class RestApiUtil {
     }
 
     /**
+     * <p>
+     * Same as {@link #getBatchRequestForCurrentUser(String)}, but sends {@code Cache-Control: no-cache}
+     * so the FHIR server runs the search against the live data instead of reusing a cached result of an
+     * identical earlier search (HAPI's {@code reuse_cached_search_results_millis}; it does not drop a cached
+     * search when a resource is written). Use it only where a decision is taken from the result - e.g. "does
+     * this already exist" before creating - since a stale result there creates duplicates.
+     * </p>
+     */
+    public Bundle getBatchRequestForCurrentUserWithoutSearchCache(String url) {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        String districtCode = Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
+        String requestUri = StringUtil.concatString(getReadBaseUrl(districtCode), url.trim());
+        return fetchBundle(requestUri, true);
+    }
+
+    /**
      * Fetches the page following {@code currentPage} via its {@code Bundle.link("next")} (the
      * stable, persisted search cursor the FHIR server returns), or {@code null} once there is no
      * further page. Prefer this over recomputing {@code _getpagesoffset} by hand, since a fresh
@@ -441,8 +458,16 @@ public class RestApiUtil {
     }
 
     private Bundle fetchBundle(String requestUri) {
+        return fetchBundle(requestUri, false);
+    }
+
+    private Bundle fetchBundle(String requestUri, boolean bypassSearchCache) {
         log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
-        HttpEntity<?> requestEntity = constructRequestEntityWithoutBundle();
+        HttpHeaders headers = buildHeaders();
+        if (bypassSearchCache) {
+            headers.setCacheControl(CacheControl.noCache().getHeaderValue());
+        }
+        HttpEntity<?> requestEntity = new HttpEntity<>(headers);
         return withFhirClientPermit("getBatchRequest " + requestUri, () -> {
             long startedAt = System.currentTimeMillis();
             try {

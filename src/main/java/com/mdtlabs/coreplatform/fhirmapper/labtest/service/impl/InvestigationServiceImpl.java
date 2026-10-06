@@ -198,7 +198,14 @@ public class InvestigationServiceImpl implements InvestigationService {
             encounterId = labTestRequest.getEncounter().getId();
         }
         Map<String, String> response = new HashMap<>();
+        boolean isNcdMedicalReviewVisit = StringUtils.isNotBlank(labTestRequest.getEncounter().getVisitId());
+        List<DiagnosticReport> pendingInvestigations = isNcdMedicalReviewVisit
+                ? getPendingInvestigations(labTestRequest.getEncounter().getPatientReference(), labTests)
+                : new ArrayList<>();
         for (LabTestDTO labTest : labTests) {
+            if (isNcdMedicalReviewVisit && isExistingInvestigation(labTest, pendingInvestigations)) {
+                continue;
+            }
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
@@ -206,8 +213,11 @@ public class InvestigationServiceImpl implements InvestigationService {
                     : updateInvestigationRequest(labTest, bundle,
                     encounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
-        Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        if (!bundle.getEntry().isEmpty()) {
+            ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
+            fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        }
         return mapResponseDetails(fhirResponse, response, encounterId, labTestRequest.getEncounter().getPatientId());
     }
 
@@ -221,18 +231,7 @@ public class InvestigationServiceImpl implements InvestigationService {
      */
     @Override
     public Map<String, String> createOrUpdateNcdInvestigation(LabTestRequestDTO labTestRequest) {
-        List<LabTestDTO> labTests = Objects.nonNull(labTestRequest.getLabTests()) ?
-                labTestRequest.getLabTests() : new ArrayList<>();
-        if (labTests.isEmpty()) {
-            throw new DataNotAcceptableException(1014);
-        }
-        Set<String> uniqueLabTestNames = new HashSet<>();
-        labTestRequest.getLabTests().stream().forEach(test -> {
-            uniqueLabTestNames.add(test.getTestName());
-        });
-        if (uniqueLabTestNames.size() != labTestRequest.getLabTests().size()) {
-            throw new BadRequestException(1302);
-        }
+        List<LabTestDTO> labTests = validateNcdLabTests(labTestRequest);
         Map<String, String> response = new HashMap<>();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, labTestRequest.getEncounter().getMemberId());
@@ -284,7 +283,12 @@ public class InvestigationServiceImpl implements InvestigationService {
             labTestRequest.getEncounter().setId(fhirUtils.getIdFromReference(resolvedEncounterId));
         }
 
+        List<DiagnosticReport> pendingInvestigations = getPendingInvestigations(
+                labTestRequest.getEncounter().getPatientReference(), labTests);
         for (LabTestDTO labTest : labTests) {
+            if (isExistingInvestigation(labTest, pendingInvestigations)) {
+                continue;
+            }
             labTest.setPatientId(labTestRequest.getEncounter().getPatientReference());
             bundle = Objects.isNull(labTest.getId())
                     ? createInvestigation(labTest, bundle,
@@ -292,10 +296,146 @@ public class InvestigationServiceImpl implements InvestigationService {
                     : updateInvestigationRequest(labTest, bundle,
                     resolvedEncounterId, labTestRequest.getEncounter().getProvenance(), response);
         }
-        ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
-        Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        if (!bundle.getEntry().isEmpty()) {
+            ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
+            fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
+        }
         return mapResponseDetails(fhirResponse, response, labTestRequest.getEncounter().getId(),
                 labTestRequest.getEncounter().getPatientReference());
+    }
+
+    /**
+     * <p>
+     *  Validates that the request carries at least one investigation and that no investigation
+     *  name is repeated.
+     * </p>
+     *
+     * @param labTestRequest investigation details
+     * @return the requested investigations
+     */
+    private List<LabTestDTO> validateNcdLabTests(LabTestRequestDTO labTestRequest) {
+        List<LabTestDTO> labTests = Objects.nonNull(labTestRequest.getLabTests()) ?
+                labTestRequest.getLabTests() : new ArrayList<>();
+        if (labTests.isEmpty()) {
+            throw new DataNotAcceptableException(1014);
+        }
+        Set<String> uniqueLabTestNames = new HashSet<>();
+        labTests.forEach(test -> uniqueLabTestNames.add(test.getTestName()));
+        if (uniqueLabTestNames.size() != labTests.size()) {
+            throw new BadRequestException(1302);
+        }
+        return labTests;
+    }
+
+    /**
+     * <p>
+     *  Loads the patient's investigations that were ordered but not yet resulted
+     *  ({@code registered} DiagnosticReports), so a later Nurse Follow-up that selects the same
+     *  investigation again can reuse the existing one instead of creating another. The search is
+     *  skipped when every requested test already carries an id, and for a patient that is being
+     *  created by this very request (nothing can be pending yet). It bypasses the FHIR server's search
+     *  cache: a cached result of an earlier identical lookup would not contain an investigation saved
+     *  since, and the duplicate would be created again.
+     * </p>
+     *
+     * @param patientReference {@code Patient/<id>} reference of the patient; blank or a bundle-local
+     *                         {@code urn:uuid:} placeholder when the patient is new
+     * @param labTests         investigations requested
+     * @return pending DiagnosticReports of the patient, empty when none or not looked up
+     */
+    private List<DiagnosticReport> getPendingInvestigations(String patientReference, List<LabTestDTO> labTests) {
+        if (StringUtils.isBlank(patientReference) || patientReference.contains(Constants.FHIR_BASE_URL)
+                || labTests.stream().noneMatch(labTest -> Objects.isNull(labTest.getId()))) {
+            return new ArrayList<>();
+        }
+        Bundle pendingBundle = restApiUtil.getBatchRequestForCurrentUserWithoutSearchCache(
+                String.format(Constants.INVESTIGATION_LIST_PARAMS,
+                FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, patientReference, Constants.REGISTERED_STATUS));
+        return pendingBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(DiagnosticReport.class::isInstance)
+                .map(DiagnosticReport.class::cast)
+                .toList();
+    }
+
+    /**
+     * <p>
+     *  Whether the requested investigation already exists for the patient and must be left as is:
+     *  either it is an already saved investigation sent back unchanged, or it is a newly prescribed
+     *  one whose investigation type is already pending.
+     * </p>
+     *
+     * @param labTest               investigation requested
+     * @param pendingInvestigations pending DiagnosticReports of the patient
+     * @return true when no DiagnosticReport is to be created or updated for it
+     */
+    private boolean isExistingInvestigation(LabTestDTO labTest, List<DiagnosticReport> pendingInvestigations) {
+        if (isCarriedOverInvestigation(labTest) || isAlreadyPending(labTest, pendingInvestigations)) {
+            Logger.logInfo(StringUtil.concatString("Investigation ", labTest.getTestName(),
+                    " already exists for the patient; keeping the existing DiagnosticReport"));
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * <p>
+     *  An investigation that was already saved in an earlier visit and is sent back unchanged: it
+     *  carries the id of its DiagnosticReport but no result and no comment. Nothing is to be
+     *  written for it - updating it would re-point the report to the current encounter (losing its
+     *  original ordered date/visit) and mark it final without a result.
+     * </p>
+     *
+     * @param labTest investigation requested
+     * @return true when the investigation only references an existing report
+     */
+    private boolean isCarriedOverInvestigation(LabTestDTO labTest) {
+        return Objects.nonNull(labTest.getId())
+                && (Objects.isNull(labTest.getLabTestResults()) || labTest.getLabTestResults().isEmpty())
+                && Objects.isNull(labTest.getComments());
+    }
+
+    /**
+     * <p>
+     *  A newly prescribed investigation (no id) is the same investigation type as a pending report
+     *  when the lab test ids match, or - for requests that carry no lab test id - when the names
+     *  match ignoring case. The existing report is kept as is, so it also keeps its first
+     *  ordered date ({@code issued}).
+     * </p>
+     *
+     * @param labTest              investigation requested
+     * @param pendingInvestigations pending DiagnosticReports of the patient
+     * @return true when a pending report of the same investigation type already exists
+     */
+    private boolean isAlreadyPending(LabTestDTO labTest, List<DiagnosticReport> pendingInvestigations) {
+        if (Objects.nonNull(labTest.getId())) {
+            return false;
+        }
+        return pendingInvestigations.stream().anyMatch(report -> {
+            String reportLabTestId = getIdentifierValue(report, FhirIdentifierConstants.LAB_TEST_ID_URL);
+            String reportTestName = getIdentifierValue(report, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL);
+            return (StringUtils.isNotBlank(labTest.getLabTestId()) && labTest.getLabTestId().equals(reportLabTestId))
+                    || (StringUtils.isNotBlank(labTest.getTestName())
+                    && labTest.getTestName().equalsIgnoreCase(reportTestName));
+        });
+    }
+
+    /**
+     * <p>
+     *  Reads the value of the identifier with the given system from a DiagnosticReport.
+     * </p>
+     *
+     * @param diagnosticReport report to read
+     * @param system           identifier system url
+     * @return identifier value, {@code null} when the report has no such identifier
+     */
+    private String getIdentifierValue(DiagnosticReport diagnosticReport, String system) {
+        return diagnosticReport.getIdentifier().stream()
+                .filter(identifier -> system.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
     }
 
 

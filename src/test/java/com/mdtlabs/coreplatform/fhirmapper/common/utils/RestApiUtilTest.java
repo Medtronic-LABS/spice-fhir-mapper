@@ -212,6 +212,46 @@ public class RestApiUtilTest {
     }
 
     @Test
+    void getBatchRequestForCurrentUserWithoutSearchCache_sendsNoCacheHeaderAndScopesToDistrict() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("52");
+        UserContextHolder.setUserDto(userDto);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            Bundle response = restApiUtil.getBatchRequestForCurrentUserWithoutSearchCache("DiagnosticReport?status=registered");
+            assertNotNull(response);
+            org.mockito.ArgumentCaptor<HttpEntity> entityCaptor = org.mockito.ArgumentCaptor.forClass(HttpEntity.class);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/DiagnosticReport?status=registered"),
+                    any(HttpMethod.class), entityCaptor.capture(), any(Class.class));
+            org.junit.jupiter.api.Assertions.assertEquals("no-cache",
+                    entityCaptor.getValue().getHeaders().getCacheControl());
+        }
+    }
+
+    @Test
+    void getBatchRequestForCurrentUser_doesNotSendNoCacheHeader() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            restApiUtil.getBatchRequestForCurrentUser("DiagnosticReport?status=registered");
+            org.mockito.ArgumentCaptor<HttpEntity> entityCaptor = org.mockito.ArgumentCaptor.forClass(HttpEntity.class);
+            org.mockito.Mockito.verify(restTemplate).exchange(any(String.class), any(HttpMethod.class),
+                    entityCaptor.capture(), any(Class.class));
+            org.junit.jupiter.api.Assertions.assertNull(entityCaptor.getValue().getHeaders().getCacheControl());
+        }
+    }
+
+    @Test
     void getBatchRequestForCurrentUser_noUserContext_fallsBackToAllPartitions() {
         ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
         ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);

@@ -350,7 +350,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         }
         String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, fullUrl);
         setPatientId(householdMemberDTO);
-        RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson());
+        RelatedPerson relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, new RelatedPerson(), fullUrl);
         fhirUtils.setBundle(url,
                 fullUrl,
                 Bundle.HTTPVerb.POST,
@@ -373,7 +373,7 @@ public class HouseholdServiceImpl implements HouseholdService {
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-            relatedPerson =fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
+            relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson, fullUrl);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, householdMemberDTO.getId());
             fhirUtils.setBundle(url,
@@ -490,14 +490,16 @@ public class HouseholdServiceImpl implements HouseholdService {
         buildFullUrlsAndGuardianRefMap(members, fullUrls, guardianRefMap);
         for (int i = 0; i < members.size(); i++) {
             HouseholdMemberDTO member = members.get(i);
-            resolveGuardianFhirId(member, guardianRefMap);
+            resolveGuardianFhirId(member, guardianRefMap, fullUrls.get(i));
             String url = getOrCreateMemberUrl(member, bundle, fullUrls, i, householdIdForMembers);
             fhirMapper.setGroupCharacteristicComponent(groupCharacteristic, url, member);
         }
     }
 
     /**
-     * Fills fullUrls and guardianRefMap for each member (by id, referenceId, and 1-based index).
+     * Fills fullUrls and guardianRefMap (keyed by id and referenceId). List position is not a key:
+     * no client sends a position as guardianId, and a position match can attach the child to the
+     * wrong member when the real guardian is not in this payload (UHIS-2725).
      */
     private void buildFullUrlsAndGuardianRefMap(List<HouseholdMemberDTO> members, List<String> fullUrls,
                                                 Map<String, String> guardianRefMap) {
@@ -518,37 +520,55 @@ public class HouseholdServiceImpl implements HouseholdService {
             if (StringUtils.isNotBlank(m.getReferenceId())) {
                 guardianRefMap.put(m.getReferenceId(), fullUrl);
             }
-            guardianRefMap.put(String.valueOf(i + 1), fullUrl);
         }
     }
 
     /**
-     * Resolves a member's guardian to guardianFhirId using guardianRefMap when it has no
-     * guardianFhirId yet. Two namespaces are supported so the same resolver serves both flows:
+     * Resolves a member's guardian to guardianFhirId when it has no guardianFhirId yet. Two namespaces
+     * are supported so the same resolver serves both flows:
      * <ul>
-     *   <li>In-app: {@code guardianId} (the numeric local PK) matched against the map.</li>
+     *   <li>In-app: {@code guardianId} matched against id/referenceId keys only. If it does not match
+     *       a member in this payload, guardianFhirId is left unset and a warning is logged. List
+     *       position is not used.</li>
      *   <li>Data migration: {@code guardianReferenceId} (the guardian member's baseEntityId,
      *       a UUID) matched against the map — members migrated keep referenceId == baseEntityId.</li>
      * </ul>
-     * A guardian reference equal to the member's own referenceId is ignored to preserve the
-     * UHIS-1011 invariant that a member never self-references as its own guardian.
+     * Any candidate whose full URL equals {@code ownFullUrl} is discarded (and the next lookup is tried),
+     * so a member never self-references as its own guardian (UHIS-1011, UHIS-2725). This also covers a
+     * guardianReferenceId equal to the member's own referenceId.
      */
-    private void resolveGuardianFhirId(HouseholdMemberDTO member, Map<String, String> guardianRefMap) {
+    private void resolveGuardianFhirId(HouseholdMemberDTO member, Map<String, String> guardianRefMap,
+                                       String ownFullUrl) {
         if (StringUtils.isNotBlank(member.getGuardianFhirId())) {
             return;
         }
         String resolved = null;
+        String guardianKey = null;
+        boolean guardianIdMissed = false;
         if (member.getGuardianId() != null) {
-            resolved = guardianRefMap.get(String.valueOf(member.getGuardianId()));
+            guardianKey = String.valueOf(member.getGuardianId());
+            resolved = guardianRefMap.get(guardianKey);
+            guardianIdMissed = resolved == null;
+            resolved = rejectSelfReference(resolved, ownFullUrl, member);
         }
-        if (resolved == null
-                && StringUtils.isNotBlank(member.getGuardianReferenceId())
-                && !member.getGuardianReferenceId().equals(member.getReferenceId())) {
-            resolved = guardianRefMap.get(member.getGuardianReferenceId());
+        if (resolved == null && StringUtils.isNotBlank(member.getGuardianReferenceId())) {
+            resolved = rejectSelfReference(guardianRefMap.get(member.getGuardianReferenceId()), ownFullUrl, member);
         }
         if (resolved != null) {
             member.setGuardianFhirId(resolved);
+        } else if (guardianIdMissed) {
+            LOGGER.warn("guardianId={} for member referenceId={} did not match any member id or referenceId; leaving guardian unset",
+                    guardianKey, member.getReferenceId());
         }
+    }
+
+    private String rejectSelfReference(String resolved, String ownFullUrl, HouseholdMemberDTO member) {
+        if (resolved != null && resolved.equals(ownFullUrl)) {
+            LOGGER.warn("Ignoring self-referencing guardian for member referenceId={}, guardianId={}, guardianReferenceId={}",
+                    member.getReferenceId(), member.getGuardianId(), member.getGuardianReferenceId());
+            return null;
+        }
+        return resolved;
     }
 
     /**
@@ -619,7 +639,8 @@ public class HouseholdServiceImpl implements HouseholdService {
                 fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
-            fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson);
+            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
+            fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson, fullUrl);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, householdMemberDTO.getId());
             //need to be removed in future
@@ -632,7 +653,6 @@ public class HouseholdServiceImpl implements HouseholdService {
             }
             //need to be removed in future
             updatePatient(householdMemberDTO.getPatientId(), householdMemberDTO, bundle);
-            String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
             fhirUtils.setBundle(url,
                     fullUrl,
                     Bundle.HTTPVerb.PUT,

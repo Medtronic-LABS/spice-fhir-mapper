@@ -201,6 +201,14 @@ public class FhirMapper {
      * @return RelatedPerson FHIR group object
      */
     public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson) {
+        return setRelatedPerson(member, relatedPerson, null);
+    }
+
+    /**
+     * Maps a household member onto a RelatedPerson. {@code ownFullUrl} is the bundle fullUrl of this
+     * member, used to drop a guardian reference that points at the member itself (UHIS-2725).
+     */
+    public RelatedPerson setRelatedPerson(HouseholdMemberDTO member, RelatedPerson relatedPerson, String ownFullUrl) {
 
         if (Objects.nonNull(member.getName())) {
             HumanName name = new HumanName();
@@ -220,6 +228,38 @@ public class FhirMapper {
         relatedPerson.setBirthDate(!Objects.isNull(member.getDateOfBirth())
                 ? member.getDateOfBirth() : relatedPerson.getBirthDate());
 
+        applyPhoneContact(relatedPerson, member);
+        applyMemberLifecycleIdentifiers(relatedPerson, member);
+        applyCommunityMemberIdentifiers(relatedPerson, member);
+
+        if (!Objects.isNull(member.getDeceasedReason())) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
+                    .setValue(member.getDeceasedReason());
+        }
+
+        if (Objects.nonNull(member.getHouseholdId()) && (relatedPerson.getIdentifier().stream().noneMatch(i -> i.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)))) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
+                    .setValue(member.getHouseholdId());
+        }
+
+        applyRelationship(relatedPerson, member);
+
+        if (!Objects.isNull(member.getSubVillage())) {
+            relatedPerson.setAddress(List.of(new Address().setCity(member.getSubVillage())));
+        }
+
+        setOrAddExtension(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL, member.getMaritalStatus());
+        setOrAddExtension(relatedPerson, FhirIdentifierConstants.DISABILITY_EXTENSION_URL, member.getDisability());
+
+        applyGuardian(relatedPerson, member, ownFullUrl);
+
+        RelatedPersonIdentifiers.applySharedCrossPathIdentifiers(relatedPerson, member);
+
+        setGeoLocation(member, relatedPerson);
+        return relatedPerson;
+    }
+
+    private void applyPhoneContact(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
         ContactPoint.ContactPointUse contactPointUse = StringUtils.isNotBlank(member.getPhoneNumberCategory())
                 ? getContactPointUse(member.getPhoneNumberCategory())
                 : ContactPoint.ContactPointUse.MOBILE;
@@ -236,53 +276,34 @@ public class FhirMapper {
             relatedPerson.getTelecom().getFirst().setValue(member.getPhoneNumber());
             relatedPerson.getTelecom().getFirst().setUse(contactPointUse);
         }
+    }
 
-        applyMemberLifecycleIdentifiers(relatedPerson, member);
-        applyCommunityMemberIdentifiers(relatedPerson, member);
-
-        if (!Objects.isNull(member.getDeceasedReason())) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.DECEASED_REASON_URL)
-                    .setValue(member.getDeceasedReason());
+    private void applyRelationship(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        if (StringUtils.isBlank(member.getRelationship())) {
+            return;
         }
-
-        if (Objects.nonNull(member.getHouseholdId()) && (relatedPerson.getIdentifier().stream().noneMatch(i -> i.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)))) {
-            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)
-                    .setValue(member.getHouseholdId());
+        CodeableConcept codeableConceptRelation = new CodeableConcept();
+        Coding codingRelation = new Coding();
+        codingRelation.setSystem(Constants.FHIR_CODE_SYSTEM_V3_ROLE_CODE);
+        codingRelation.setCode(member.getRelationship());
+        codeableConceptRelation.addCoding(codingRelation);
+        codeableConceptRelation.setText(member.getRelationship());
+        if (relatedPerson.getRelationship().isEmpty()) {
+            relatedPerson.addRelationship(codeableConceptRelation);
+        } else {
+            relatedPerson.setRelationship(List.of(codeableConceptRelation));
         }
+    }
 
-        if (StringUtils.isNotBlank(member.getRelationship())) {
-            CodeableConcept codeableConceptRelation = new CodeableConcept();
-            Coding codingRelation = new Coding();
-            codingRelation.setSystem(Constants.FHIR_CODE_SYSTEM_V3_ROLE_CODE);
-            codingRelation.setCode(member.getRelationship());
-            codeableConceptRelation.addCoding(codingRelation);
-            codeableConceptRelation.setText(member.getRelationship());
-            if (relatedPerson.getRelationship().isEmpty()) {
-                relatedPerson.addRelationship(codeableConceptRelation);
-            } else {
-                relatedPerson.setRelationship(List.of(codeableConceptRelation));
-            }
+    private void applyGuardian(RelatedPerson relatedPerson, HouseholdMemberDTO member, String ownFullUrl) {
+        if (StringUtils.isBlank(member.getGuardianFhirId())) {
+            return;
         }
-
-        if (!Objects.isNull(member.getSubVillage())) {
-            relatedPerson.setAddress(List.of(new Address().setCity(member.getSubVillage())));
+        String ref = member.getGuardianFhirId();
+        if (!ref.contains("/") && !ref.startsWith("urn:")) {
+            ref = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, ref);
         }
-
-        setOrAddExtension(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_EXTENSION_URL, member.getMaritalStatus());
-        setOrAddExtension(relatedPerson, FhirIdentifierConstants.DISABILITY_EXTENSION_URL, member.getDisability());
-
-        if (StringUtils.isNotBlank(member.getGuardianFhirId())) {
-            String ref = member.getGuardianFhirId();
-            if (!ref.contains("/") && !ref.startsWith("urn:")) {
-                ref = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, ref);
-            }
-            setOrAddGuardianExtension(relatedPerson, ref);
-        }
-
-        RelatedPersonIdentifiers.applySharedCrossPathIdentifiers(relatedPerson, member);
-
-        setGeoLocation(member, relatedPerson);
-        return relatedPerson;
+        setOrAddGuardianExtension(relatedPerson, ref, ownFullUrl);
     }
 
     private void applyMemberLifecycleIdentifiers(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
@@ -333,9 +354,16 @@ public class FhirMapper {
 
     /**
      * Sets or adds the guardian extension (valueReference to RelatedPerson) on a RelatedPerson (child).
+     * Skips the write when the guardian is this same person, so a device-supplied guardianFhirId
+     * cannot create the self-reference that makes HAPI recurse (UHIS-2725).
      */
-    private void setOrAddGuardianExtension(RelatedPerson relatedPerson, String guardianReference) {
+    private void setOrAddGuardianExtension(RelatedPerson relatedPerson, String guardianReference, String ownFullUrl) {
         if (StringUtils.isBlank(guardianReference)) {
+            return;
+        }
+        if (isSelfGuardianReference(relatedPerson, guardianReference, ownFullUrl)) {
+            Logger.logWarn("Skipping self-referencing guardian extension for relatedPersonId="
+                    + relatedPerson.getIdPart() + ", guardianReference=" + guardianReference);
             return;
         }
         boolean found = false;
@@ -349,6 +377,40 @@ public class FhirMapper {
         if (!found) {
             relatedPerson.addExtension().setUrl(FhirIdentifierConstants.GUARDIAN_EXTENSION_URL).setValue(new Reference(guardianReference));
         }
+    }
+
+    private boolean isSelfGuardianReference(RelatedPerson relatedPerson, String guardianReference, String ownFullUrl) {
+        if (sameReference(guardianReference, ownFullUrl)) {
+            return true;
+        }
+        if (!relatedPerson.hasId() || StringUtils.isBlank(relatedPerson.getIdPart())) {
+            return false;
+        }
+        String idPart = relatedPerson.getIdPart();
+        return sameReference(guardianReference, idPart)
+                || sameReference(guardianReference, relatedPerson.getId())
+                || sameReference(guardianReference, StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, idPart))
+                || sameReference(guardianReference, StringUtil.concatString(Constants.FHIR_BASE_URL, idPart));
+    }
+
+    private boolean sameReference(String left, String right) {
+        if (StringUtils.isBlank(left) || StringUtils.isBlank(right)) {
+            return false;
+        }
+        return left.equals(right) || referenceKey(left).equals(referenceKey(right));
+    }
+
+    private String referenceKey(String reference) {
+        String value = reference;
+        if (value.startsWith(Constants.FHIR_BASE_URL)) {
+            value = value.substring(Constants.FHIR_BASE_URL.length());
+        }
+        int slash = value.lastIndexOf(Constants.FORWARD_SLASH);
+        if (slash >= 0 && slash < value.length() - 1) {
+            value = value.substring(slash + 1);
+        }
+        return value;
     }
 
     /**

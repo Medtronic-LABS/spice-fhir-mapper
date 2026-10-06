@@ -44,6 +44,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -68,6 +69,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberFhirLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RequestDTO;
@@ -274,7 +276,7 @@ public class HouseholdServiceImplTest {
                 householdDTO.getProvenance());
         when(fhirMapper.setDeviceEntity(householdDTO, new Device())).thenReturn(device);
         doNothing().when(fhirUtils).setBundle("", "", Bundle.HTTPVerb.POST, device, bundle, householdDTO.getProvenance());
-        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        when(fhirMapper.setRelatedPerson(any(), any(), any())).thenReturn(relatedPerson);
         doNothing().when(fhirMapper).setGroupCharacteristicComponent(any(), any(), any());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers))).thenReturn(responseEntity);
@@ -448,7 +450,7 @@ public class HouseholdServiceImplTest {
         when(fhirUtils.getFhirIdsFromResponse(fhirResponse)).thenReturn(new HashMap<>());
         when(restApiUtil.getBatchRequestForCurrentUser("Group?_id=3&_count=1")).thenReturn(groupBundle);
         when(restApiUtil.getBatchRequest(eq("Group?_id=3&_count=1"), any())).thenReturn(groupBundle);
-        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        when(fhirMapper.setRelatedPerson(any(), any(), any())).thenReturn(relatedPerson);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
         when(adminServiceApiInterface.getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class))).thenReturn(1l);
         when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(healthFacilityRequestDTO);
@@ -642,7 +644,7 @@ public class HouseholdServiceImplTest {
         when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_HOUSEHOLD_PARAMS, String.join(Constants.COMMA, householdIds), householdIds.size())), any())).thenReturn(groupBundle);
         when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size()))).thenReturn(bundle);
         when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(bundle);
-        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        when(fhirMapper.setRelatedPerson(any(), any(), any())).thenReturn(relatedPerson);
 
         bundle.setTotal(0);
         when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_PATIENT_BY_ID, FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId()))).thenReturn(bundle);
@@ -707,7 +709,7 @@ public class HouseholdServiceImplTest {
         when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_PATIENT_BY_ID,
                 FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())), any()))
                 .thenReturn(patientBundle);
-        when(fhirMapper.setRelatedPerson(any(), any())).thenReturn(relatedPerson);
+        when(fhirMapper.setRelatedPerson(any(), any(), any())).thenReturn(relatedPerson);
         when(restApiUtil.constructRequestEntity(any(Bundle.class)))
                 .thenReturn(new HttpEntity<>(bundleDto, headers));
         when(restApiUtil.postBatchRequest("fhirServerUrl", new HttpEntity<>(bundleDto, headers)))
@@ -1475,7 +1477,7 @@ public class HouseholdServiceImplTest {
         Map<String, String> guardianRefMap = new HashMap<>();
         guardianRefMap.put("uuid-member-A", "urn:uuid:relatedperson-A");
 
-        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap);
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap, "urn:uuid:relatedperson-A");
 
         Assertions.assertNull(member.getGuardianFhirId(),
                 "Unresolvable guardianId must not fall back to the member's own URL");
@@ -1498,7 +1500,7 @@ public class HouseholdServiceImplTest {
         guardianRefMap.put("uuid-child", "urn:uuid:relatedperson-child");
         guardianRefMap.put("42", "urn:uuid:relatedperson-mother");
 
-        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap, "urn:uuid:relatedperson-child");
 
         Assertions.assertEquals("urn:uuid:relatedperson-mother", child.getGuardianFhirId(),
                 "Resolvable guardianId must set guardianFhirId to the resolved member's URL");
@@ -1520,7 +1522,7 @@ public class HouseholdServiceImplTest {
         guardianRefMap.put("uuid-child-01313053880", "urn:uuid:relatedperson-child");
         guardianRefMap.put("uuid-mother-01313053880", "urn:uuid:relatedperson-mother");
 
-        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap, "urn:uuid:relatedperson-child");
 
         Assertions.assertEquals("urn:uuid:relatedperson-mother", child.getGuardianFhirId(),
                 "guardianReferenceId (UUID) must resolve to the mother's URL");
@@ -1539,7 +1541,7 @@ public class HouseholdServiceImplTest {
         Map<String, String> guardianRefMap = new HashMap<>();
         guardianRefMap.put("uuid-member-self", "urn:uuid:relatedperson-self");
 
-        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap);
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", member, guardianRefMap, "urn:uuid:relatedperson-self");
 
         Assertions.assertNull(member.getGuardianFhirId(),
                 "guardianReferenceId equal to own referenceId must not self-reference");
@@ -1558,7 +1560,7 @@ public class HouseholdServiceImplTest {
         Map<String, String> guardianRefMap = new HashMap<>();
         guardianRefMap.put("uuid-child", "urn:uuid:relatedperson-child");
 
-        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap);
+        ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId", child, guardianRefMap, "urn:uuid:relatedperson-child");
 
         Assertions.assertNull(child.getGuardianFhirId(),
                 "Unresolvable guardianReferenceId must leave guardianFhirId unset");
@@ -1842,5 +1844,222 @@ public class HouseholdServiceImplTest {
                 .setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)
                 .setValue(nationalId);
         return relatedPerson;
+    }
+
+    private HouseholdMemberDTO memberWithRef(String referenceId, Long guardianId) {
+        HouseholdMemberDTO m = new HouseholdMemberDTO();
+        m.setReferenceId(referenceId);
+        m.setGuardianId(guardianId);
+        return m;
+    }
+
+    private List<String> resolveAll(List<HouseholdMemberDTO> members) {
+        org.mockito.Mockito.when(fhirUtils.getUniqueId()).thenReturn("u1", "u2", "u3");
+        List<String> fullUrls = new ArrayList<>();
+        Map<String, String> map = new HashMap<>();
+        ReflectionTestUtils.invokeMethod(householdService, "buildFullUrlsAndGuardianRefMap", members, fullUrls, map);
+        for (int i = 0; i < members.size(); i++) {
+            ReflectionTestUtils.invokeMethod(householdService, "resolveGuardianFhirId",
+                    members.get(i), map, fullUrls.get(i));
+        }
+        return fullUrls;
+    }
+
+    /** UHIS-2725: referenceIds 3,4,5 with child guardianId=3 must resolve to the head, not the child. */
+    @Test
+    void resolveGuardian_positionKeyDoesNotOverwriteReferenceId_childGuardianIsHead() {
+        HouseholdMemberDTO head = memberWithRef("3", null);
+        HouseholdMemberDTO wife = memberWithRef("4", null);
+        HouseholdMemberDTO child = memberWithRef("5", 3L);
+        List<String> urls = resolveAll(List.of(head, wife, child));
+
+        Assertions.assertEquals(urls.get(0), child.getGuardianFhirId(), "guardian must be head (first member)");
+        Assertions.assertNotEquals(urls.get(2), child.getGuardianFhirId());
+    }
+
+    /** UHIS-2725: collision hitting a different member must not silently pick the wrong guardian. */
+    @Test
+    void resolveGuardian_positionCollisionWithOtherMember_resolvesByReferenceId() {
+        HouseholdMemberDTO head = memberWithRef("2", null);
+        HouseholdMemberDTO wife = memberWithRef("7", null);
+        HouseholdMemberDTO child = memberWithRef("8", 2L);
+        List<String> urls = resolveAll(List.of(head, wife, child));
+
+        Assertions.assertEquals(urls.get(0), child.getGuardianFhirId(), "referenceId 2 is the head, not position 2 (wife)");
+        Assertions.assertNotEquals(urls.get(1), child.getGuardianFhirId());
+    }
+
+    /** Self-reference guard also covers guardianId. */
+    @Test
+    void resolveGuardian_guardianIdPointsToSelf_leavesNull() {
+        HouseholdMemberDTO only = memberWithRef("5", 5L);
+        resolveAll(List.of(only));
+
+        Assertions.assertNull(only.getGuardianFhirId());
+    }
+
+    /** guardianId that matches no id or referenceId must stay unset, not pick a list position. */
+    @Test
+    void resolveGuardian_noIdMatch_leavesGuardianUnset() {
+        HouseholdMemberDTO a = memberWithRef("10", null);
+        HouseholdMemberDTO b = memberWithRef("11", null);
+        HouseholdMemberDTO child = memberWithRef("12", 1L);
+        resolveAll(List.of(a, b, child));
+
+        Assertions.assertNull(child.getGuardianFhirId());
+    }
+
+    /** guardianId matches the member's referenceId, not that member's place in the list. */
+    @Test
+    void resolveGuardian_referenceIdBeatsPosition() {
+        HouseholdMemberDTO a = memberWithRef("2", null);
+        HouseholdMemberDTO b = memberWithRef("3", null);
+        HouseholdMemberDTO child = memberWithRef("4", 2L);
+        List<String> urls = resolveAll(List.of(a, b, child));
+
+        Assertions.assertEquals(urls.get(0), child.getGuardianFhirId());
+    }
+
+    /** A self-hit on guardianId must fall through to a valid guardianReferenceId. */
+    @Test
+    void resolveGuardian_guardianIdSelf_fallsThroughToGuardianReferenceId() {
+        HouseholdMemberDTO mother = memberWithRef("uuid-mother", null);
+        HouseholdMemberDTO child = memberWithRef("5", 5L);
+        child.setGuardianReferenceId("uuid-mother");
+        List<String> urls = resolveAll(List.of(mother, child));
+
+        Assertions.assertEquals(urls.get(0), child.getGuardianFhirId());
+        Assertions.assertNotEquals(urls.get(1), child.getGuardianFhirId());
+    }
+
+    /**
+     * UHIS-2725: referenceIds 3, 4, 5 and child guardianId 3 must put the head's fullUrl
+     * on the child's guardian extension, and no member may point at itself.
+     */
+    @Test
+    void createHouseholdMembers_uhis2725_childGuardianExtensionPointsAtHead() {
+        when(fhirUtils.getUniqueId()).thenReturn("head", "wife", "child");
+        HouseholdMemberDTO head = bundleMember("head", "3", null);
+        HouseholdMemberDTO wife = bundleMember("wife", "4", null);
+        HouseholdMemberDTO child = bundleMember("child", "5", 3L);
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(head, wife, child));
+
+        String headFullUrl = fullUrlOf(bundle, "head");
+        RelatedPerson childPerson = relatedPersonNamed(bundle, "child");
+        Assertions.assertEquals(headFullUrl, guardianReferenceOf(childPerson));
+        assertNoSelfGuardian(bundle);
+    }
+
+    /** A device-supplied guardianFhirId that is the member's own fullUrl must not be written. */
+    @Test
+    void createHouseholdMembers_deviceSuppliedSelfGuardian_isNotWritten() {
+        when(fhirUtils.getUniqueId()).thenReturn("only");
+        HouseholdMemberDTO member = bundleMember("only", "9", null);
+        member.setGuardianFhirId(Constants.FHIR_BASE_URL + "member" + "only");
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(member));
+
+        Assertions.assertNull(guardianReferenceOf(relatedPersonNamed(bundle, "only")));
+    }
+
+    private Bundle mapMembersThroughRealMapper(List<HouseholdMemberDTO> members) {
+        FhirMapper realMapper = new FhirMapper();
+        ReflectionTestUtils.setField(realMapper, "fhirUtils", fhirUtils);
+        ReflectionTestUtils.setField(householdService, "fhirMapper", realMapper);
+        try {
+            doAnswer(invocation -> {
+                Bundle target = invocation.getArgument(4);
+                target.addEntry()
+                        .setFullUrl(invocation.getArgument(1))
+                        .setResource(invocation.getArgument(3))
+                        .getRequest()
+                        .setMethod(invocation.getArgument(2))
+                        .setUrl(invocation.getArgument(0));
+                return null;
+            }).when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(Bundle.class), any());
+
+            HealthFacilityRequestDTO facility = new HealthFacilityRequestDTO();
+            Chiefdom chiefdom = new Chiefdom();
+            chiefdom.setCode("1");
+            facility.setChiefdom(chiefdom);
+            when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(facility);
+            when(adminServiceApiInterface.getMemberSequenceByVillageId(any(), any(), any())).thenReturn(1L);
+            when(adminServiceApiInterface.getVillageDetailsByVillageId(any(), any(), any()))
+                    .thenReturn(TestDataProvider.getVillageDTO());
+
+            TestDataProvider.init();
+            TestDataProvider.getStaticMock();
+
+            HouseholdDTO household = new HouseholdDTO();
+            household.setHouseholdMembers(members);
+            Bundle bundle = new Bundle();
+            ReflectionTestUtils.invokeMethod(householdService, "processHouseholdMembersWithGuardianResolution",
+                    household, bundle, new ArrayList<Group.GroupCharacteristicComponent>(), null);
+            return bundle;
+        } finally {
+            ReflectionTestUtils.setField(householdService, "fhirMapper", fhirMapper);
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    private HouseholdMemberDTO bundleMember(String name, String referenceId, Long guardianId) {
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setName(name);
+        member.setGender("male");
+        member.setPhoneNumber("000");
+        member.setReferenceId(referenceId);
+        member.setGuardianId(guardianId);
+        member.setVillageId(1L);
+        member.setLatitude(1.0);
+        member.setLongitude(1.0);
+        ProvenanceDTO provenance = TestDataProvider.getProvenance();
+        provenance.setSpiceUserId(1L);
+        member.setProvenance(provenance);
+        return member;
+    }
+
+    private RelatedPerson relatedPersonNamed(Bundle bundle, String name) {
+        return bundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(RelatedPerson.class::isInstance)
+                .map(RelatedPerson.class::cast)
+                .filter(person -> name.equals(person.getNameFirstRep().getText()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private String fullUrlOf(Bundle bundle, String name) {
+        return bundle.getEntry().stream()
+                .filter(entry -> entry.getResource() instanceof RelatedPerson person
+                        && name.equals(person.getNameFirstRep().getText()))
+                .map(Bundle.BundleEntryComponent::getFullUrl)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private String guardianReferenceOf(RelatedPerson person) {
+        return person.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GUARDIAN_EXTENSION_URL.equals(ext.getUrl()))
+                .map(ext -> ((Reference) ext.getValue()).getReference())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void assertNoSelfGuardian(Bundle bundle) {
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (!(entry.getResource() instanceof RelatedPerson person)) {
+                continue;
+            }
+            String guardian = guardianReferenceOf(person);
+            if (guardian == null) {
+                continue;
+            }
+            Assertions.assertNotEquals(entry.getFullUrl(), guardian);
+            if (person.hasId()) {
+                Assertions.assertNotEquals(person.getIdPart(), guardian);
+                Assertions.assertNotEquals(Constants.FHIR_BASE_URL + person.getIdPart(), guardian);
+            }
+        }
     }
 }

@@ -130,6 +130,55 @@ class FhirMapperTest {
     }
 
     @Test
+    void setRelatedPerson_otherGuardian_writesGuardianExtension() {
+        HouseholdMemberDTO member = memberWithLocation();
+        member.setGuardianFhirId("mother-fhir-id");
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId("child-fhir-id");
+
+        RelatedPerson result = underTest.setRelatedPerson(member, relatedPerson);
+
+        Assertions.assertEquals("RelatedPerson/mother-fhir-id", guardianReference(result));
+    }
+
+    @Test
+    void setRelatedPerson_guardianFhirIdEqualsOwnId_skipsExtension() {
+        HouseholdMemberDTO member = memberWithLocation();
+        member.setGuardianFhirId("child-fhir-id");
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId("child-fhir-id");
+
+        RelatedPerson result = underTest.setRelatedPerson(member, relatedPerson);
+
+        Assertions.assertNull(guardianReference(result));
+    }
+
+    @Test
+    void setRelatedPerson_guardianFullUrlEqualsOwnFullUrl_skipsExtension() {
+        HouseholdMemberDTO member = memberWithLocation();
+        member.setGuardianFhirId("urn:uuid:memberchild");
+
+        RelatedPerson result = underTest.setRelatedPerson(member, new RelatedPerson(), "urn:uuid:memberchild");
+
+        Assertions.assertNull(guardianReference(result));
+    }
+
+    private HouseholdMemberDTO memberWithLocation() {
+        HouseholdMemberDTO member = TestDataProvider.getHouseHoldMember();
+        member.setLatitude(TestConstants.ONE_DOUBLE);
+        member.setLongitude(TestConstants.ONE_DOUBLE);
+        return member;
+    }
+
+    private String guardianReference(RelatedPerson relatedPerson) {
+        return relatedPerson.getExtension().stream()
+                .filter(ext -> FhirIdentifierConstants.GUARDIAN_EXTENSION_URL.equals(ext.getUrl()))
+                .map(ext -> ((Reference) ext.getValue()).getReference())
+                .findFirst()
+                .orElse(null);
+    }
+
+    @Test
     void setGroupCharacteristicComponent() {
         HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
         List<Group.GroupCharacteristicComponent> groupCharacteristicComponents = new ArrayList<>();

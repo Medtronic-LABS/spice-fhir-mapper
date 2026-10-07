@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +9,10 @@ import java.util.Map;
 import ca.uhn.fhir.context.FhirContext;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Extension;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Provenance;
 import org.hl7.fhir.r4.model.Meta;
 import org.junit.jupiter.api.Assertions;
@@ -22,6 +26,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
@@ -357,6 +362,31 @@ class FhirUtilsTest {
         Assertions.assertTrue(FhirUtils.hasEarlierVersions(null));
         Assertions.assertTrue(FhirUtils.hasEarlierVersions(new Encounter()));
         Assertions.assertTrue(FhirUtils.hasEarlierVersions(encounterWithVersion("not-a-number")));
+    }
+
+    @Test
+    void markLastServiceDateAddsExtensionWhenMissing() {
+        Patient patient = new Patient();
+
+        fhirUtils.markLastServiceDate(patient);
+
+        List<Extension> extensions = patient.getExtensionsByUrl(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE);
+        Assertions.assertEquals(1, extensions.size());
+        Assertions.assertInstanceOf(DateTimeType.class, extensions.getFirst().getValue());
+    }
+
+    @Test
+    void markLastServiceDateUpdatesExistingExtensionWithoutAddingAnother() {
+        Patient patient = new Patient();
+        DateTimeType original = new DateTimeType(new Date(0));
+        patient.addExtension(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE, original);
+
+        fhirUtils.markLastServiceDate(patient);
+
+        List<Extension> extensions = patient.getExtensionsByUrl(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE);
+        Assertions.assertEquals(1, extensions.size());
+        Date updated = ((DateTimeType) extensions.getFirst().getValue()).getValue();
+        Assertions.assertTrue(updated.after(original.getValue()));
     }
 
     private Encounter encounterWithVersion(String versionId) {

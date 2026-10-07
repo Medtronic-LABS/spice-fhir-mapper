@@ -12,6 +12,8 @@ import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
+import org.hl7.fhir.r4.model.Patient;
+import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,8 @@ import org.springframework.http.ResponseEntity;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
@@ -153,6 +157,107 @@ class PatientVisitServiceImplTest {
         String encounterLookupUrl = urlCaptor.getAllValues().getFirst();
         assertTrue(encounterLookupUrl.contains("date=ge" + expectedStart));
         assertTrue(encounterLookupUrl.contains("date=le" + expectedEnd));
+    }
+
+    @Test
+    void createPatientVisitPutsPatientWhenPatientExists() {
+        PatientVisitDTO patientVisit = visitForNewEncounter("patient-1");
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        Bundle patientBundle = new Bundle();
+        patientBundle.addEntry().setResource(patient);
+        stubNewVisitLookups(patientBundle);
+        stubVisitPost();
+
+        patientVisitService.createPatientVisit(patientVisit);
+
+        Bundle posted = postedBundle();
+        Assertions.assertEquals(1, patientPutCount(posted, "Patient/patient-1"));
+        verify(fhirUtils).markLastServiceDate(patient);
+    }
+
+    @Test
+    void createPatientVisitSkipsPatientPutWhenPatientReferenceIsNull() {
+        PatientVisitDTO patientVisit = visitForNewEncounter(null);
+        stubNewVisitLookups(new Bundle());
+        stubVisitPost();
+
+        patientVisitService.createPatientVisit(patientVisit);
+
+        Assertions.assertEquals(0, patientPutCount(postedBundle(), "Patient/patient-1"));
+        verify(fhirUtils, never()).markLastServiceDate(any());
+    }
+
+    @Test
+    void createPatientVisitSkipsPatientPutWhenPatientIsNotFound() {
+        PatientVisitDTO patientVisit = visitForNewEncounter("patient-1");
+        stubNewVisitLookups(new Bundle());
+        stubVisitPost();
+
+        patientVisitService.createPatientVisit(patientVisit);
+
+        Assertions.assertEquals(0, patientPutCount(postedBundle(), "Patient/patient-1"));
+        verify(fhirUtils, never()).markLastServiceDate(any());
+    }
+
+    private PatientVisitDTO visitForNewEncounter(String patientReference) {
+        PatientVisitDTO patientVisit = new PatientVisitDTO();
+        patientVisit.setPatientReference(patientReference);
+        patientVisit.setMemberReference(TestConstants.STRING_THREE);
+        patientVisit.setProvenance(TestDataProvider.getProvenance());
+        return patientVisit;
+    }
+
+    private void stubNewVisitLookups(Bundle patientBundle) {
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(relatedPerson);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("Patient?")) {
+                return patientBundle;
+            }
+            if (url.startsWith("RelatedPerson?")) {
+                return memberBundle;
+            }
+            return new Bundle();
+        });
+        when(encounterConverter.createEncounter(any(), any(), any(), any(), any(), any())).thenReturn(new Encounter());
+        when(fhirUtils.getUniqueId()).thenReturn("visit-1");
+        doAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Bundle.HTTPVerb method = invocation.getArgument(2);
+            org.hl7.fhir.r4.model.Resource resource = invocation.getArgument(3);
+            Bundle target = invocation.getArgument(4);
+            target.addEntry().setResource(resource).getRequest().setMethod(method).setUrl(url);
+            return null;
+        }).when(fhirUtils).setBundle(any(), any(), any(), any(), any(), any());
+    }
+
+    private ResponseEntity<FhirResponseDTO> stubVisitPost() {
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setEntry(new ArrayList<>());
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        fhirResponse.put(String.valueOf(ResourceType.Encounter), List.of("encounter-id-123"));
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
+        return responseEntity;
+    }
+
+    private Bundle postedBundle() {
+        ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        verify(fhirBundlePoster).post(bundleCaptor.capture());
+        return bundleCaptor.getValue();
+    }
+
+    private long patientPutCount(Bundle bundle, String url) {
+        return bundle.getEntry().stream()
+                .filter(entry -> entry.getRequest() != null
+                        && Bundle.HTTPVerb.PUT.equals(entry.getRequest().getMethod())
+                        && url.equals(entry.getRequest().getUrl()))
+                .count();
     }
 
     @Test

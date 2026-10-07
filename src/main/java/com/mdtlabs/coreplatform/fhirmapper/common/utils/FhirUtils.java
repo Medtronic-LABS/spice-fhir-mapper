@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import ca.uhn.fhir.rest.client.api.IGenericClient;
@@ -421,6 +422,22 @@ public class FhirUtils {
      */
     public String getUniqueId() {
         return UUID.randomUUID().toString();
+    }
+
+    /**
+     * Stamps the resource with the current time as its last-service date. The extension value always
+     * changes, so a subsequent PUT creates a new version and bumps {@code meta.lastUpdated}, which is
+     * what the patient list's default {@code -_lastUpdated} sort relies on.
+     *
+     * @param resource the Patient to mark as having just received a service
+     */
+    public void markLastServiceDate(org.hl7.fhir.r4.model.DomainResource resource) {
+        resource.getExtensionsByUrl(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE)
+                .forEach(extension -> extension.setValue(new org.hl7.fhir.r4.model.DateTimeType(new Date())));
+        if (resource.getExtensionsByUrl(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE).isEmpty()) {
+            resource.addExtension(FhirIdentifierConstants.EXTENSION_LAST_SERVICE_DATE,
+                    new org.hl7.fhir.r4.model.DateTimeType(new Date()));
+        }
     }
 
     /**

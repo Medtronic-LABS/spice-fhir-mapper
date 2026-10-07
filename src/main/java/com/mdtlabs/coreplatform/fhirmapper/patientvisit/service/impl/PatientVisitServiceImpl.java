@@ -8,6 +8,7 @@ import java.util.Objects;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Identifier;
+import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.Bundle.BundleType;
@@ -99,6 +100,7 @@ public class PatientVisitServiceImpl implements PatientVisitService {
                     encounter,
                     transcationBundle,
                     patientVisit.getProvenance());
+            markPatientAsRecentlyServed(patientVisit, transcationBundle);
             ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(transcationBundle);
             Map<String, List<String>> fhirResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
             return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, fhirResponse.get(String.valueOf(ResourceType.Encounter)).getFirst(),
@@ -109,6 +111,22 @@ public class PatientVisitServiceImpl implements PatientVisitService {
             return Map.of(Constants.KEY_ENCOUNTER_REFERENCE, encounter.getIdPart(),
                     Constants.INITIAL_REVIEWED, getPatientMedicalReviewStatus(patientVisit.getMemberReference()));
         }   
+    }
+
+    private void markPatientAsRecentlyServed(PatientVisitDTO patientVisit, Bundle transactionBundle) {
+        if (Objects.isNull(patientVisit.getPatientReference())) {
+            return;
+        }
+        Bundle patientBundle = restApiUtil.getBatchRequestForCurrentUser(
+                String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, patientVisit.getPatientReference()));
+        if (Objects.isNull(patientBundle) || patientBundle.getEntry().isEmpty()) {
+            return;
+        }
+        Patient patient = (Patient) patientBundle.getEntry().getFirst().getResource();
+        fhirUtils.markLastServiceDate(patient);
+        fhirUtils.setBundle(StringUtil.concatString(ResourceType.Patient.toString(), Constants.FORWARD_SLASH,
+                        patient.getIdPart()), StringUtil.concatString(Constants.FHIR_BASE_URL, patient.getIdPart()),
+                Bundle.HTTPVerb.PUT, patient, transactionBundle, patientVisit.getProvenance());
     }
 
     private Date resolveVisitDate(ProvenanceDTO provenance) {

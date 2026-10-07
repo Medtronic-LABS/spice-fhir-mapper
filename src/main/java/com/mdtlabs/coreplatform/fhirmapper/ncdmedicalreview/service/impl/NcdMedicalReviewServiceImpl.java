@@ -176,6 +176,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         if (!Objects.isNull(request.getContinuousMedicalReview())) {
             createContinuousMedicalReview(request, transactionBundle);
         }
+        markPatientAsRecentlyServed(patient, transactionBundle, request.getProvenance());
         Encounter encounter = patientVisitService.updatePatientVisitStatus(visitId, false, true, false, request.getPatientReference());
         fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, visitId),
                     StringUtil.concatString(Constants.FHIR_BASE_URL, visitId),
@@ -197,6 +198,28 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         fhirUtils.getIdFromReference(request.getPatientReference()));
         return response;
 
+    }
+
+    /**
+     * Bumps the Patient's last-service date so it moves to the top of the patient list. Patients created
+     * in this bundle are already new, and a Patient already PUT by the initial review is reused as is.
+     */
+    private void markPatientAsRecentlyServed(Patient patient, Bundle transactionBundle, ProvenanceDTO provenance) {
+        if (Objects.isNull(patient) || Objects.isNull(patient.getIdElement().getIdPart())
+                || Objects.isNull(patient.getId())) {
+            return;
+        }
+        fhirUtils.markLastServiceDate(patient);
+        String id = fhirUtils.getIdFromHistoryUrl(patient.getId());
+        String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH, id);
+        boolean alreadyInBundle = transactionBundle.getEntry().stream()
+                .anyMatch(entry -> Objects.nonNull(entry.getRequest())
+                        && Bundle.HTTPVerb.PUT.equals(entry.getRequest().getMethod())
+                        && url.equals(entry.getRequest().getUrl()));
+        if (!alreadyInBundle) {
+            fhirUtils.setBundle(url, StringUtil.concatString(Constants.FHIR_BASE_URL, id), Bundle.HTTPVerb.PUT,
+                    patient, transactionBundle, provenance);
+        }
     }
 
     private void populateVillageId(NCDMedicalReviewDTO request, RelatedPerson relatedPerson) {

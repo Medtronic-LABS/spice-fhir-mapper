@@ -2058,6 +2058,7 @@ public class PatientServiceImpl implements PatientService {
         }
         Patient patient = (Patient) bundle.getEntry().getFirst().getResource();
         patientConverter.mapPatient(patient, null, enrollmentRequestDto, Constants.PATIENT_UPDATION_TYPE);
+        fhirUtils.markLastServiceDate(patient);
         updatePregnancyStatus(patient, null, enrollmentRequestDto);
         updateCoverage(patient, enrollmentRequestDto, transcationBundle);
         updatePatientHealthHistoryConditions(patient, enrollmentRequestDto, transcationBundle);

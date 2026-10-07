@@ -69,6 +69,7 @@ public class FhirIdentifierConstants {
     public static final String EXTENSION_AGE_GROUP_TYPE = StringUtil.concatString(BASE_URL, "age-group-type");
     public static final String EXTENSION_AGE_GROUP_VALUE = StringUtil.concatString(BASE_URL, "age-group-value");
     public static final String EXTENSION_SCHEDULED_DATE = StringUtil.concatString(BASE_URL, "scheduled-date");
+    public static final String EXTENSION_LAST_SERVICE_DATE = StringUtil.concatString(BASE_URL, "last-service-date");
     public static final String DEVICE_REQUEST_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "device-request-type");
     public static final String PROCEDURE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "procedure-type");
     public static final String PATIENT_QR_CODE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "patient-qr-code");

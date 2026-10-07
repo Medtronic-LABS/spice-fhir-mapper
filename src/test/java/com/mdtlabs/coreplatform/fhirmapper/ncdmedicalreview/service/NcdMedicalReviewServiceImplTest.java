@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -52,6 +53,7 @@ import static org.mockito.Mockito.when;
 import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -526,6 +528,111 @@ class NcdMedicalReviewServiceImplTest {
 
         //then
         ncdMedicalReviewService.createInitialEncounter(ncdMedicalReviewDTO, resultBundle, patient, relatedPerson);
+    }
+
+    @Test
+    void createNcdMedicalReviewPutsPatientOnceWhenInitialReviewAlreadyPutsPatient() {
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL).setValue(FhirConstants.SCREENED);
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle searchBundle = new Bundle();
+        searchBundle.addEntry().setResource(patient);
+        searchBundle.addEntry().setResource(relatedPerson);
+
+        NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
+        request.setPatientReference("Patient/patient-1");
+        request.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
+        request.setContinuousMedicalReview(null);
+
+        stubNcdReviewWrites(searchBundle);
+        when(fhirUtils.getIdFromHistoryUrl(anyString())).thenAnswer(invocation -> {
+            String value = invocation.getArgument(0);
+            int slash = value.lastIndexOf('/');
+            return slash < 0 ? value : value.substring(slash + 1);
+        });
+
+        ncdMedicalReviewService.createNcdMedicalReview(request);
+
+        Assertions.assertEquals(1, patientPutCount(postedNcdBundle(), "Patient/patient-1"));
+        verify(fhirUtils).markLastServiceDate(patient);
+    }
+
+    @Test
+    void createNcdMedicalReviewSkipsPatientPutWhenPatientIsCreatedInTheBundle() {
+        RelatedPerson relatedPerson = TestDataProvider.getRelatedPerson();
+        Bundle searchBundle = new Bundle();
+        searchBundle.addEntry().setResource(relatedPerson);
+
+        NCDMedicalReviewDTO request = TestDataProvider.getNCDMedicalReviewDTO();
+        request.setPatientReference(null);
+        request.setEncounterReference(TestConstants.ENCOUNTER_REFERENCE);
+        request.setContinuousMedicalReview(null);
+        Patient createdPatient = new Patient();
+        when(patientConverter.createPatientFromRelatedPerson(any())).thenReturn(createdPatient);
+
+        stubNcdReviewWrites(searchBundle);
+
+        ncdMedicalReviewService.createNcdMedicalReview(request);
+
+        Bundle posted = postedNcdBundle();
+        Assertions.assertEquals(0, patientPutCount(posted));
+        Assertions.assertTrue(posted.getEntry().stream().anyMatch(entry -> entry.getResource() == createdPatient
+                && entry.getRequest() != null
+                && Bundle.HTTPVerb.POST.equals(entry.getRequest().getMethod())));
+        verify(fhirUtils, never()).markLastServiceDate(any());
+    }
+
+    private void stubNcdReviewWrites(Bundle searchBundle) {
+        FhirResponseDTO fhirResponseDTO = new FhirResponseDTO();
+        fhirResponseDTO.setId("12345");
+        fhirResponseDTO.setEntry(List.of(new Object()));
+        ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
+        Map<String, List<String>> fhirResponse = new HashMap<>();
+        fhirResponse.put("Encounter", List.of("Encounter"));
+        fhirResponse.put("Patient", List.of("Patient"));
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(searchBundle);
+        when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
+        when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
+        when(fhirUtils.getUniqueId()).thenReturn("new-id");
+        when(ncdMedicalReviewEncounterResolver.resolveOrBuild(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new NcdMedicalReviewEncounterResolver.ResolvedEncounter(new Encounter(), true));
+        when(ncdMedicalReviewEncounterResolver.getConditionalCreateMatchUrl(any())).thenReturn("part-of=visit");
+        when(patientVisitService.updatePatientVisitStatus(any(), any(Boolean.class), any(Boolean.class),
+                any(Boolean.class), any())).thenReturn(new Encounter());
+        doAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            Bundle.HTTPVerb method = invocation.getArgument(2);
+            org.hl7.fhir.r4.model.Resource resource = invocation.getArgument(3);
+            Bundle target = invocation.getArgument(4);
+            target.addEntry().setResource(resource).getRequest().setMethod(method).setUrl(url);
+            return null;
+        }).when(fhirUtils).setBundle(any(), any(), any(), any(), any(), any());
+    }
+
+    private Bundle postedNcdBundle() {
+        ArgumentCaptor<Bundle> bundleCaptor = ArgumentCaptor.forClass(Bundle.class);
+        verify(fhirBundlePoster).post(bundleCaptor.capture());
+        return bundleCaptor.getValue();
+    }
+
+    private long patientPutCount(Bundle bundle, String url) {
+        return bundle.getEntry().stream()
+                .filter(entry -> entry.getRequest() != null
+                        && Bundle.HTTPVerb.PUT.equals(entry.getRequest().getMethod())
+                        && url.equals(entry.getRequest().getUrl()))
+                .count();
+    }
+
+    private long patientPutCount(Bundle bundle) {
+        return bundle.getEntry().stream()
+                .filter(entry -> entry.getRequest() != null
+                        && Bundle.HTTPVerb.PUT.equals(entry.getRequest().getMethod())
+                        && entry.getRequest().getUrl() != null
+                        && entry.getRequest().getUrl().startsWith(ResourceType.Patient + "/"))
+                .count();
     }
 
 }

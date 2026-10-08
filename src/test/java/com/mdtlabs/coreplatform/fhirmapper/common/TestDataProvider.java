@@ -668,6 +668,7 @@ public class TestDataProvider {
         householdMemberDTO.setVillage(TestConstants.VILLAGE);
         householdMemberDTO.setVillageId(TestConstants.ONE);
         householdMemberDTO.setHouseholdId(TestConstants.PATIENT_ID);
+        householdMemberDTO.setDateOfBirth(new Date());
         householdMemberDTO.setIdType(FhirConstants.NATIONAL_ID);
         householdMemberDTO.setNationalId(TestConstants.NATIONAL_ID);
         householdMemberDTO.setIsHouseholdHead(TestConstants.BOOLEAN_TRUE);

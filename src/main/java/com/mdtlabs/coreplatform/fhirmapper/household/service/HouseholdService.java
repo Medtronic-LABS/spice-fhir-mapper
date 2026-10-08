@@ -73,6 +73,16 @@ public interface HouseholdService {
     HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO);
 
     /**
+     * To create household member, optionally skipping the dateOfBirth-required check
+     * (UHIS-2102: labour/PNC neonate creation doesn't yet have a confirmed source for DOB).
+     *
+     * @param householdMemberDTO A HouseholdDTO Member.
+     * @param skipDateOfBirthValidation when true, allows creation with no dateOfBirth.
+     * @return The method is returning a HouseholdMemberDTO object.
+     */
+    HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO, boolean skipDateOfBirthValidation);
+
+    /**
      * To create household member
      *
      * @param householdMemberDTO A HouseholdDTO Member.

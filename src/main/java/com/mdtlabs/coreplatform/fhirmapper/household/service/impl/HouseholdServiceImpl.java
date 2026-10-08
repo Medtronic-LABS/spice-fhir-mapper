@@ -257,13 +257,21 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     @Override
     public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO) {
+        return createHouseholdMember(householdMemberDTO, false);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public HouseholdMemberDTO createHouseholdMember(HouseholdMemberDTO householdMemberDTO, boolean skipDateOfBirthValidation) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         if (Objects.nonNull(householdMemberDTO.getHouseholdId())) {
             Bundle groupValue = getHouseholdByIds(List.of(householdMemberDTO.getHouseholdId()),
                     fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
             groupValue.getEntry().forEach(entry -> {
                 Group group = (Group) entry.getResource();
-                String memberUrl = StringUtils.isNotBlank(householdMemberDTO.getId()) ? mapMemberToHousehold(householdMemberDTO, bundle) : postBundleHouseholdMember(householdMemberDTO, bundle);
+                String memberUrl = StringUtils.isNotBlank(householdMemberDTO.getId()) ? mapMemberToHousehold(householdMemberDTO, bundle, skipDateOfBirthValidation) : postBundleHouseholdMember(householdMemberDTO, bundle, skipDateOfBirthValidation);
                 fhirMapper.setGroupCharacteristicComponent(group.getCharacteristic(), memberUrl, householdMemberDTO);
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Group), Constants.FORWARD_SLASH,
                                 householdMemberDTO.getHouseholdId()),
@@ -271,7 +279,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                         Bundle.HTTPVerb.PUT, group, bundle, householdMemberDTO.getProvenance());
             });
         } else {
-            postBundleHouseholdMember(householdMemberDTO, bundle);
+            postBundleHouseholdMember(householdMemberDTO, bundle, skipDateOfBirthValidation);
         }
         ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
         if (Objects.isNull(responseEntity.getBody())) {
@@ -332,14 +340,25 @@ public class HouseholdServiceImpl implements HouseholdService {
      */
     private static final String RELATED_PERSON_PATH_SEGMENT = "member";
 
-    private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
-        return postBundleHouseholdMember(householdMemberDTO, bundle, null);
+    private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle, boolean skipDateOfBirthValidation) {
+        return postBundleHouseholdMember(householdMemberDTO, bundle, null, skipDateOfBirthValidation);
     }
 
     /**
      * Adds a new household member to the bundle. When assignedFullUrl is non-null (batch sync), uses it so guardian references in the same bundle resolve.
      */
     private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle, String assignedFullUrl) {
+        return postBundleHouseholdMember(householdMemberDTO, bundle, assignedFullUrl, false);
+    }
+
+    /**
+     * {@code skipDateOfBirthValidation} lets labour/PNC neonate creation (UHIS-2102) bypass the
+     * DOB-required check until the mobile app's payload for that flow is confirmed to send it.
+     */
+    private String postBundleHouseholdMember(HouseholdMemberDTO householdMemberDTO, Bundle bundle, String assignedFullUrl, boolean skipDateOfBirthValidation) {
+        if (!skipDateOfBirthValidation) {
+            validateDateOfBirthRequired(householdMemberDTO, null);
+        }
         String fullUrl;
         if (StringUtils.isNotBlank(assignedFullUrl)) {
             fullUrl = assignedFullUrl;
@@ -368,11 +387,18 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return member reference
      */
     private String mapMemberToHousehold(HouseholdMemberDTO householdMemberDTO, Bundle bundle) {
+        return mapMemberToHousehold(householdMemberDTO, bundle, false);
+    }
+
+    private String mapMemberToHousehold(HouseholdMemberDTO householdMemberDTO, Bundle bundle, boolean skipDateOfBirthValidation) {
         Bundle bundleResponse = getHouseholdMemberByIds(List.of(householdMemberDTO.getId()),
                 fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+            if (!skipDateOfBirthValidation) {
+                validateDateOfBirthRequired(householdMemberDTO, relatedPerson);
+            }
             relatedPerson = fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson, fullUrl);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                     Constants.FORWARD_SLASH, householdMemberDTO.getId());
@@ -491,8 +517,30 @@ public class HouseholdServiceImpl implements HouseholdService {
         for (int i = 0; i < members.size(); i++) {
             HouseholdMemberDTO member = members.get(i);
             resolveGuardianFhirId(member, guardianRefMap, fullUrls.get(i));
+            // getOrCreateMemberUrl -> mapMemberToHousehold/postBundleHouseholdMember each validate
+            // dateOfBirth themselves, with the existing record's birthDate (if any) in scope.
             String url = getOrCreateMemberUrl(member, bundle, fullUrls, i, householdIdForMembers);
             fhirMapper.setGroupCharacteristicComponent(groupCharacteristic, url, member);
+        }
+    }
+
+    /**
+     * Rejects a household member write when it would leave birthDate null: a brand-new member
+     * (no {@code existingRelatedPerson}) always needs one, but an update that omits dateOfBirth
+     * to preserve an already-stored value is allowed through - mirrors the preserve-on-null merge
+     * in {@link com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper#setRelatedPerson} so a
+     * partial update (e.g. a phone-number-only edit) isn't wrongly rejected.
+     */
+    private void validateDateOfBirthRequired(HouseholdMemberDTO householdMemberDTO, RelatedPerson existingRelatedPerson) {
+        if (Objects.isNull(householdMemberDTO)) {
+            throw new BadRequestException(1020, Constants.EMPTY_STRING);
+        }
+        boolean hasEffectiveDateOfBirth = Objects.nonNull(householdMemberDTO.getDateOfBirth())
+                || (Objects.nonNull(existingRelatedPerson) && Objects.nonNull(existingRelatedPerson.getBirthDate()));
+        if (!hasEffectiveDateOfBirth) {
+            String identifier = StringUtils.isNotBlank(householdMemberDTO.getReferenceId())
+                    ? householdMemberDTO.getReferenceId() : householdMemberDTO.getId();
+            throw new BadRequestException(1020, Objects.toString(identifier, "unknown"));
         }
     }
 
@@ -639,6 +687,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                 fhirBundlePoster.resolveDistrictCode(householdMemberDTO.getProvenance().getOrganizationId()));
         bundleResponse.getEntry().forEach(entry -> {
             RelatedPerson relatedPerson = (RelatedPerson) entry.getResource();
+            validateDateOfBirthRequired(householdMemberDTO, relatedPerson);
             String fullUrl = StringUtil.concatString(Constants.FHIR_BASE_URL, householdMemberDTO.getId());
             fhirMapper.setRelatedPerson(householdMemberDTO, relatedPerson, fullUrl);
             String url = StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),

@@ -371,17 +371,24 @@ public class LabourServiceImpl implements LabourService {
         householdMemberDTO.setPatientId(null);
         householdMemberDTO.setRelationship(
                 relationshipAlgoritham.getChildRelationshipFromMother(householdMemberDTO.getRelationship()));
+        HouseholdDTO householdDTO = null;
+        boolean householdCountNeedsBump = false;
         if (Objects.nonNull(householdId)) {
             householdMemberDTO.setHouseholdId(householdId);
-            HouseholdDTO householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
+            householdDTO = householdService.getHouseholdById(householdMemberDTO.getHouseholdId());
             householdDTO.setProvenance(householdMemberDTO.getProvenance());
             int relatedPersonCount = householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId());
-            if (householdDTO.getNoOfPeople() == relatedPersonCount) {
-                householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);
-                householdService.updateHousehold(householdDTO);
-            }
+            householdCountNeedsBump = householdDTO.getNoOfPeople() == relatedPersonCount;
         }
-        householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO);
+        // createHouseholdMember runs before the household count bump so a rejected child
+        // (e.g. missing dateOfBirth) never leaves the household overcounted with no member created.
+        // skipDateOfBirthValidation=true (UHIS-2102): the SK app's labour payload isn't confirmed to
+        // send the neonate's dateOfBirth yet, so this path is exempted from the check for now.
+        householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO, true);
+        if (householdCountNeedsBump) {
+            householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);
+            householdService.updateHousehold(householdDTO);
+        }
         return householdMemberDTO;
     }
 

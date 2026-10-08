@@ -170,7 +170,7 @@ class LabourServiceImplTest {
         when(householdService.getHouseholdById(householdMemberDTO.getHouseholdId())).thenReturn(householdDTO);
         when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.INT_THREE);
         when(householdService.updateHousehold(householdDTO)).thenReturn(householdDTO);
-        when(householdService.createHouseholdMember(householdMemberDTO)).thenReturn(householdMemberDTO);
+        when(householdService.createHouseholdMember(householdMemberDTO, true)).thenReturn(householdMemberDTO);
 
         // Mock for checkChildContactTracing
         Bundle contactTracingBundle = new Bundle();

@@ -461,6 +461,79 @@ public class HouseholdServiceImplTest {
         TestDataProvider.cleanUp();
     }
 
+    /** A brand-new member (no id/householdId, so no existing record to preserve from) must carry a DOB. */
+    @Test
+    void createHouseholdMemberRejectsNullDateOfBirth() {
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setDateOfBirth(null);
+        householdMemberDTO.setId(null);
+        householdMemberDTO.setHouseholdId(null);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+
+        BadRequestException exception = Assertions.assertThrows(BadRequestException.class,
+                () -> householdService.createHouseholdMember(householdMemberDTO));
+        Assertions.assertEquals(1020, exception.getCode());
+    }
+
+    /**
+     * An update to an existing member whose stored record also has no birthDate must still be
+     * rejected - there's nothing to preserve, so this isn't a legitimate partial update.
+     */
+    @Test
+    void updateHouseholdMemberRejectsNullDateOfBirthWhenExistingRecordHasNoneEither() {
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(null);
+        householdMemberDTO.setDateOfBirth(null);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+
+        RelatedPerson existing = new RelatedPerson();
+        existing.setId(householdMemberDTO.getId());
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(existing);
+        List<String> ids = List.of(householdMemberDTO.getId());
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+                String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(memberBundle);
+
+        BadRequestException exception = Assertions.assertThrows(BadRequestException.class,
+                () -> householdService.updateHouseholdMember(householdMemberDTO));
+        Assertions.assertEquals(1020, exception.getCode());
+        verify(fhirMapper, never()).setRelatedPerson(any(), any(), any());
+    }
+
+    /**
+     * UHIS-2102 follow-up: an update that omits dateOfBirth to preserve an already-stored value
+     * must go through, not be rejected. FhirMapper#setRelatedPerson was built with preserve-on-null
+     * semantics for exactly this case (e.g. a phone-number-only edit); the DOB check must honor it
+     * instead of blocking every update that doesn't resend the member's DOB.
+     */
+    @Test
+    void updateHouseholdMemberAllowsNullDateOfBirthWhenExistingRecordHasOne() {
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(null);
+        householdMemberDTO.setDateOfBirth(null);
+        householdMemberDTO.setProvenance(TestDataProvider.getProvenance());
+
+        RelatedPerson existing = new RelatedPerson();
+        existing.setId(householdMemberDTO.getId());
+        existing.setBirthDate(new Date());
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(existing);
+        List<String> ids = List.of(householdMemberDTO.getId());
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+                String.join(Constants.COMMA, ids), ids.size())), any())).thenReturn(memberBundle);
+        when(fhirMapper.setRelatedPerson(any(), any(), any())).thenReturn(existing);
+        Bundle patientBundle = new Bundle();
+        patientBundle.setTotal(0);
+        when(restApiUtil.getBatchRequest(eq(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, householdMemberDTO.getPatientId())), any()))
+                .thenReturn(patientBundle);
+
+        Assertions.assertDoesNotThrow(() -> householdService.updateHouseholdMember(householdMemberDTO));
+        verify(fhirMapper).setRelatedPerson(eq(householdMemberDTO), eq(existing), any());
+    }
+
     @Test
     void updateHousehold() {
         //given
@@ -2013,6 +2086,7 @@ public class HouseholdServiceImplTest {
         member.setVillageId(1L);
         member.setLatitude(1.0);
         member.setLongitude(1.0);
+        member.setDateOfBirth(new Date());
         ProvenanceDTO provenance = TestDataProvider.getProvenance();
         provenance.setSpiceUserId(1L);
         member.setProvenance(provenance);

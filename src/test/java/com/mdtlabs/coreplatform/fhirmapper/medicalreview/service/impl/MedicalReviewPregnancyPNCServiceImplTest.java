@@ -27,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
@@ -350,7 +351,7 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         //when
         when(householdService.getHouseholdById(any())).thenReturn(householdDTO);
         when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.TEN);
-        when(householdService.createHouseholdMember(any())).thenReturn(householdMemberDTO);
+        when(householdService.createHouseholdMember(any(), anyBoolean())).thenReturn(householdMemberDTO);
 
         //then
         HouseholdMemberDTO result = medicalReviewPregnancyPNCService.createChild(householdMemberDTO);
@@ -367,7 +368,7 @@ class MedicalReviewPregnancyPNCServiceImplTest {
         //when
         when(householdService.getHouseholdById(any())).thenReturn(householdDTO);
         when(householdService.getRelatedPersonCountByHouseholdId(householdDTO.getId())).thenReturn(TestConstants.TEN);
-        when(householdService.createHouseholdMember(any())).thenReturn(householdMemberDTO);
+        when(householdService.createHouseholdMember(any(), anyBoolean())).thenReturn(householdMemberDTO);
 
         //then
         HouseholdMemberDTO result = medicalReviewPregnancyPNCService.createChild(householdMemberDTO);

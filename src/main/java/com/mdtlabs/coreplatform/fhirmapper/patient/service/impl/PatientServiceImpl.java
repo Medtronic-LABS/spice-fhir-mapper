@@ -2019,8 +2019,35 @@ public class PatientServiceImpl implements PatientService {
      * @return String Patient Reference
      */
     public Map<String, String> createPatient(String patientId, Bundle bundle, ProvenanceDTO provenance) {
+        return createPatient(householdService.getHouseholdMemberByPatientId(patientId), bundle, provenance);
+    }
+
+    /**
+     * Resolves a household member by its stable FHIR RelatedPerson id when available, falling back to
+     * the patient-id identifier lookup (which throws 1007 when nothing matches). The patient-id can change
+     * after NCD registration, so the member id is the reliable key.
+     *
+     * @param memberId  FHIR RelatedPerson id, may be blank
+     * @param patientId patient-id identifier value, used as fallback
+     * @return HouseholdMemberDTO
+     */
+    private HouseholdMemberDTO resolveHouseholdMember(String memberId, String patientId) {
+        HouseholdMemberDTO householdMemberDTO = StringUtils.isNotBlank(memberId)
+                ? householdService.getHouseholdMemberById(memberId) : null;
+        return Objects.nonNull(householdMemberDTO) ? householdMemberDTO
+                : householdService.getHouseholdMemberByPatientId(patientId);
+    }
+
+    /**
+     * Create New patient in FHIR for an already resolved household member
+     *
+     * @param householdMemberDTO resolved member
+     * @param bundle             Bundle Object
+     * @param provenance         provenance details
+     * @return Map of member id and patient reference
+     */
+    private Map<String, String> createPatient(HouseholdMemberDTO householdMemberDTO, Bundle bundle, ProvenanceDTO provenance) {
         Map<String, String> patientDetail = new HashMap<>();
-        HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(patientId);
         patientDetail.put(Constants.MEMBER_ID, householdMemberDTO.getId());
         validatePatient(householdMemberDTO);
         String url = StringUtil.concatString(String.valueOf(ResourceType.Patient), Constants.FORWARD_SLASH);
@@ -2930,13 +2957,15 @@ public class PatientServiceImpl implements PatientService {
     public void setPatientReferenceInEncounterDetails(EncounterDetailsDTO encounterDetails, Bundle bundle) {
         if (Objects.isNull(encounterDetails.getPatientReference()) || Objects.isNull(encounterDetails.getMemberId())) {
             if (Boolean.TRUE.equals(encounterDetails.getIsPatientCreationNeeded())) {
-                Map<String, String> patientRefDetails = createPatient(encounterDetails.getPatientId(),
-                    bundle, encounterDetails.getProvenance());
+                HouseholdMemberDTO member = resolveHouseholdMember(encounterDetails.getMemberId(), encounterDetails.getPatientId());
+                encounterDetails.setPatientId(member.getPatientId());
+                Map<String, String> patientRefDetails = createPatient(member, bundle, encounterDetails.getProvenance());
                 encounterDetails.setMemberId(patientRefDetails.get(Constants.MEMBER_ID));
                 encounterDetails.setPatientReference(patientRefDetails.get(String.valueOf(ResourceType.Patient)));
             } else {
-                HouseholdMemberDTO householdMemberDTO = householdService.getHouseholdMemberByPatientId(encounterDetails.getPatientId());
+                HouseholdMemberDTO householdMemberDTO = resolveHouseholdMember(encounterDetails.getMemberId(), encounterDetails.getPatientId());
                 encounterDetails.setMemberId(householdMemberDTO.getId());
+                encounterDetails.setPatientId(householdMemberDTO.getPatientId());
             }
             
         } else {

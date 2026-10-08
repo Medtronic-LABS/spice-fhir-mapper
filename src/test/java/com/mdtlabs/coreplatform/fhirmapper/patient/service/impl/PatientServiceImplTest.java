@@ -2486,6 +2486,49 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void setPatientReferenceInEncounterDetails_WhenMemberIdPresentAndPatientIdStale_ShouldResolveByMemberId() {
+        //given
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPatientReference(null);
+        encounterDetails.setMemberId("5923866");
+        encounterDetails.setPatientId("0700610754802");
+        encounterDetails.setIsPatientCreationNeeded(Boolean.FALSE);
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId("5923866");
+        householdMemberDTO.setPatientId("07006102374803");
+
+        //when
+        when(householdService.getHouseholdMemberById("5923866")).thenReturn(householdMemberDTO);
+        patientService.setPatientReferenceInEncounterDetails(encounterDetails, new Bundle());
+
+        //then
+        assertEquals("5923866", encounterDetails.getMemberId());
+        assertEquals("07006102374803", encounterDetails.getPatientId());
+        verify(householdService, never()).getHouseholdMemberByPatientId(any());
+    }
+
+    @Test
+    void setPatientReferenceInEncounterDetails_WhenMemberIdNotFound_ShouldFallBackToPatientId() {
+        //given
+        EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();
+        encounterDetails.setPatientReference(null);
+        encounterDetails.setMemberId("5923866");
+        encounterDetails.setPatientId("0550510561201");
+        encounterDetails.setIsPatientCreationNeeded(Boolean.FALSE);
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId("126288");
+
+        //when
+        when(householdService.getHouseholdMemberById("5923866")).thenReturn(null);
+        when(householdService.getHouseholdMemberByPatientId("0550510561201")).thenReturn(householdMemberDTO);
+        patientService.setPatientReferenceInEncounterDetails(encounterDetails, new Bundle());
+
+        //then
+        assertEquals("126288", encounterDetails.getMemberId());
+        verify(householdService, times(1)).getHouseholdMemberByPatientId("0550510561201");
+    }
+
+    @Test
     void setPatientReferenceInEncounterDetails_WhenPatientReferenceAndMemberIdPresent_ShouldPrefixPatientReference() {
         //given
         EncounterDetailsDTO encounterDetails = TestDataProvider.getEncounterDetailsData();

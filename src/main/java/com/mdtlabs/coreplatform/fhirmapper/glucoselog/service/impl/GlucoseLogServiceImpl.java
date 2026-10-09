@@ -58,7 +58,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      */
     public PatientGlucoseLogDTO getPatientGlucoseLogsWithSymptoms(RequestDTO patientGlucoseLogRequestData) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(patientGlucoseLogRequestData));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(constructGlucoseLogObservationUrl(patientGlucoseLogRequestData));
         return constructPatientGlucoseLogDTO(patientGlucoseLogRequestData, bundle);
     }
 
@@ -67,7 +67,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
      */
     public List<GlucoseLogDTO> getPatientGlucoseLogs(RequestDTO requestDTO) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(requestDTO));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(constructGlucoseLogObservationUrl(requestDTO));
         List<GlucoseLogDTO> glucoseLogDTOS = new ArrayList<>();
         for (Bundle.BundleEntryComponent bundleEntryComponent : bundle.getEntry()) {
             Observation observation = ((Observation) bundleEntryComponent.getResource());
@@ -113,7 +113,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                         Constants.OBSERVATION_BLOOD_GLUCOSE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientGlucoseLogRequestData.getMemberId()),
                 Constants.AND, Constants.TOTAL_COUNT_PARAM);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         glucoseLogDTO.setTotal(bundle.getTotal());
     }
 
@@ -134,7 +134,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
                 requestDTO.setLimit(Constants.ONE);
                 requestDTO.setMemberId(patientGlucoseLogRequestData.getMemberId());
                 requestDTO.setSkip(Constants.ZERO);
-                Bundle latestBundle = restApiUtil.getBatchRequest(constructGlucoseLogObservationUrl(requestDTO));
+                Bundle latestBundle = restApiUtil.getBatchRequestForCurrentUser(constructGlucoseLogObservationUrl(requestDTO));
                 List<GlucoseLogDTO> bgLogs = new ArrayList<>();
                 if (Objects.nonNull(latestBundle.getEntry()) && !latestBundle.getEntry().isEmpty()) {
                     Observation observation = ((Observation) latestBundle.getEntry().getFirst().getResource());
@@ -144,7 +144,7 @@ public class GlucoseLogServiceImpl implements GlucoseLogService {
             } else {
                 glucoseLogDTO = patientGlucoseLogs.getGlucoseLogList().getFirst();
             }
-            Bundle bundle = restApiUtil.getBatchRequest(constructGlucoseLogSymptomObservationUrl(glucoseLogDTO));
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(constructGlucoseLogSymptomObservationUrl(glucoseLogDTO));
             patientGlucoseLogs.setLatestGlucoseLog(setLatestGlucoseLog(patientGlucoseLogs.getGlucoseLogList(), glucoseLogDTO));
             patientGlucoseLogs.getLatestGlucoseLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle,
                     Boolean.FALSE));

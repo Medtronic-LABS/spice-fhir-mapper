@@ -318,7 +318,7 @@ public class FhirAssessmentMapper {
         if (includeObservation) {
             url = StringUtil.concatString(url, Constants.REV_INCLUDE_ENCOUNTER_OBSERVATION);
         }
-        return restApiUtil.getAllPages(url);
+        return restApiUtil.getAllPagesForCurrentUser(url);
     }
 
     /**
@@ -395,7 +395,7 @@ public class FhirAssessmentMapper {
     public void updateEncounter(EncounterDetailsDTO encounterDetailsDTO, Bundle bundle, String encounterType,
                                 String partOfEncounter) {
         String url = String.format(Constants.GET_ENCOUNTER_ID, encounterDetailsDTO.getId());
-        Bundle encounterBundle = restApiUtil.getBatchRequest(url);
+        Bundle encounterBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         encounterBundle.getEntry().forEach(resource -> {
             Encounter encounter = (Encounter) resource.getResource();
             encounter = setEncounter(encounter, encounterDetailsDTO, encounterType, Boolean.FALSE);
@@ -762,7 +762,7 @@ public class FhirAssessmentMapper {
         String requestUrl = String.format(Constants.UPDATE_ENCOUNTER_PARAMS, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, identifier, StringUtil.concatString(String.valueOf(ResourceType.Patient),
                 Constants.FORWARD_SLASH,
                 patientReference));
-        Bundle bundleEncounter = restApiUtil.getBatchRequest(requestUrl);
+        Bundle bundleEncounter = restApiUtil.getBatchRequestForCurrentUser(requestUrl);
         bundleEncounter.getEntry().forEach(entry -> {
             Encounter encounter = (Encounter) entry.getResource();
             encounter.setStatus(Encounter.EncounterStatus.FINISHED);
@@ -1001,10 +1001,10 @@ public class FhirAssessmentMapper {
         if (!Objects.isNull(patientReference) && !patientReference.contains(Constants.FHIR_BASE_URL)) {
             Bundle bundle;
             if (type.equals(Constants.TB)) {
-                bundle = restApiUtil.getAllPages(
+                bundle = restApiUtil.getAllPagesForCurrentUser(
                         String.format(Constants.CONDITION_QUERY_FOR_TB, fhirUtils.getIdFromResourceUrl(patientReference), Constants.DIAGNOSIS, Constants.SITE_OF_DISEASE, Constants.ORGAN_AFFECTED, type));
             } else {
-                bundle = restApiUtil.getAllPages(
+                bundle = restApiUtil.getAllPagesForCurrentUser(
                         String.format(Constants.CONDITION_QUERY, fhirUtils.getIdFromResourceUrl(patientReference), type));
             }
             List<Encounter.DiagnosisComponent> diagnosisList = new ArrayList<>();
@@ -2948,7 +2948,7 @@ public class FhirAssessmentMapper {
             if (!types.isEmpty()) {
                 String url = StringUtil.concatString(String.format(Constants.PATIENT_CD4_HISTORY,
                         String.join(Constants.COMMA, types), patientReference), Constants.AND, String.format(Constants.COUNT_PARAM, types.size()));
-                return restApiUtil.getBatchRequest(url);
+                return restApiUtil.getBatchRequestForCurrentUser(url);
             }
         }
         return null;

@@ -725,7 +725,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         patientStatusDto.getProvenance().setModifiedDate(new Date());
         String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
-        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(url);
 
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
@@ -751,7 +751,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         Patient patient = null;
         if (Objects.isNull(patientStatusDto.getPatientReference())) {
             url = String.format(Constants.GET_MEMBER_ID, patientStatusDto.getMemberReference());
-            resultBundle = restApiUtil.getBatchRequest(url);
+            resultBundle = restApiUtil.getBatchRequestForCurrentUser(url);
             RelatedPerson relatedPerson = (RelatedPerson) resultBundle.getEntry().getFirst().getResource();
             AssessmentDTO assessmentDTO = new AssessmentDTO();
             spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
@@ -812,7 +812,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
     public PatientStatusDTO getPatientStatusDetails(PatientStatusDTO patientStatusDto) {
         String url = String.format(Constants.PATIENT_STATUS_CONDITION_QUERY, patientStatusDto.getPatientReference(),
                 Constants.PATIENT_STATUS_FIELD);
-        Bundle resultBundle = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         PatientStatusDTO response = new PatientStatusDTO();
         AtomicReference<Condition> diabetesCondition = new AtomicReference<>();
         AtomicReference<Condition> hypertensionCondition = new AtomicReference<>();
@@ -990,7 +990,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      */
     private void retireLegacyPatientStatusCondition(ConfirmDiagnosisDTO confirmDiagnosisDTO, String type,
             Bundle bundle, AtomicReference<String> uuid) {
-        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.PATIENT_STATUS_CONDITION_QUERY, confirmDiagnosisDTO.getPatientReference(), type));
         resultBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -1017,7 +1017,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
      * @return the existing Condition, or {@code null} if none exists yet
      */
     private Condition getLegacyPatientStatusCondition(String patientReference, String type) {
-        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.PATIENT_STATUS_CONDITION_QUERY, patientReference, type));
         return resultBundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
@@ -1092,7 +1092,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
                 Constants.GET_OBSERVATION_BY_IDENTIFIER + Constants.AND + Constants.TOTAL_COUNT_PARAM, status,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + identifier,
                 Constants.PATIENT.concat(Constants.FORWARD_SLASH).concat(request.getPatientReference()));
-        Bundle bundle = restApiUtil.getBatchRequest(psychologyCountUrl);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(psychologyCountUrl);
         return bundle.getTotal();
     }
 
@@ -1106,7 +1106,7 @@ public class GeneralMedicalReviewServiceImpl implements GeneralMedicalReviewServ
         boolean isUpdated = false;
         String url = constructObservationCountUrl(request);
         if (Objects.nonNull(url)) {
-            Bundle observationBundle = restApiUtil.getBatchRequest(url);
+            Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(url);
             Bundle postBundle = new Bundle();
             if (Objects.nonNull(observationBundle) && !observationBundle.getEntry().isEmpty()) {
                 for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {

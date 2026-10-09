@@ -70,7 +70,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
     @Override
     public PsychologyDTO savePatientPsychology(PsychologyDTO request) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Encounter encounter = restApiUtil.getEncounterById(String.valueOf(request.getPatientVisitId()));
+        Encounter encounter = restApiUtil.getEncounterByIdForCurrentUser(String.valueOf(request.getPatientVisitId()));
         if (isNull(encounter)) {
             // have to set code
             throw new BadRequestException(1032);
@@ -129,7 +129,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
                 Constants.RELATED_PERSON.concat(String.valueOf(request.getMemberReference())));
         Bundle bundle = null;
         try {
-            bundle = restApiUtil.getAllPages(url);
+            bundle = restApiUtil.getAllPagesForCurrentUser(url);
         } catch (HttpServerErrorException httpServerErrorException) {
             Logger.logError(httpServerErrorException);
             throw new DataNotFoundException(1035);
@@ -176,7 +176,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
         if (isNull(request.getId())) {
             throw new Validation(1009);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_OBSERVATION_BY_DERIVED_FROM,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_OBSERVATION_BY_DERIVED_FROM,
                 StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
                         String.valueOf(request.getId()))));
         if (Objects.nonNull(bundle) && !CollectionUtils.isEmpty(bundle.getEntry()) &&
@@ -197,7 +197,7 @@ public class PatientPsychologyServiceImpl implements PatientPsychologyService {
      */
     private void updateObservationStatus(String id, Observation.ObservationStatus observationStatus) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
-        Observation observation = restApiUtil.getObservationById(id);
+        Observation observation = restApiUtil.getObservationByIdForCurrentUser(id);
         observation.setStatus(observationStatus);
         fhirUtils.setBundle(String.valueOf(ResourceType.Observation).concat(Constants.FORWARD_SLASH)
                 .concat(observation.getIdPart()), Constants.EMPTY_SPACE, Bundle.HTTPVerb.PUT, observation, bundle);

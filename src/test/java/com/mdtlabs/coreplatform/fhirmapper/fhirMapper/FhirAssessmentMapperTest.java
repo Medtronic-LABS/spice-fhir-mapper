@@ -105,7 +105,7 @@ class FhirAssessmentMapperTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -432,7 +432,7 @@ class FhirAssessmentMapperTest {
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getUniqueId()).thenReturn(TestConstants.TWO_STR);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         //then
         fhirAssessmentMapper.createValueObservation(observationDTO, bundle);
@@ -551,7 +551,7 @@ class FhirAssessmentMapperTest {
         when(mockClient.byUrl(any())).thenReturn(resource);
         when(resource.returnBundle(any(Class.class)).execute()).thenReturn(bundle);
         when(fhirUtils.getClient(TestConstants.URL, TestConstants.ADMIN, TestConstants.BEARER_TEST)).thenReturn(client);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
 
         FhirAssessmentMapper spyMapper = org.mockito.Mockito.spy(fhirAssessmentMapper);
         doReturn(Boolean.TRUE).when(spyMapper).createValueObservation(any(), any());
@@ -602,7 +602,7 @@ class FhirAssessmentMapperTest {
         Bundle updateBundle = new Bundle();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Encounter result = fhirAssessmentMapper.updateEncounterStatusDetails(id, provenanceDTO, status, updateBundle);
@@ -616,7 +616,7 @@ class FhirAssessmentMapperTest {
         boolean includeObservation = Boolean.TRUE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Bundle result = fhirAssessmentMapper.getEncounterDetails(id, includeObservation);
@@ -647,7 +647,7 @@ class FhirAssessmentMapperTest {
         String partOfEncounter = TestConstants.ENCOUNTER;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         fhirAssessmentMapper.updateEncounter(encounterDetailsDTO, bundle, encounterType, partOfEncounter);
@@ -665,7 +665,7 @@ class FhirAssessmentMapperTest {
 
         //when
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.createBirthHistory(signs, weight, gestationalAge, encounterDetailsDTO, bundle);
@@ -680,7 +680,7 @@ class FhirAssessmentMapperTest {
         String patientReference = TestConstants.PATIENT_REFERENCE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         fhirAssessmentMapper.updatePreviousEncounters(identifier, bundle, provenanceDTO, patientReference);
@@ -698,7 +698,7 @@ class FhirAssessmentMapperTest {
         boolean isEncounterCreate = Boolean.TRUE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
@@ -718,7 +718,7 @@ class FhirAssessmentMapperTest {
         boolean isEncounterCreate = Boolean.TRUE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
@@ -739,7 +739,7 @@ class FhirAssessmentMapperTest {
         boolean isEncounterCreate = Boolean.TRUE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then
         Encounter result = fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, isEncounterCreate);
@@ -759,7 +759,7 @@ class FhirAssessmentMapperTest {
         String encounterType = TestConstants.ENCOUNTER;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getEncounterBundle());
 
         //then - immutable transaction data: reprocessing the same encounter must not duplicate the identifier
         fhirAssessmentMapper.setEncounter(encounter, encounterDetails, encounterType, Boolean.TRUE);
@@ -1009,7 +1009,7 @@ class FhirAssessmentMapperTest {
         String patient = TestConstants.PATIENT;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
@@ -1026,7 +1026,7 @@ class FhirAssessmentMapperTest {
         String patient = TestConstants.PATIENT;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
@@ -1043,7 +1043,7 @@ class FhirAssessmentMapperTest {
         String patient = TestConstants.PATIENT;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
@@ -1060,7 +1060,7 @@ class FhirAssessmentMapperTest {
         String patient = TestConstants.PATIENT;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         fhirAssessmentMapper.createVitalObservation(bundle, encounterDetailsDTO, type, value, patient);
@@ -1077,7 +1077,7 @@ class FhirAssessmentMapperTest {
         Double pulse = TestConstants.ONE_DOUBLE;
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         FhirAssessmentMapper spyMapper = org.mockito.Mockito.spy(fhirAssessmentMapper);

@@ -1486,7 +1486,7 @@ public class PrescriptionRequestServiceImpl implements PrescriptionRequestServic
                     .setRequest(requestComponent);
             requestBundle.addEntry(entry);
         });
-        Bundle historyBundle = restApiUtil.getBundle(requestBundle);
+        Bundle historyBundle = restApiUtil.getBundleForCurrentUser(requestBundle);
         for (Bundle.BundleEntryComponent component : historyBundle.getEntry()) {
             if (component.getResource() instanceof Bundle bundle) {
                 for (Bundle.BundleEntryComponent entryComponent: bundle.getEntry()) {

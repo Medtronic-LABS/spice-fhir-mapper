@@ -130,7 +130,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         String url = String.format(Constants.PATIENT_BMI_HISTORY,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.BMI_DETAILS,
                 Constants.RELATED_PERSON.concat(requestDTO.getMemberId()));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         List<ObservationDTO> response = new ArrayList<>();
 
         for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
@@ -163,7 +163,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         if (!Objects.isNull(request.getPatientReference())) {
             String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                     Constants.TB, StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, request.getPatientReference()));
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
 
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
                 Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
@@ -174,7 +174,7 @@ public class TbMedicalReviewServiceImpl implements TbMedicalReviewService {
         if (Objects.isNull(request.getId()) && (!Objects.isNull(request.getPatientReference()))) {
             String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                     Constants.TB_MEDICAL_REVIEW, StringUtil.concatString(Constants.PATIENT, Constants.FORWARD_SLASH, request.getPatientReference()));
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
             if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
                 Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();
                 Bundle encounterBundle = fhirAssessmentMapper.getEncounterDetails(encounter.getIdPart(), Boolean.TRUE);

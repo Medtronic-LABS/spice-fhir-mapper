@@ -243,6 +243,9 @@ public class SearchParamBootstrap {
     private boolean searchParameterExists(String code, List<CodeType> bases) {
         try {
             String url = "SearchParameter?code=" + code;
+            // Intentionally cross-district (UHIS-2180 follow-up): SearchParameter (also runs at startup with no user context) is master data, and fhir-server pins reads of
+            // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+            // scoping this read to a district would change nothing.
             Bundle response = restApiUtil.getBatchRequest(url);
             if (Objects.isNull(response) || response.getEntry().isEmpty()) {
                 return false;

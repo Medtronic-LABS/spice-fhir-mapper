@@ -336,7 +336,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                     Constants.FORWARD_SLASH, FhirConstants.PATIENT_IDENTIFIER_URL)));
         } else {
             patient = restApiUtil.getPatientById(
-                    StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                    StringUtil.concatString(restApiUtil.getReadBaseUrl(districtCode), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                             assessmentDTO.getPatientReference()));
         }
 
@@ -3416,7 +3416,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_REFERRAL_FACILITY_OBSERVATIONS_BY_ENCOUNTER_REFS,
                 buildReferralFacilityObservationIdentifierTokens(), encounterRefs);
-        Bundle obsBundle = restApiUtil.getAllPages(url);
+        Bundle obsBundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (obsBundle == null || obsBundle.getEntry() == null) {
             return;
         }

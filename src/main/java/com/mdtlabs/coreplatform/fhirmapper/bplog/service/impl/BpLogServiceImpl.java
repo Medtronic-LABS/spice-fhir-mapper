@@ -49,7 +49,7 @@ public class BpLogServiceImpl implements BpLogService {
      */
     public PatientBpLogsDTO getPatientBpLogsWithSymptoms(RequestDTO patientBpLogRequestData) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(patientBpLogRequestData));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(constructBpLogObservationUrl(patientBpLogRequestData));
         return constructPatientBpLogDTO(patientBpLogRequestData, bundle);
     }
 
@@ -86,7 +86,7 @@ public class BpLogServiceImpl implements BpLogService {
                 Constants.OBSERVATION_BLOOD_PRESSURE)),
                 Constants.AND, String.format(Constants.PERFORMER_PARAM, patientBpLogRequestData.getMemberId()), Constants.AND,
                 Constants.TOTAL_COUNT_PARAM);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         bpLogsDTO.setTotal(bundle.getTotal());
     }
 
@@ -105,7 +105,7 @@ public class BpLogServiceImpl implements BpLogService {
                 requestDTO.setLimit(Constants.ONE);
                 requestDTO.setMemberId(patientBpLogRequestData.getMemberId());
                 requestDTO.setSkip(Constants.ZERO);
-                Bundle latestBundle = restApiUtil.getBatchRequest(constructBpLogObservationUrl(requestDTO));
+                Bundle latestBundle = restApiUtil.getBatchRequestForCurrentUser(constructBpLogObservationUrl(requestDTO));
                 List<BpLogDTO> bpLogs = new ArrayList<>();
                 if (Objects.nonNull(latestBundle.getEntry()) && !latestBundle.getEntry().isEmpty()) {
                     constructBpLog(latestBundle.getEntry().getFirst(), bpLogs);
@@ -114,7 +114,7 @@ public class BpLogServiceImpl implements BpLogService {
             } else {
                 bpLogList = patientBpLogs.getBpLogList().getFirst();
             }
-            Bundle bundle = restApiUtil.getBatchRequest(
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(
                     constructBpLogSymptomObservationUrl(bpLogList));
             patientBpLogs.setLatestBpLog(bpLogList);
             patientBpLogs.getLatestBpLog().setSymptoms(symptomConverter.getSymptomListByBundle(bundle, Boolean.TRUE));

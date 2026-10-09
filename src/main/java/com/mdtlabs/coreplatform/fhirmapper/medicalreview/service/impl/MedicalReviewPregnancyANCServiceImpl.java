@@ -488,7 +488,7 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         String url = String.format(Constants.GET_LATEST_ENCOUNTER, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.PREGNANCY_ANC_MEDICAL_REVIEW, StringUtil.concatString(String.valueOf(ResourceType.Patient),
                         Constants.FORWARD_SLASH, request.getPatientReference()));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         MedicalReviewPregnancySummaryDetailsDTO pregnancySummary = null;
         if (!Objects.isNull(bundle) && !bundle.getEntry().isEmpty()) {
             Encounter encounter = (Encounter) bundle.getEntry().getFirst().getResource();

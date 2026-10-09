@@ -56,7 +56,7 @@ class ImmunisationServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),

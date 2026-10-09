@@ -42,6 +42,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
@@ -95,7 +96,7 @@ class NcdMedicalReviewServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -152,7 +153,7 @@ class NcdMedicalReviewServiceImplTest {
         resultBundle.setEntry(new ArrayList<Bundle.BundleEntryComponent>());  // Empty entries
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
 
         //then
         List<LifestyleResponseDTO> lifestyleResponses = ncdMedicalReviewService.getPatientLifestyle(requestDTO);
@@ -174,7 +175,7 @@ class NcdMedicalReviewServiceImplTest {
         resultBundle.setEntry(List.of(entry));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
 
         //then
         List<LifestyleResponseDTO> lifestyleResponses = ncdMedicalReviewService.getPatientLifestyle(requestDTO);
@@ -210,7 +211,7 @@ class NcdMedicalReviewServiceImplTest {
         when(fhirUtils.getText("Smoking")).thenReturn("Smoker");
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
 
         //then
         List<LifestyleResponseDTO> lifestyleResponses = ncdMedicalReviewService.getPatientLifestyle(requestDTO);
@@ -257,7 +258,7 @@ class NcdMedicalReviewServiceImplTest {
         fhirResponse.put("Patient", Arrays.asList("Patient", "Patient"));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         when(restApiUtil.getBatchRequestForCurrentUser(patientUrl)).thenReturn(TestDataProvider.getRelatedPersonBundle());
         when(restApiUtil.constructRequestEntity(any())).thenReturn(new HttpEntity<>(bundleDto, new HttpHeaders()));
@@ -421,7 +422,7 @@ class NcdMedicalReviewServiceImplTest {
         Encounter encounter = TestDataProvider.getEncounter();
         encounter.setId("encounter-123");
         Bundle bundle = TestDataProvider.getBundle(encounter);
-        when(restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF,
+        when(restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_PART_OF,
                 StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounterId)))).thenReturn(bundle);
         List<String> encounterIdsByVisit = ncdMedicalReviewService.getEncounterIdsByVisit(encounterId);
         assertFalse("Should not return empty list",encounterIdsByVisit.isEmpty());
@@ -459,9 +460,9 @@ class NcdMedicalReviewServiceImplTest {
         medicationRequestBundle.getEntry().getFirst().setResource(medicationRequest);
 
         //when
-        when(restApiUtil.getBatchRequest("Encounter?part-of=null&_sort=part-of&status:not=cancelled")).thenReturn(TestDataProvider.getEncounterBundle());
-        when(restApiUtil.getBatchRequest(batchRequest)).thenReturn(medicationRequestBundle);
-        when(restApiUtil.getBatchRequest("Encounter/null/$everything?_count=250")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter?part-of=null&_sort=part-of&status:not=cancelled")).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(batchRequest)).thenReturn(medicationRequestBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("Encounter/null/$everything?_count=250")).thenReturn(bundle);
         when(fhirMapper.mapPrescriptionDTO(any())).thenReturn(TestDataProvider.getPrescriptionDTO());
 
         //then
@@ -493,7 +494,7 @@ class NcdMedicalReviewServiceImplTest {
         RelatedPerson relatedPerson = new RelatedPerson();
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         when(patientStatusConverter.createHypertensionStatus(any(), any())).thenReturn(condition);
         when(patientStatusConverter.createDiabetesStatus(any(), any())).thenReturn(firstcondition);
 
@@ -522,7 +523,7 @@ class NcdMedicalReviewServiceImplTest {
         relatedPerson.setIdentifier(List.of(new Identifier().setSystem("nullpatient-status").setValue("SCREENED")));
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         when(patientStatusConverter.createHypertensionStatus(any(), any())).thenReturn(new Condition());
         when(patientStatusConverter.createDiabetesStatus(any(), any())).thenReturn(new Condition());
 
@@ -592,8 +593,12 @@ class NcdMedicalReviewServiceImplTest {
         fhirResponse.put("Encounter", List.of("Encounter"));
         fhirResponse.put("Patient", List.of("Patient"));
 
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
-        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(searchBundle);
+        // Scoped reads are matched per resource search, not with a blanket anyString(): the RelatedPerson
+        // (+ included Patient) lookup gets the search bundle, every other search (including the Condition
+        // diagnosis lookup) gets an empty bundle, as the unscoped getBatchRequest stub did before UHIS-2819.
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(startsWith(ResourceType.RelatedPerson + "?_id=")))
+                .thenReturn(searchBundle);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseEntity);
         when(fhirUtils.getFhirIdsFromResponse(responseEntity.getBody())).thenReturn(fhirResponse);
         when(fhirUtils.getUniqueId()).thenReturn("new-id");

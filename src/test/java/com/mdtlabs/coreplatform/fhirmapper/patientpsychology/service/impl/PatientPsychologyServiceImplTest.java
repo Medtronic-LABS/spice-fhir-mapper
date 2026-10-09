@@ -66,7 +66,7 @@ class PatientPsychologyServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -103,8 +103,8 @@ class PatientPsychologyServiceImplTest {
         Observation observation = new Observation();
         observation.setId("observationId");
         bundle.addEntry().setResource(observation);
-        when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
-        when(restApiUtil.getObservationById(any())).thenReturn(observation);
+        when(restApiUtil.getBatchRequestForCurrentUser(any(String.class))).thenReturn(bundle);
+        when(restApiUtil.getObservationByIdForCurrentUser(any())).thenReturn(observation);
         PsychologyDTO actualResponse = psychologyService.removePsychologyDataById(request);
         assertEquals(request, actualResponse);
     }
@@ -114,10 +114,10 @@ class PatientPsychologyServiceImplTest {
         PsychologyDTO request = new PsychologyDTO();
         request.setId(1L);
         Bundle bundle = new Bundle();
-        when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any(String.class))).thenReturn(bundle);
         Observation observation = new Observation();
         observation.setId("observation123");
-        when(restApiUtil.getObservationById(any())).thenReturn(observation);
+        when(restApiUtil.getObservationByIdForCurrentUser(any())).thenReturn(observation);
         PsychologyDTO actualResponse = psychologyService.removePsychologyDataById(request);
         assertEquals(request, actualResponse);
     }
@@ -140,7 +140,7 @@ class PatientPsychologyServiceImplTest {
         provenance.setUserId("validUserId");
         request.setProvenance(provenance);
 
-        when(restApiUtil.getBatchRequest(any(String.class)))
+        when(restApiUtil.getBatchRequestForCurrentUser(any(String.class)))
                 .thenThrow(new HttpServerErrorException(HttpStatus.INTERNAL_SERVER_ERROR));
 
         DataNotFoundException exception = assertThrows(DataNotFoundException.class, () -> {
@@ -158,7 +158,7 @@ class PatientPsychologyServiceImplTest {
         request.setProvenance(provenanceDTO);
         Bundle bundle = getSampleBundle();
 
-        when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any(String.class))).thenReturn(bundle);
 
         List<PsychologyDTO> result = psychologyService.getPatientPsychologyByRelatedPersonId(request);
         assertNotNull(result);
@@ -221,7 +221,7 @@ class PatientPsychologyServiceImplTest {
     public void savePatientPsychologyThrowExceptionWhenEncounterNotFound() {
         PsychologyDTO request = new PsychologyDTO();
         request.setPatientVisitId(1L);
-        when(restApiUtil.getEncounterById(anyString())).thenReturn(null);
+        when(restApiUtil.getEncounterByIdForCurrentUser(anyString())).thenReturn(null);
         BadRequestException exception = assertThrows(BadRequestException.class, () -> {
             psychologyService.savePatientPsychology(request);
         });
@@ -233,7 +233,7 @@ class PatientPsychologyServiceImplTest {
         PsychologyDTO request = new PsychologyDTO();
         request.setPatientVisitId(1L);
         Encounter encounter = new Encounter();
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
 
         Validation thrown = assertThrows(Validation.class, () -> {
             psychologyService.savePatientPsychology(request);
@@ -249,7 +249,7 @@ class PatientPsychologyServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = null;
 
 
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
         when(restApiUtil.postBatchRequest(any(), any())).thenReturn(responseEntity);
@@ -282,7 +282,7 @@ class PatientPsychologyServiceImplTest {
         encounter.setSubject(subject);
         encounter.setParticipant(participants);
 
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
 
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO(); // Mock DTO
 
@@ -295,7 +295,7 @@ class PatientPsychologyServiceImplTest {
         fhirIds.add("sda");
         fhirIds.add("sdas");
 
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
@@ -325,7 +325,7 @@ class PatientPsychologyServiceImplTest {
 
         Bundle bundle= getBundleAndSetAssessmentObservation(getSampleBundle());
 
-        when(restApiUtil.getBatchRequest(any(String.class))).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any(String.class))).thenReturn(bundle);
         List<PsychologyDTO> result = psychologyService.getPatientPsychologyByRelatedPersonId(request);
         assertNotNull(result);
     }
@@ -410,7 +410,7 @@ class PatientPsychologyServiceImplTest {
         EncounterDetailsDTO encounterDetailsDTO = new EncounterDetailsDTO(); // Mock DTO
         Bundle bundle = new Bundle();
 
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
@@ -459,7 +459,7 @@ class PatientPsychologyServiceImplTest {
         fhirResponseDTO.setId(String.valueOf(123));
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponseDTO, HttpStatus.OK);
 
-        when(restApiUtil.getEncounterById("1")).thenReturn(encounter);
+        when(restApiUtil.getEncounterByIdForCurrentUser("1")).thenReturn(encounter);
         when(fhirAssessmentMapper.createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new Observation());
         when(fhirAssessmentMapper.addObservationToBundle(any(), any(), any())).thenReturn(null); // Assuming void method
@@ -471,7 +471,7 @@ class PatientPsychologyServiceImplTest {
         assertNotNull(responseDTO);
         assertEquals(request.getPatientVisitId(), responseDTO.getPatientVisitId());
         // Verify interactions
-        verify(restApiUtil).getEncounterById("1");
+        verify(restApiUtil).getEncounterByIdForCurrentUser("1");
         verify(fhirAssessmentMapper).createNoteObservation(any(), any(), any(), any(), any(), anyBoolean(), any());
         verify(fhirAssessmentMapper).addObservationToBundle(any(), any(), any());
         verify(fhirBundlePoster).post(any(Bundle.class));

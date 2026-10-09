@@ -56,7 +56,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -395,7 +395,7 @@ class MedicalReviewPregnancyANCServiceImplTest {
         types.add(Constants.HEIGHT);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getEncounterBundle());
         when(fhirAssessmentMapper.getEncounterDetails(TestConstants.TWO_STR, Boolean.TRUE)).thenReturn(TestDataProvider.getEncounterBundle());
         when(fhirAssessmentMapper.getPatientBasicDetails(types, requestDTO.getPatientReference())).thenReturn(TestDataProvider.getObservationBundle());
 

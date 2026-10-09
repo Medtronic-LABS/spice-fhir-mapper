@@ -116,6 +116,9 @@ public class UserServiceImpl implements UserService {
      */
     public Practitioner getUserById(String userId) {
         Practitioner practitioner = null;
+        // Intentionally cross-district (UHIS-2180 follow-up): Practitioner is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS, userId));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             practitioner = (Practitioner) entry.getResource();
@@ -133,6 +136,9 @@ public class UserServiceImpl implements UserService {
      */
     private Organization getOrganizationById(String organizationId) {
         Organization organization = null;
+        // Intentionally cross-district (UHIS-2180 follow-up): Organization is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, organizationId));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             organization = (Organization) entry.getResource();
@@ -283,6 +289,9 @@ public class UserServiceImpl implements UserService {
      * {@inheritDoc}
      */
     public void deleteUsers(List<String> userIds) {
+        // Intentionally cross-district (UHIS-2180 follow-up): Practitioner is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS,
                 String.join(Constants.COMMA, userIds)));
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -304,6 +313,9 @@ public class UserServiceImpl implements UserService {
      * {@inheritDoc}
      */
     public void activateDeactivateUsers(List<String> userIds, Boolean isActivate) {
+        // Intentionally cross-district (UHIS-2180 follow-up): Practitioner is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.PRACTIIONER_PARAMS,
                 String.join(Constants.COMMA, userIds)));
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -325,6 +337,9 @@ public class UserServiceImpl implements UserService {
      * {@inheritDoc}
      */
     public void activateDeactivateOrganizations(List<String> orgIds, Boolean isActivate) {
+        // Intentionally cross-district (UHIS-2180 follow-up): Organization is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle responseBundle = restApiUtil.getAllPages(String.format(Constants.ORGANIZATION_PARAMS,
                 String.join(Constants.COMMA, orgIds)));
         Bundle requestBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);

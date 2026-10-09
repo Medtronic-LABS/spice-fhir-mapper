@@ -83,17 +83,17 @@ public class MentalHealthServiceImpl implements MentalHealthService {
     public void createMentalHealth(AssessmentDTO mentalHealth) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getMemberReference());
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = Objects.isNull(mentalHealth.getPatientId())
                 ? null
                 : restApiUtil.getPatientById(
-                        StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                        StringUtil.concatString(restApiUtil.getReadBaseUrlForCurrentUser(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                                 mentalHealth.getPatientId()));
         if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
             Encounter encounter;
             if (Objects.nonNull(mentalHealth.getEncounter()) && Objects.nonNull(mentalHealth.getEncounter().getId())) {
-                encounter = restApiUtil.getEncounterById(mentalHealth.getEncounter().getId());
+                encounter = restApiUtil.getEncounterByIdForCurrentUser(mentalHealth.getEncounter().getId());
             } else {
                 encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
                         mentalHealth.getAssessmentTakenOn());
@@ -253,7 +253,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
         if (Objects.isNull(request.getMemberReference())) {
             throw new BadRequestException(2004);
         }
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID,
                 StringUtil.concatString(FhirConstants.RELATED_PERSON, Constants.FORWARD_SLASH, request.getMemberReference()), request.getType()));
         if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
@@ -286,17 +286,17 @@ public class MentalHealthServiceImpl implements MentalHealthService {
     public void createMentalHealthCondition(AssessmentDTO mentalHealth) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String url = String.format(Constants.GET_MEMBER_ID, mentalHealth.getMemberReference());
-        Bundle relatedPersonBundle = restApiUtil.getBatchRequest(url);
+        Bundle relatedPersonBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = Objects.isNull(mentalHealth.getPatientId())
                 ? null
                 : restApiUtil.getPatientById(
-                StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
+                StringUtil.concatString(restApiUtil.getReadBaseUrlForCurrentUser(), FhirConstants.PATIENT, Constants.FORWARD_SLASH,
                         mentalHealth.getPatientId()));
         if (Objects.nonNull(patient) || Objects.nonNull(relatedPerson)) {
             Encounter encounter;
             if (Objects.nonNull(mentalHealth.getEncounter()) && Objects.nonNull(mentalHealth.getEncounter().getId())) {
-                encounter = restApiUtil.getEncounterById(mentalHealth.getEncounter().getId());
+                encounter = restApiUtil.getEncounterByIdForCurrentUser(mentalHealth.getEncounter().getId());
             } else {
                 encounter = encounterConverter.createEncounter(patient, relatedPerson, null, null,
                         mentalHealth.getAssessmentTakenOn());
@@ -335,7 +335,7 @@ public class MentalHealthServiceImpl implements MentalHealthService {
             throw new BadRequestException(2004);
         }
         String url = String.format(Constants.GET_LATEST_OBSERVATION, request.getType(), StringUtil.concatString(FhirConstants.RELATED_PERSON, Constants.FORWARD_SLASH, request.getMemberReference()));
-        Bundle observationBundle = restApiUtil.getBatchRequest(url);
+        Bundle observationBundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.nonNull(observationBundle.getEntry()) && !observationBundle.getEntry().isEmpty()) {
             for (Bundle.BundleEntryComponent entry : observationBundle.getEntry()) {
                 if (entry.getResource() instanceof Observation response) {

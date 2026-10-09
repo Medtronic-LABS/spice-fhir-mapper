@@ -108,6 +108,10 @@ public class PatientTransferServiceImpl implements PatientTransferService {
                 && Objects.nonNull(patient.getLink().getFirst().getOther().getReference())) {
             String memberId = fhirUtils.getIdFromReference(
                     patient.getLink().getFirst().getOther().getReference());
+            // Intentionally cross-district (unscoped, _ALL): a patient transfer is cross-site by
+            // definition, so the receiving site's RelatedPerson may live in a different district than
+            // the acting user's. Scoping this read to the actor's district would return an empty
+            // bundle there and make getFirst() below throw.
             Bundle responseBundle = restApiUtil.getBatchRequest(String.format(Constants.RELATED_PERSON_QUERY_ID, memberId).concat(Constants.PATIENT_ACTIVE_STATUS));
             RelatedPerson relatedPerson = (RelatedPerson) responseBundle.getEntry().getFirst().getResource();
             Bundle transactionBundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);

@@ -94,7 +94,7 @@ class GeneralMedicalReviewServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -448,7 +448,7 @@ class GeneralMedicalReviewServiceImplTest {
         //when
         when(fhirUtils.initiateCodesMap()).thenReturn(new HashMap<>());
         when(fhirUtils.getUniqueId()).thenReturn(com.mdtlabs.coreplatform.commonservice.common.Constants.STRING_FIVE);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
         when(patientStatusConverter.updateConfirmedDiagnosis(confirmDiagnosisDTO, null, Constants.HYPERTENSION, List.of(Constants.HYPERTENSION_DIAGNOSIS_VALUE))).thenReturn(condition);
         doNothing().when(patientStatusConverter).setReference(condition, confirmDiagnosisDTO.getPatientReference(),
                 TestConstants.PATIENT_ID, confirmDiagnosisDTO.getMemberReference());
@@ -473,7 +473,7 @@ class GeneralMedicalReviewServiceImplTest {
 
         //when
         when(investigationService.getLabtestCount(request)).thenReturn(TestConstants.INT_ONE);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(prescriptionService.getPrescriptionCount(request)).thenReturn(TestConstants.ZERO.intValue());
 
         //then
@@ -509,7 +509,7 @@ class GeneralMedicalReviewServiceImplTest {
         ResponseEntity<FhirResponseDTO> responseEntity = new ResponseEntity<>(fhirResponse, HttpStatus.OK);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
         doNothing().when(fhirUtils)
                 .setBundle("", "", Bundle.HTTPVerb.PUT, observation, bundle, request.getProvenance());
         when(restApiUtil.constructRequestEntity(any(Bundle.class))).thenReturn(new HttpEntity<>(bundleDto, headers));
@@ -568,9 +568,9 @@ class GeneralMedicalReviewServiceImplTest {
                 .getRequest()
                 .setUrl(String.format(FhirConstants.RELATED_PERSON_ID, relatedPerson.getIdPart()))
                 .setMethod(Bundle.HTTPVerb.PUT);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(resultBundle);
-        when(restApiUtil.getBatchRequest("RelatedPerson?_id=Patient/urn:uuid:null")).thenReturn(bundle);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_id=Patient/urn:uuid:null")).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
@@ -591,7 +591,7 @@ class GeneralMedicalReviewServiceImplTest {
         patientProvenance.setModifiedDate(new Date());
         patientStatusDTO.setProvenance(patientProvenance);
         patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
@@ -612,7 +612,7 @@ class GeneralMedicalReviewServiceImplTest {
         patientProvenance.setModifiedDate(new Date());
         patientStatusDTO.setProvenance(patientProvenance);
         patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
@@ -633,7 +633,7 @@ class GeneralMedicalReviewServiceImplTest {
         patientProvenance.setModifiedDate(new Date());
         patientStatusDTO.setProvenance(patientProvenance);
         patientStatusDTO.setPatientReference(TestConstants.PATIENT_REFERENCE);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         generalMedicalReviewService.createPatientStatus(patientStatusDTO);
     }
 
@@ -650,7 +650,7 @@ class GeneralMedicalReviewServiceImplTest {
         resultBundle.setIdentifier(identifier);
         resultBundle.addEntry()
                 .setResource(condition);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         PatientStatusDTO result = generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
         Assertions.assertNull(result);
     }
@@ -691,7 +691,7 @@ class GeneralMedicalReviewServiceImplTest {
         resultBundle.addEntry().setResource(substanceCondition);
         resultBundle.addEntry().setResource(hypertensionCondition);
         resultBundle.addEntry().setResource(diabetesCondition);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(resultBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(resultBundle);
         PatientStatusDTO result = generalMedicalReviewService.getPatientStatusDetails(patientStatusDTO);
         Assertions.assertNotNull(result);
     }

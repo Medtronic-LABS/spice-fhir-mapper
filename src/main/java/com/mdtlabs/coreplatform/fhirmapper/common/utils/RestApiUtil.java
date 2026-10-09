@@ -136,6 +136,20 @@ public class RestApiUtil {
     }
 
     /**
+     * <p>
+     * {@link #getReadBaseUrl(String)} for the calling user's own district (UHIS-1885), for call
+     * sites that build a full request URL themselves (e.g. a by-id fetch or a FHIR operation)
+     * instead of going through {@link #getBatchRequestForCurrentUser(String)}. Same caveats apply:
+     * falls back to {@link #getReadBaseUrl()} (cross-partition) when the user has no context or
+     * spans more than one district, and must not be used for endpoints that are meant to stay
+     * cross-district regardless of the caller. <b>Never use this for writes.</b>
+     * </p>
+     */
+    public String getReadBaseUrlForCurrentUser() {
+        return getReadBaseUrl(currentUserDistrictCode());
+    }
+
+    /**
      * Bounds the number of outbound FHIR HTTP calls in flight at once, so a burst of concurrent
      * callers (e.g. a future parallel-fetch feature) can't overwhelm fhirserver's accept queue.
      * Sized from {@code fhir.client.max-concurrent-requests} (default 80) — comfortably above
@@ -253,9 +267,17 @@ public class RestApiUtil {
      * </p>
      */
     public Bundle getBatchRequestForCurrentUser(String url) {
+        return getBatchRequest(url, currentUserDistrictCode());
+    }
+
+    /**
+     * The calling user's own district (see {@link #getBatchRequestForCurrentUser(String)}), or
+     * {@code null} when there is no user context - callers pass it straight to
+     * {@link #getReadBaseUrl(String)}, which treats a blank district as the safe cross-partition default.
+     */
+    private String currentUserDistrictCode() {
         UserContextDTO userDto = UserContextHolder.getUserDto();
-        String districtCode = Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
-        return getBatchRequest(url, districtCode);
+        return Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
     }
 
     /**
@@ -578,17 +600,31 @@ public class RestApiUtil {
 
     /**
      *
-     * Get the encounter by encounter id from fhir server
+     * Get the encounter by encounter id from fhir server, searching every district partition
+     * ({@link #getReadBaseUrl()}). Prefer {@link #getEncounterByIdForCurrentUser(String)} unless
+     * the encounter may legitimately belong to a district other than the caller's.
      *
      * @param id - the unique id of the encounter.
      * @return An {@link Encounter} the encounter of the incoming id
      */
     public Encounter getEncounterById(String id) {
+        return getEncounterById(id, getReadBaseUrl());
+    }
+
+    /**
+     * Same as {@link #getEncounterById(String)}, but scoped to the calling user's own district
+     * (UHIS-1885) - see {@link #getReadBaseUrlForCurrentUser()}.
+     */
+    public Encounter getEncounterByIdForCurrentUser(String id) {
+        return getEncounterById(id, getReadBaseUrlForCurrentUser());
+    }
+
+    private Encounter getEncounterById(String id, String readBaseUrl) {
         return withFhirClientPermit("getEncounterById " + id, () -> {
             HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
             // Use the exchange method to send the GET request with headers
-            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(getReadBaseUrl(), "Encounter/", id), HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(readBaseUrl, "Encounter/", id), HttpMethod.GET, entity, String.class);
 
             // Return the body of the response
             // Parse the JSON string
@@ -599,17 +635,31 @@ public class RestApiUtil {
 
     /**
      *
-     * Get the observation by observation id from fhir server
+     * Get the observation by observation id from fhir server, searching every district partition
+     * ({@link #getReadBaseUrl()}). Prefer {@link #getObservationByIdForCurrentUser(String)} unless
+     * the observation may legitimately belong to a district other than the caller's.
      *
      * @param id - the unique id of the observation.
      * @return An {@link org.hl7.fhir.r4.model.Observation} the observation of the incoming id
      */
     public Observation getObservationById(String id) {
+        return getObservationById(id, getReadBaseUrl());
+    }
+
+    /**
+     * Same as {@link #getObservationById(String)}, but scoped to the calling user's own district
+     * (UHIS-1885) - see {@link #getReadBaseUrlForCurrentUser()}.
+     */
+    public Observation getObservationByIdForCurrentUser(String id) {
+        return getObservationById(id, getReadBaseUrlForCurrentUser());
+    }
+
+    private Observation getObservationById(String id, String readBaseUrl) {
         return withFhirClientPermit("getObservationById " + id, () -> {
             HttpEntity<Object> entity = new HttpEntity<>(buildHeaders());
 
             // Use the exchange method to send the GET request with headers
-            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(getReadBaseUrl(), "Observation/", id), HttpMethod.GET, entity, String.class);
+            ResponseEntity<String> response = restTemplate.exchange(StringUtil.concatString(readBaseUrl, "Observation/", id), HttpMethod.GET, entity, String.class);
 
             // Return the body of the response
             // Parse the JSON string
@@ -620,16 +670,31 @@ public class RestApiUtil {
 
     /**
      *
-     * Get bundle from the fhir server based on request bundle
+     * Get bundle from the fhir server based on request bundle, searching every district partition
+     * ({@link #getReadBaseUrl()}). Prefer {@link #getBundleForCurrentUser(Bundle)} unless the
+     * request may legitimately span districts. This is a read-only batch of GETs; never put a
+     * write entry in it, since a write to {@code _ALL} lands in the default partition.
      *
      * @param requestBundle  The request FHIR Bundle entity
      * @return response FHIR Bundle entity
      */
     public Bundle getBundle(Bundle requestBundle) {
+        return getBundle(requestBundle, getReadBaseUrl());
+    }
+
+    /**
+     * Same as {@link #getBundle(Bundle)}, but scoped to the calling user's own district
+     * (UHIS-1885) - see {@link #getReadBaseUrlForCurrentUser()}.
+     */
+    public Bundle getBundleForCurrentUser(Bundle requestBundle) {
+        return getBundle(requestBundle, getReadBaseUrlForCurrentUser());
+    }
+
+    private Bundle getBundle(Bundle requestBundle, String readBaseUrl) {
         return withFhirClientPermit("getBundle", () -> {
             HttpEntity<Bundle> entity = constructRequestEntity(requestBundle);
             ResponseEntity<String> response = restTemplate.exchange(
-                    getReadBaseUrl(),
+                    readBaseUrl,
                     HttpMethod.POST,
                     entity,
                     String.class
@@ -644,6 +709,11 @@ public class RestApiUtil {
     /**
      * <p>
      * Get Site related Organization details of a Patient.
+     * </p>
+     * <p>
+     * Intentionally cross-district (UHIS-2180 follow-up): its only caller resolves a member found by
+     * a national-id/name/phone identity lookup that is itself cross-district, so the patient fetched
+     * here has to be searched across partitions too.
      * </p>
      *
      * @param memberId {@link String} - Patient Member ID
@@ -676,6 +746,11 @@ public class RestApiUtil {
     /**
      * <p>
      * Get Related person details based on the given URL.
+     * </p>
+     * <p>
+     * Searches every district partition (UHIS-2180 follow-up): used for identity lookups that must
+     * see a member registered in any district. For a per-user lookup use
+     * {@link #getBatchRequestForCurrentUser(String)} instead.
      * </p>
      *
      * @param url - A {@link String} variable with FHIR url.

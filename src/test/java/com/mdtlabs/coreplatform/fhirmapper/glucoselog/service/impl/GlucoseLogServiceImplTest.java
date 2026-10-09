@@ -45,7 +45,7 @@ class GlucoseLogServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -83,7 +83,7 @@ class GlucoseLogServiceImplTest {
 
         //when
         when(fhirUtils.getCodeDetails()).thenReturn(codeDetails);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
         when(bloodGlucoseConverter.convertObservationToGlucoseLogDTO(observation)).thenReturn(glucoseLogDTO);
 
         //then
@@ -101,7 +101,7 @@ class GlucoseLogServiceImplTest {
 
         //when
         when(fhirUtils.getCodeDetails()).thenReturn(codeDetails);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         List<GlucoseLogDTO> response = glucoseLogService.getPatientGlucoseLogs(requestDTO);

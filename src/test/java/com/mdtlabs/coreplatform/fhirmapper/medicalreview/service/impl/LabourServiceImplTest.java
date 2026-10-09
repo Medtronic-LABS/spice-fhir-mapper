@@ -70,7 +70,7 @@ class LabourServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -182,7 +182,7 @@ class LabourServiceImplTest {
         patient.addIdentifier(tbIdentifier);
         entryComponent.setResource(patient);
         contactTracingBundle.addEntry(entryComponent);
-        when(restApiUtil.getBatchRequest(any())).thenReturn(contactTracingBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(contactTracingBundle);
 
         doNothing().when(patientService).setPatientReferenceInEncounterDetails(motherDTO.getEncounter(), bundle);
         when(patientService.createOrUpdateMedicalReviewEncounter(motherDTO.getId(), motherDTO.getEncounter(),

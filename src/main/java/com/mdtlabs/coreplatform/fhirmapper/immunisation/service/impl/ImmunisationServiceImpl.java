@@ -328,7 +328,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      */
     private Bundle updateImmunisation(ImmunisationDTO immunisationDTO, Bundle bundle, ProvenanceDTO provenance,
                                       String encounterId, List<String> vaccinatedDose, List<String> missedDose, String missedReason) {
-        Bundle immunisationBundle = restApiUtil.getBatchRequest(String.format(Constants.IMMUNIZATION_REPORT_QUERY,
+        Bundle immunisationBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.IMMUNIZATION_REPORT_QUERY,
                 immunisationDTO.getId()));
         Immunization immunization = (Immunization) immunisationBundle.getEntryFirstRep().getResource();
         immunization.setEncounter(new Reference(encounterId));
@@ -395,7 +395,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         List<ImmunisationDTO> immunisationList = new ArrayList<>();
 
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.nonNull(requestDTO.getBirthDate())) {
-            Bundle immunisationBundle = restApiUtil.getBatchRequest(
+            Bundle immunisationBundle = restApiUtil.getBatchRequestForCurrentUser(
                     String.format(Constants.IMMUNIZATION_BY_PATIENT_REFERENCE, requestDTO.getPatientReference()));
 
             if (Objects.nonNull(immunisationBundle.getEntry())) {
@@ -471,7 +471,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
         ImmunisationSummaryDTO summaryDTO = new ImmunisationSummaryDTO();
 
         if (Objects.nonNull(requestDTO.getEncounterId())) {
-            Observation observation = (Observation) restApiUtil.getBatchRequest(String.format(
+            Observation observation = (Observation) restApiUtil.getBatchRequestForCurrentUser(String.format(
                     Constants.GET_OBSERVATION_BY_ENCOUNTER_ID, requestDTO.getEncounterId())).getEntry().getFirst().getResource();
 
             if (Objects.isNull(observation)) {
@@ -553,7 +553,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
      * @param provenanceDTO - Provenance dto
      */
     private void updateObservation(ImmunisationSummaryDTO request, Bundle bundle, ProvenanceDTO provenanceDTO) {
-        Observation observation = (Observation) restApiUtil.getBatchRequest(String.format(
+        Observation observation = (Observation) restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.GET_OBSERVATION_BY_ENCOUNTER_ID, request.getEncounterId())).getEntry().getFirst().getResource();
         fhirAssessmentMapper.createObservationComponent(request.getLastScheduledDateReason(),
                 Constants.KEY_LAST_SCHEDULED_DATE_REASON, observation.getComponent());
@@ -592,7 +592,7 @@ public class ImmunisationServiceImpl implements ImmunisationService {
     @Override
     public ImmunisationSummaryDTO getImmunisationHistory(String encounterId) {
         ImmunisationSummaryDTO summaryDTO = new ImmunisationSummaryDTO();
-        Observation observation = (Observation) restApiUtil.getBatchRequest(String.format(
+        Observation observation = (Observation) restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.GET_OBSERVATION_BY_ENCOUNTER_ID, encounterId)).getEntry().getFirst().getResource();
 
         if (Objects.isNull(observation)) {

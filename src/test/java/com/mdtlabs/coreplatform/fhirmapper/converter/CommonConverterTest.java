@@ -73,7 +73,7 @@ class CommonConverterTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -987,7 +987,7 @@ class CommonConverterTest {
         String memberReference = TestConstants.PATIENT_REFERENCE;
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(TestDataProvider.getObservationBundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(TestDataProvider.getObservationBundle());
 
         //then
         Observation response = commonConverter.createRiskLevelObservation(riskLevel, riskMessage, memberReference);
@@ -1002,7 +1002,7 @@ class CommonConverterTest {
         String memberReference = TestConstants.PATIENT_REFERENCE;
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         //then
         Observation response = commonConverter.createRiskLevelObservation(riskLevel, riskMessage, memberReference);
@@ -1060,7 +1060,7 @@ class CommonConverterTest {
         bundle.getEntry().getFirst().setResource(new Condition());
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         //then
         Condition response = commonConverter.getConfirmDiagnosis(patientId, type);

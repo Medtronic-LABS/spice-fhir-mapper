@@ -72,7 +72,7 @@ public class QuestionnaireResponseConverter {
         String mentalHealthSearch = String.format(Constants.MENTAL_HEALTH_OBSERVATION_QUERY,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR + Constants.OBSERVATION_MENTAL_HEALTH,
                 FhirConstants.RELATED_PERSON + Constants.FORWARD_SLASH + mentalHealthObservationDTO.getRelatedPersonId());
-        Bundle bundle = restApiUtil.getBatchRequest(mentalHealthSearch);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(mentalHealthSearch);
         Map<String, QuestionnaireResponse> existingMentalHealthDetails = new HashMap<>();
         Observation mentalHealthObservation = null;
 
@@ -220,7 +220,7 @@ public class QuestionnaireResponseConverter {
     public QuestionnaireResponse createMentalHealthQuestionnaireResponse(MentalHealthDTO mentalHealthDTO, Date date, String type) {
         QuestionnaireResponse questionnaireResponse = new QuestionnaireResponse();
         if (Objects.nonNull(mentalHealthDTO.getQuestionnaireId())) {
-            Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.QUESTIONNAIRE_RESPONSE_ID, mentalHealthDTO.getQuestionnaireId(), type));
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.QUESTIONNAIRE_RESPONSE_ID, mentalHealthDTO.getQuestionnaireId(), type));
             if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
                 for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                     if (entry.getResource() instanceof QuestionnaireResponse response) {

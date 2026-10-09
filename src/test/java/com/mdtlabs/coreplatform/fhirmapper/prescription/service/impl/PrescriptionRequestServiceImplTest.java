@@ -84,7 +84,7 @@ class PrescriptionRequestServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -774,7 +774,7 @@ class PrescriptionRequestServiceImplTest {
         bundle.getEntry().getFirst().setResource(TestDataProvider.getMedicationBundle());
 
         //when
-        when(restApiUtil.getBundle(any())).thenReturn(bundle);
+        when(restApiUtil.getBundleForCurrentUser(any())).thenReturn(bundle);
 
         //then
         Map<String, List<PrescriptionDTO>> response = prescriptionRequestService.getPrescriptionHistoryByPrescriptions(prescriptionIds);

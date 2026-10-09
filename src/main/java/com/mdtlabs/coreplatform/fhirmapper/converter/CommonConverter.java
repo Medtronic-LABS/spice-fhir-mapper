@@ -1247,7 +1247,7 @@ public class CommonConverter {
      */
     public Observation createRiskLevelObservation(String riskLevel, String riskMessage, String memberReference) {
         Observation riskObservation = null;
-        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_RED_RISK_DETAILS,
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_RED_RISK_DETAILS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
                         + Constants.VERTICAL_BAR + Constants.OBSERVATION_RISK_LEVEL, memberReference));
         if (!resultBundle.getEntry().isEmpty()) {
@@ -1416,7 +1416,7 @@ public class CommonConverter {
     public Condition getConfirmDiagnosis(String patientId, String type) {
         AtomicReference<Condition> confirmedNCDCondition = new AtomicReference<>();
         String url = String.format(Constants.CONDITION_QUERY_VERIFICATION_STATUS_WITH_IDENTIFIER, patientId, type);
-        Bundle resultBundle = restApiUtil.getAllPages(url);
+        Bundle resultBundle = restApiUtil.getAllPagesForCurrentUser(url);
         resultBundle.getEntry().stream().map(Bundle.BundleEntryComponent::getResource)
                 .filter(resource -> resource instanceof Condition)
                 .map(resource -> (Condition) resource)

@@ -567,6 +567,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public PatientValidationResponseDTO isPatientPresentInRelatedPerson(BioDataDTO request) {
         String url =String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue());
+        // Intentionally cross-district (UHIS-2180 follow-up): this national-id duplicate check
+        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
         Bundle bundle = restApiUtil.getBatchRequest(url);
         if (!bundle.getEntry().isEmpty()) {
             RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
@@ -585,6 +587,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw new DataNotAcceptableException(20100);
         }
         PatientValidationResponseDTO patientValidationResponse = new PatientValidationResponseDTO();
+        // Intentionally cross-district (UHIS-2180 follow-up): this name/phone/country duplicate check
+        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
         Bundle basicDetailBundle = restApiUtil.getBatchRequest(String.format(
                 Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.PATIENT_IDENTIFIER
                         + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER, request.getFirstName(),
@@ -632,6 +636,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             String relatedPersonIds = relatedPersonList.keySet().stream()
                     .map(Constants.RELATED_PERSON::concat)
                     .collect(Collectors.joining(Constants.COMMA));
+            // Intentionally cross-district (UHIS-2180 follow-up): this lookup of encounters for members matched by the identity check above
+            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
             Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
                     FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING, relatedPersonIds));
             if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
@@ -711,6 +717,9 @@ public class RegistrationServiceImpl implements RegistrationService {
                         .equals(FhirIdentifierConstants.ORGANIZATION_ID_SYSTEM_URL)).map(Identifier::getValue)
                 .findFirst().orElse(null);
         Organization organization = null;
+        // Intentionally cross-district (UHIS-2180 follow-up): Organization is master data, and fhir-server pins reads of
+        // it to the DEFAULT partition regardless of the tenant segment (SharedTypeDefaultPartitionInterceptor), so
+        // scoping this read to a district would change nothing.
         Bundle orgBundle = restApiUtil.getBatchRequest(String.format(Constants.ORGANIZATION_PARAMS, organizationId));
         if (!orgBundle.getEntry().isEmpty()) {
             for (Bundle.BundleEntryComponent entry : orgBundle.getEntry()) {

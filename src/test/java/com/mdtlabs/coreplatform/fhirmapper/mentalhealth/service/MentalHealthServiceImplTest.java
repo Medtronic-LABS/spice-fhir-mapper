@@ -68,7 +68,7 @@ public class MentalHealthServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -148,7 +148,7 @@ public class MentalHealthServiceImplTest {
 
         //when
         when(restApiUtil.getPatientById(any())).thenReturn(TestDataProvider.getPatient());
-        when(restApiUtil.getBatchRequest(url)).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(url)).thenReturn(bundle);
         when(encounterConverter.createEncounter(null, relatedPerson, location,
                 null, new Date())).thenReturn(encounter);
         when(questionnaireResponseConverter.createMentalHealthQuestionnaireResponse(request.getPhq9(), request.getAssessmentTakenOn() , Constants.PHQ9)).thenReturn(questionnaireResponse);
@@ -211,7 +211,7 @@ public class MentalHealthServiceImplTest {
                 .setUrl(String.format(Constants.QUESTIONNAIRE_RESPONSE_BY_MEMBER_ID, request.getMemberReference(), request.getType()))
                 .setMethod(Bundle.HTTPVerb.GET);
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
         mentalHealthService.getMentalHealthDetails(request);
 
     }
@@ -232,8 +232,8 @@ public class MentalHealthServiceImplTest {
         Encounter encounter = TestDataProvider.getEncounter();
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(bundle);
-        when(restApiUtil.getEncounterById(mentalHealth.getEncounter().getId())).thenReturn(encounter);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(bundle);
+        when(restApiUtil.getEncounterByIdForCurrentUser(mentalHealth.getEncounter().getId())).thenReturn(encounter);
         when(assessmentService.createSubstanceAbuseObservation(mentalHealth, encounter)).thenReturn(substanceAbuse);
         when(assessmentService.createSuicideObservation(mentalHealth, encounter)).thenReturn(suicideScreener);
         mentalHealthService.createMentalHealthCondition(mentalHealth);
@@ -250,7 +250,7 @@ public class MentalHealthServiceImplTest {
         response.setComponent(TestDataProvider.getObservstionComponentList());
 
         //when
-        when(restApiUtil.getBatchRequest(any())).thenReturn(observationBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(observationBundle);
         mentalHealthService.getMentalHealthCondition(request);
     }
 

@@ -370,6 +370,8 @@ public class SearchPersonDetailsConverter {
                                           RelatedPerson relatedPerson,
                                           boolean scopeToCurrentUser) {
         String url = String.format(Constants.GET_PATIENT_APPOINTMENT, relatedPerson.getIdPart(), FhirIdentifierConstants.APPOINTMENT_TYPE_SYSTEM_URL, Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE);
+        // Cross-district unless the caller opts in with scopeToCurrentUser (UHIS-2180 follow-up): left unscoped
+        // by default so callers other than tele-support keep the existing cross-district lookup.
         Bundle appointmentBundle = scopeToCurrentUser
                 ? restApiUtil.getBatchRequestForCurrentUser(url)
                 : restApiUtil.getBatchRequest(url);
@@ -397,6 +399,8 @@ public class SearchPersonDetailsConverter {
     private void setPatientHealthInsuranceDetails(Patient patient, PatientDetailsDTO patientDetailsDTO,
                                                   boolean scopeToCurrentUser) {
         String url = String.format(Constants.GET_PATIENT_COVERAGE, patient.getIdPart());
+        // Cross-district unless the caller opts in with scopeToCurrentUser (UHIS-2180 follow-up): left unscoped
+        // by default so callers other than tele-support keep the existing cross-district lookup.
         Bundle coverageBundle = scopeToCurrentUser
                 ? restApiUtil.getBatchRequestForCurrentUser(url)
                 : restApiUtil.getBatchRequest(url);

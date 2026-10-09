@@ -811,7 +811,7 @@ public class LabourServiceImpl implements LabourService {
      * @return A Bundle object containing all the details related to the encounter.
      */
     private Bundle getEncounterDetailsEverything(String id) {
-        IGenericClient client = fhirUtils.getClient(restApiUtil.getReadBaseUrl(), CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = fhirUtils.getClient(restApiUtil.getReadBaseUrlForCurrentUser(), CommonUtil.getClient(), CommonUtil.getAuthToken());
         return client.operation()
                 .onInstance(new IdType(Constants.FHIR_RESOURCE_ENCOUNTER, id))
                 .named(Constants.EVERYTHING)
@@ -848,7 +848,7 @@ public class LabourServiceImpl implements LabourService {
      * {@inheritDoc}
      */
     public Boolean checkChildContactTracing(String motherMemberReference) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference));
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.SEARCH_RELATED_PERSON, motherMemberReference));
         AtomicReference<Boolean> isContactTraceUpdate = new AtomicReference<>();
         bundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof  Patient patient) {

@@ -525,4 +525,106 @@ public class RestApiUtilTest {
                 ids.add(entry.getResource().getIdElement().toUnqualifiedVersionless().getValue()));
         return ids;
     }
+
+    private void usePartitionedServerWithUserDistrict(String districtCode) {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        if (districtCode != null) {
+            UserContextDTO userDto = new UserContextDTO();
+            userDto.setDistrictCode(districtCode);
+            UserContextHolder.setUserDto(userDto);
+        }
+    }
+
+    private void stubExchangeResponse(String body) {
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(new ResponseEntity<>(body, HttpStatus.OK));
+    }
+
+    private void verifyExchange(String expectedUrl, HttpMethod expectedMethod) {
+        verify(restTemplate).exchange(org.mockito.ArgumentMatchers.eq(expectedUrl),
+                org.mockito.ArgumentMatchers.eq(expectedMethod), any(HttpEntity.class), any(Class.class));
+    }
+
+    @Test
+    void getReadBaseUrlForCurrentUser_userHasDistrictCode_scopesToItsDistrict() {
+        usePartitionedServerWithUserDistrict("52");
+        assertEquals("http://fhirserver:8091/fhir/52/", restApiUtil.getReadBaseUrlForCurrentUser());
+    }
+
+    @Test
+    void getReadBaseUrlForCurrentUser_noUserContext_fallsBackToAllPartitions() {
+        usePartitionedServerWithUserDistrict(null);
+        assertEquals("http://fhirserver:8091/fhir/_ALL/", restApiUtil.getReadBaseUrlForCurrentUser());
+    }
+
+    @Test
+    void getReadBaseUrlForCurrentUser_partitionModeDisabled_returnsPlainBaseUrl() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("52");
+        UserContextHolder.setUserDto(userDto);
+        assertEquals("http://fhirserver:8091/fhir/", restApiUtil.getReadBaseUrlForCurrentUser());
+    }
+
+    @Test
+    void getEncounterByIdForCurrentUser_scopesRequestUriToUsersDistrict() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Encounter\",\"id\":\"7\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertEquals("7", restApiUtil.getEncounterByIdForCurrentUser("7").getIdElement().getIdPart());
+            verifyExchange("http://fhirserver:8091/fhir/52/Encounter/7", HttpMethod.GET);
+        }
+    }
+
+    @Test
+    void getEncounterById_staysCrossPartition() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Encounter\",\"id\":\"7\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getEncounterById("7"));
+            verifyExchange("http://fhirserver:8091/fhir/_ALL/Encounter/7", HttpMethod.GET);
+        }
+    }
+
+    @Test
+    void getObservationByIdForCurrentUser_scopesRequestUriToUsersDistrict() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Observation\",\"id\":\"9\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertEquals("9", restApiUtil.getObservationByIdForCurrentUser("9").getIdElement().getIdPart());
+            verifyExchange("http://fhirserver:8091/fhir/52/Observation/9", HttpMethod.GET);
+        }
+    }
+
+    @Test
+    void getObservationById_staysCrossPartition() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Observation\",\"id\":\"9\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getObservationById("9"));
+            verifyExchange("http://fhirserver:8091/fhir/_ALL/Observation/9", HttpMethod.GET);
+        }
+    }
+
+    @Test
+    void getBundleForCurrentUser_postsToUsersDistrict() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Bundle\",\"type\":\"batch-response\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getBundleForCurrentUser(new Bundle()));
+            verifyExchange("http://fhirserver:8091/fhir/52/", HttpMethod.POST);
+        }
+    }
+
+    @Test
+    void getBundle_staysCrossPartition() {
+        usePartitionedServerWithUserDistrict("52");
+        stubExchangeResponse("{\"resourceType\":\"Bundle\",\"type\":\"batch-response\"}");
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getBundle(new Bundle()));
+            verifyExchange("http://fhirserver:8091/fhir/_ALL/", HttpMethod.POST);
+        }
+    }
 }

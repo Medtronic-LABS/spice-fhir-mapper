@@ -173,6 +173,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         String relatedPersonSearch = String.format(Constants.RELATED_PERSON_QUERY,
                 FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID + Constants.VERTICAL_BAR + identifier ,
                 FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL + Constants.VERTICAL_BAR + request.getCountryId());
+        // Intentionally cross-district (UHIS-2180 follow-up): this national-id/country lookup of an already-screened person
+        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
         Bundle responseBundle = restApiUtil.getBatchRequest(relatedPersonSearch);
 
         for (Bundle.BundleEntryComponent entry : responseBundle.getEntry()) {
@@ -427,7 +429,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 && Objects.nonNull(requestDTO.getReferredReasons())
                 && !requestDTO.getReferredReasons().isEmpty()) {
             if (Objects.nonNull(patient) && Objects.nonNull(patient.getIdPart())) {
-                Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
+                Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
                         Constants.PATIENT_PREFIX + patient.getIdPart()));
                 Bundle serviceRequestBundle = new Bundle();
                 for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
@@ -649,7 +651,7 @@ public class ScreeningServiceImpl implements ScreeningService {
             }
             String url = String.format(Constants.FETCH_LATEST_OBSERVATION_QUERY, FhirConstants.PREGNANCY.toLowerCase(),
                     Observation.ObservationStatus.PRELIMINARY.name().toLowerCase(), relatedPerson.getIdPart());
-            Bundle pregnancyBundle = restApiUtil.getBatchRequest(url);
+            Bundle pregnancyBundle = restApiUtil.getBatchRequestForCurrentUser(url);
             if (pregnancyBundle.getEntry().isEmpty()) {
                 observation = pregnancyConverter.createPregnancyObservation(pregnancyDetailsDTO);
             } else {

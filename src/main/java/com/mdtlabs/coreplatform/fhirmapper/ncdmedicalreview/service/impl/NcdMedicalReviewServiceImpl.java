@@ -689,7 +689,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     public NcdMedicalReviewResponse ncdMedicalReviewSummary(MedicalReviewRequestDTO request) {
         fhirUtils.initiateCodesMap();
-        Bundle bundle = restApiUtil.getAllPages(String.format(GET_ENCOUNTER_DETAILS, request.getEncounterReference()));
+        Bundle bundle = restApiUtil.getAllPagesForCurrentUser(String.format(GET_ENCOUNTER_DETAILS, request.getEncounterReference()));
 
         NcdMedicalReviewResponse response = new NcdMedicalReviewResponse();
         if (!bundle.getEntry().isEmpty()) {
@@ -789,7 +789,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
     private List<Condition> getPatientDiagnosis(String patientReference) {
         List<Condition> conditions = new ArrayList<>();
         String url = String.format(GET_PATIENT_DIAGNOSIS, FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, patientReference);
-        Bundle resultBundle  = restApiUtil.getBatchRequest(url);
+        Bundle resultBundle  = restApiUtil.getBatchRequestForCurrentUser(url);
         if (!resultBundle.isEmpty()) {
             conditions = resultBundle.getEntry().stream().map(entry -> (Condition) entry.getResource()).toList();
         }
@@ -860,7 +860,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     public List<String> getEncounterIdsByVisit(String encounterId) {
         List<String> encounterIds = new ArrayList<>();
-        Bundle bundleEncounters = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_PART_OF,
+        Bundle bundleEncounters = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_PART_OF,
                 StringUtil.concatString(String.valueOf(ResourceType.Encounter), Constants.FORWARD_SLASH, encounterId)));
         if (!bundleEncounters.getEntry().isEmpty()) {
             bundleEncounters.getEntry().forEach(resource -> {
@@ -885,7 +885,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
      */
     private void getMedicalReviewDetailsByVisit(NcdMedicalReviewResponse response, String encounterId) {
         if (!encounterId.isEmpty()) {
-            Bundle batchRequest = restApiUtil.getAllPages(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, encounterId,
+            Bundle batchRequest = restApiUtil.getAllPagesForCurrentUser(String.format(Constants.REV_INCLUDE_ENCOUNTER_IDS, encounterId,
                     Constants.OBSERVATION, Constants.FHIR_RESOURCE_MEDICATION_REQUEST, Constants.FHIR_RESOURCE_DIAGNOSTIC_REPORT));
 
             if (!batchRequest.getEntry().isEmpty()) {
@@ -923,7 +923,7 @@ public class NcdMedicalReviewServiceImpl implements NcdMedicalReviewService {
         if (Objects.isNull(requestDTO.getPatientReference())) {
             throw new SpiceValidation();
         }
-        Bundle resultBundle = restApiUtil.getBatchRequest(String.format(GET_LIFESTYLE_DETAILS,
+        Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_LIFESTYLE_DETAILS,
                 FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL, Constants.OBSERVATION_LIFESTYLE, requestDTO.getPatientReference()));
         List<LifestyleResponseDTO> lifestyleResponses = new ArrayList<>();
         Map<String, String> valueComments = new HashMap<>();

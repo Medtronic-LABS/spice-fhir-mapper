@@ -140,7 +140,7 @@ public class AssessmentServiceImplTest {
     @BeforeEach
     void stubPagedFhirFetch() {
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0)))
-                .when(restApiUtil).getAllPages(anyString());
+                .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequestForCurrentUser(invocation.getArgument(0)))
                 .when(restApiUtil).getAllPagesForCurrentUser(anyString());
         lenient().doAnswer(invocation -> restApiUtil.getBatchRequest(invocation.getArgument(0),
@@ -2490,7 +2490,7 @@ public class AssessmentServiceImplTest {
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(null);
 
         Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
@@ -2498,19 +2498,19 @@ public class AssessmentServiceImplTest {
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(Collections.emptyList());
 
         Assertions.assertTrue(result.isEmpty());
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
     void getReferralFacilityTypesByEncounterIds_returnsNcdVitalFromValueString() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(
                 observationBundle(ncdReferralFacilityObservation("499013", "Upazila Health Complex")));
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499013"));
 
         Assertions.assertEquals(1, result.size());
         Assertions.assertEquals("Upazila Health Complex", result.get("499013"));
-        verify(restApiUtil).getBatchRequest(argThat(url ->
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url ->
                 url.startsWith("Observation?identifier=")
                         && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
                         + Constants.VERTICAL_BAR + Constants.NCD_REFERRAL_FACILITY_TYPE)
@@ -2521,7 +2521,7 @@ public class AssessmentServiceImplTest {
 
     @Test
     void getReferralFacilityTypesByEncounterIds_returnsSummaryReferralFacilityType() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(
                 observationBundle(summaryReferralFacilityObservation("499014", Constants.REFERRAL_FACILITY_TYPE,
                         "District Hospital")));
 
@@ -2535,7 +2535,7 @@ public class AssessmentServiceImplTest {
         Bundle bundle = observationBundle(
                 summaryReferralFacilityObservation("499015", Constants.REFERRAL_FACILITY_TYPE, "Summary Facility"),
                 ncdReferralFacilityObservation("499015", "NCD Facility"));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499015"));
 
@@ -2547,7 +2547,7 @@ public class AssessmentServiceImplTest {
         Bundle bundle = observationBundle(
                 ncdReferralFacilityObservation("499016", "NCD Facility"),
                 summaryReferralFacilityObservation("499016", Constants.REFERRAL_FACILITY_TYPE, "Summary Facility"));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499016"));
 
@@ -2559,7 +2559,7 @@ public class AssessmentServiceImplTest {
         Bundle bundle = observationBundle(
                 ncdReferralFacilityObservation("499017", String.valueOf(Constants.MINUS_ONE)),
                 ncdReferralFacilityObservation("499018", "  "));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499017", "499018"));
 
@@ -2568,19 +2568,19 @@ public class AssessmentServiceImplTest {
 
     @Test
     void getReferralFacilityTypesByEncounterIds_skipsBlankEncounterIdsAndDeduplicates() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(
                 observationBundle(ncdReferralFacilityObservation("499019", "PHC")));
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(
                 List.of("499019", "", "499019", "   "));
 
         Assertions.assertEquals("PHC", result.get("499019"));
-        verify(restApiUtil, times(1)).getBatchRequest(anyString());
+        verify(restApiUtil, times(1)).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
     void getReferralFacilityTypesByEncounterIds_returnsChildReferralFacilityTypeFromSummary() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(
                 observationBundle(summaryReferralFacilityObservation("499020", Constants.CHILD_REFERRAL_FACILITY_TYPE,
                         "Child Welfare Centre")));
 
@@ -2597,7 +2597,7 @@ public class AssessmentServiceImplTest {
         CodeableConcept value = new CodeableConcept();
         value.setText("Upazila Health Complex");
         observation.setValue(value);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(observationBundle(observation));
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499021"));
 
@@ -2614,7 +2614,7 @@ public class AssessmentServiceImplTest {
         value.addCoding().setCode("uhc").setDisplay("Upazila Health Complex");
         component.setValue(value);
         observation.addComponent(component);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(observationBundle(observation));
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499022"));
 
@@ -2623,11 +2623,11 @@ public class AssessmentServiceImplTest {
 
     @Test
     void getReferralFacilityTypesByEncounterIds_queriesOnlyReferralFacilityObservationTypes() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499027"));
 
-        verify(restApiUtil).getBatchRequest(argThat(url ->
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url ->
                 url.startsWith("Observation?identifier=")
                         && url.contains(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL
                         + Constants.VERTICAL_BAR + Constants.NCD_REFERRAL_FACILITY_TYPE)
@@ -2639,7 +2639,7 @@ public class AssessmentServiceImplTest {
 
     @Test
     void getReferralFacilityTypesByEncounterIds_handlesNullBundleEntries() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499023"));
 
@@ -2652,7 +2652,7 @@ public class AssessmentServiceImplTest {
         observation.addIdentifier().setSystem(FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL)
                 .setValue(Constants.NCD_REFERRAL_FACILITY_TYPE);
         observation.getValueStringType().setValue("Should Not Map");
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(observationBundle(observation));
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(observationBundle(observation));
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499024"));
 
@@ -2664,7 +2664,7 @@ public class AssessmentServiceImplTest {
         Bundle bundle = observationBundle(
                 ncdReferralFacilityObservation("499025", "Facility A"),
                 summaryReferralFacilityObservation("499026", Constants.REFERRAL_FACILITY_TYPE, "Facility B"));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(bundle);
 
         Map<String, String> result = assessmentService.getReferralFacilityTypesByEncounterIds(List.of("499025", "499026"));
 
@@ -2678,11 +2678,11 @@ public class AssessmentServiceImplTest {
         List<String> encounterIds = IntStream.range(0, Constants.REFERRAL_FACILITY_ENCOUNTER_BATCH_SIZE + 1)
                 .mapToObj(i -> "enc-" + i)
                 .toList();
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(new Bundle());
 
         assessmentService.getReferralFacilityTypesByEncounterIds(encounterIds);
 
-        verify(restApiUtil, times(2)).getBatchRequest(anyString());
+        verify(restApiUtil, times(2)).getBatchRequestForCurrentUser(anyString());
     }
 
     private static Bundle observationBundle(Observation... observations) {

@@ -1438,6 +1438,8 @@ public class PatientServiceImpl implements PatientService {
                 || Objects.isNull(identifierValue) || identifierValue.trim().isEmpty()) {
             return Boolean.FALSE;
         }
+        // Intentionally cross-district (UHIS-2180 follow-up): this identifier-uniqueness check
+        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
         Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_IDENTIFIER_COUNT_ONE,
             StringUtil.concatString(FhirIdentifierConstants.BASE_URL, identifierSystem), identifierValue));
         return Objects.nonNull(bundle) && Objects.nonNull(bundle.getTotal()) && bundle.getTotal() > 0;
@@ -1457,11 +1459,15 @@ public class PatientServiceImpl implements PatientService {
 
         Bundle mergedBundle = new Bundle();
         if (StringUtils.isNotBlank(phoneNumber)) {
+            // Intentionally cross-district (UHIS-2180 follow-up): this phone duplicate-nudge check
+            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
             Bundle phoneBundle = restApiUtil.getBatchRequest(
                     String.format(Constants.GET_RELATED_PERSON_BY_PHONE_COUNT, phoneNumber));
             mergeRelatedPersons(phoneBundle, mergedBundle);
         }
         if (StringUtils.isNotBlank(nationalId)) {
+            // Intentionally cross-district (UHIS-2180 follow-up): this national-id duplicate-nudge check
+            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
             Bundle nationalIdBundle = restApiUtil.getBatchRequest(String.format(
                     Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
                     FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
@@ -3469,7 +3475,7 @@ public class PatientServiceImpl implements PatientService {
                     Constants.ONE,
                     patientReference);
 
-            Bundle bundle = restApiUtil.getBatchRequest(url);
+            Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
 
             if (!bundle.getEntry().isEmpty()) {
                 return bundle;
@@ -4813,7 +4819,7 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                     requestDTO.getLimit(), requestDTO.getSkip()));
         }
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         Map<String, PatientDetailsDTO> patientDetails = new HashMap<>();
         for (Bundle.BundleEntryComponent component: bundle.getEntry()) {
             Patient patient = (Patient) component.getResource();
@@ -4824,7 +4830,7 @@ public class PatientServiceImpl implements PatientService {
         if (requestDTO.isReferredReasonsRequired() && !patientIds.isEmpty()) {
             url = String.format(Constants.SERVICE_REQUEST_BY_PATIENT_ID_QUERY,
                     String.join(Constants.COMMA, patientDetails.keySet()));
-            bundle = restApiUtil.getBatchRequest(url);
+            bundle = restApiUtil.getBatchRequestForCurrentUser(url);
             for (Bundle.BundleEntryComponent component : bundle.getEntry()) {
                 ServiceRequest serviceRequest = (ServiceRequest) component.getResource();
                 PatientDetailsDTO patientDetailsDTO = patientDetails.get(
@@ -5254,6 +5260,8 @@ public class PatientServiceImpl implements PatientService {
         String searchRelatedPersonQuery = String.format(
                 Constants.SEARCH_RELATED_PERSON,
                 requestDTO.getId());
+        // Cross-district unless the caller opts in with scopeToCurrentUser (UHIS-2180 follow-up): left unscoped
+        // by default so callers other than tele-support keep the existing cross-district lookup.
         Bundle bundle = scopeToCurrentUser
                 ? restApiUtil.getBatchRequestForCurrentUser(searchRelatedPersonQuery)
                 : restApiUtil.getBatchRequest(searchRelatedPersonQuery);
@@ -5397,6 +5405,8 @@ public class PatientServiceImpl implements PatientService {
     private List<String> getProvisionalDiagnosisDetails(String memberId, boolean scopeToCurrentUser) {
         List<String> provisionalDiagnosis = new ArrayList<>();
         String url =  String.format(Constants.PROVISIONAL_DIAGNOSIS_QUERY, memberId);
+        // Cross-district unless the caller opts in with scopeToCurrentUser (UHIS-2180 follow-up): left unscoped
+        // by default so callers other than tele-support keep the existing cross-district lookup.
         Bundle bundle = scopeToCurrentUser
                 ? restApiUtil.getAllPagesForCurrentUser(url)
                 : restApiUtil.getAllPages(url);
@@ -5492,7 +5502,7 @@ public class PatientServiceImpl implements PatientService {
         RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
         Patient patient = null;
         if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
-            patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT,
+            patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrlForCurrentUser(), FhirConstants.PATIENT,
                     Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
         } else {
             patient = patientConverter.createPatientFromRelatedPerson(relatedPerson);
@@ -5944,7 +5954,7 @@ public class PatientServiceImpl implements PatientService {
         provenanceDTO.setUserId(requestDTO.getUserId().toString());
         provenanceDTO.setOrganizationId(requestDTO.getSiteId().toString());
         provenanceDTO.setModifiedDate(requestDTO.getScreeningDateTime());
-        Bundle relatedPersonbundle = restApiUtil.getBatchRequest(String.format(Constants.GET_MEMBER_ID, memberFhirId));
+        Bundle relatedPersonbundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_MEMBER_ID, memberFhirId));
         List<Bundle.BundleEntryComponent> entries = relatedPersonbundle.getEntry();
         RelatedPerson relatedPerson = null;
         if (entries.isEmpty()) {
@@ -5995,7 +6005,7 @@ public class PatientServiceImpl implements PatientService {
             RelatedPerson relatedPerson = (RelatedPerson) relatedPersonBundle.getEntry().getFirst().getResource();
             Patient patient = null;
             if (Objects.nonNull(pregnancyDetailsDTO.getPatientReference())) {
-                patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrl(), FhirConstants.PATIENT,
+                patient = restApiUtil.getPatientById(StringUtil.concatString(restApiUtil.getReadBaseUrlForCurrentUser(), FhirConstants.PATIENT,
                         Constants.FORWARD_SLASH, pregnancyDetailsDTO.getPatientReference()));
             }
             Observation observation = null;

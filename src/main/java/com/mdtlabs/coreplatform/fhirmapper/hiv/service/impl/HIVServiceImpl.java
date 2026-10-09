@@ -340,7 +340,7 @@ public class HIVServiceImpl implements HIVService {
                 StringUtil.concatString(FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL, Constants.VERTICAL_BAR,identiferValue), requestDTO.getPatientReference());
         url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PAGINATE_PARAMS,
                 requestDTO.getLimit(), requestDTO.getSkip()));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         List<ObservationDTO> response = new ArrayList<>();
         for (Bundle.BundleEntryComponent bundleComponent : bundle.getEntry()) {
             ObservationDTO observationDTO = new ObservationDTO();
@@ -422,7 +422,7 @@ public class HIVServiceImpl implements HIVService {
                 Constants.TB,
                 FhirIdentifierConstants.PATIENT_CURRENT_STATUS_SYSTEM_URL,
                 Constants.RECOVERED);
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
             return null;
         }
@@ -442,7 +442,7 @@ public class HIVServiceImpl implements HIVService {
         String investigationUrl = String.format(Constants.INVESTIGATION_LIST,
                 FhirIdentifierConstants.LAB_TEST_ID_URL, tbConfirmationLabTestId, patientReference,
                 String.join(Constants.COMMA, List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)), String.valueOf(Constants.MAX_LIMIT));
-        Bundle investigatedBundle = restApiUtil.getBatchRequest(investigationUrl);
+        Bundle investigatedBundle = restApiUtil.getBatchRequestForCurrentUser(investigationUrl);
         AtomicReference<Boolean> checkUpdated = new AtomicReference<>(Boolean.FALSE);
         investigatedBundle.getEntry().forEach(entry -> {
             if (entry.getResource() instanceof DiagnosticReport diagnosticReport) {
@@ -579,7 +579,7 @@ public class HIVServiceImpl implements HIVService {
      * @param hivMedicalReviewSummaryDTO The DTO to update with vital observations.
      */
     private void fetchVitalObservations(String patientReference, HIVMedicalReviewSummaryDTO hivMedicalReviewSummaryDTO) {
-        Bundle bundle = restApiUtil.getBatchRequest(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.PATIENT_ANC_VISIT_NUMBER_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.OBSERVATION_TYPE_SYSTEM_URL,
                 Constants.PATIENT_VITAL_INFORMATION, StringUtil.concatString(Constants.PREGNANCY_ANC_MEDICAL_REVIEW,
                         Constants.COMMA, Constants.EMTCT_VISIT_STATUS), Constants.PATIENT_PREFIX + patientReference));
         if (!bundle.getEntry().isEmpty()) {
@@ -714,7 +714,7 @@ public class HIVServiceImpl implements HIVService {
         String url = String.format(Constants.PATIENT_VITAL_OBSERVATION_LIST_PARAMS, FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
                 Constants.LAST_MENSTRUAL_PERIOD, StringUtil.concatString(ResourceType.RelatedPerson.toString(),
                         Constants.FORWARD_SLASH, memberReference));
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         Observation observation = (Observation) bundle.getEntry().getFirst().getResource();
         return observation.getValueDateTimeType().getValue();
     }
@@ -781,7 +781,7 @@ public class HIVServiceImpl implements HIVService {
         String encounterUrl = String.format(Constants.LATEST_DIAGNOSTIC_REPORT, FhirIdentifierConstants.LAB_TEST_KEY_NAME_URL,
                 Constants.VIRAL_LOAD, patientReference, String.join(Constants.COMMA,
                         List.of(Constants.FINAL_STATUS, Constants.REGISTERED_STATUS)));
-        Bundle investigationBundle = restApiUtil.getBatchRequest(encounterUrl);
+        Bundle investigationBundle = restApiUtil.getBatchRequestForCurrentUser(encounterUrl);
         if (Objects.isNull(investigationBundle) || investigationBundle.getEntry().isEmpty()) {
             return null;
         }
@@ -800,7 +800,7 @@ public class HIVServiceImpl implements HIVService {
     private Date getLatestHIVObservation(String memberId) {
         String hivConfirmedurl = String.format(Constants.LATEST_VITAL_OBSERVATION, FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL,
                 Constants.HIV_CONFIRMED_DATE, memberId);
-        Bundle hivConfirmedBundle = restApiUtil.getBatchRequest(hivConfirmedurl);
+        Bundle hivConfirmedBundle = restApiUtil.getBatchRequestForCurrentUser(hivConfirmedurl);
         if (Objects.isNull(hivConfirmedBundle) || hivConfirmedBundle.getEntry().isEmpty()) {
             return null;
         }
@@ -1184,7 +1184,7 @@ public class HIVServiceImpl implements HIVService {
     private Observation observationByVitalType(String identifierValue, String memberId) {
         String searchVitalSigns = String.format(Constants.SEARCH_RELATED_PERSON_VITAL_SIGNS,
                 FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL, identifierValue, memberId);
-        Bundle vitalResponseBundle = restApiUtil.getBatchRequest(searchVitalSigns);
+        Bundle vitalResponseBundle = restApiUtil.getBatchRequestForCurrentUser(searchVitalSigns);
         if (Objects.isNull(vitalResponseBundle) || vitalResponseBundle.getEntry().isEmpty()) {
             return null;
         }
@@ -1216,7 +1216,7 @@ public class HIVServiceImpl implements HIVService {
         }
 
         if (!(isPatient && isRelatedPerson)) {
-            Bundle resultBundle = restApiUtil.getBatchRequest(String.format(Constants.SEARCH_RELATED_PERSON, memberReference));
+            Bundle resultBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.SEARCH_RELATED_PERSON, memberReference));
             for (Bundle.BundleEntryComponent entry : resultBundle.getEntry()) {
                 if (entry.getResource() instanceof  Patient patient && !isPatient) {
                     updatePregnancyExtension(patient, pregnancyExtension);

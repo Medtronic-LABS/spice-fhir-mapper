@@ -248,9 +248,9 @@ class ScreeningServiceTest {
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseDTOResponseEntity);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Location), List.of(TestConstants.TWO_STR)));
-        when(restApiUtil.getBatchRequest("ServiceRequest?subject=Patient/2&status=active&_sort=-_lastUpdated")).thenReturn(serviceRequestBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser("ServiceRequest?subject=Patient/2&status=active&_sort=-_lastUpdated")).thenReturn(serviceRequestBundle);
         userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
 
         //then
@@ -331,7 +331,7 @@ class ScreeningServiceTest {
         when(restApiUtil.postBatchRequest(fhirServerUrl,
                 httpEntity)).thenReturn(responseDTOResponseEntity);
         when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(responseDTOResponseEntity);
-        when(restApiUtil.getBatchRequest("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser("Observation?code:text=pregnancy&status=preliminary&performer=RelatedPerson/abcd-efgh-ijkl-mnop&_sort=-date&_count=1")).thenReturn(new Bundle());
         when(fhirUtils.getFhirIdsFromResponse(responseDTOResponseEntity.getBody())).thenReturn(Map.of(String.valueOf(ResourceType.Location), List.of(TestConstants.TWO_STR)));
         when(restApiUtil.getSiteDetails(anyString())).thenReturn(siteDetails);
         when(commonConverter.createSuicideScreenerObservation(any(), any())).thenReturn(substanceAbuseObservation);

@@ -338,10 +338,8 @@ public class FhirMapper {
                     FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
                     String.valueOf(member.getShasthyaShebikaId()));
         }
-        if (member.getShasthyaKormiId() != null) {
-            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL,
-                    String.valueOf(member.getShasthyaKormiId()));
-        }
+        RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, member.getShasthyaKormiId(),
+                member.getCreatedBySpiceUserId(), member.getCreatedByRoleName());
         if (member.getCreatedAt() != null) {
             RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
                     String.valueOf(member.getCreatedAt()));

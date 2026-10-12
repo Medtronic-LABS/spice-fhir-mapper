@@ -7,6 +7,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.RelatedPerson;
 
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
@@ -175,6 +176,27 @@ public final class RelatedPersonIdentifiers {
         }
         addIfAbsent(relatedPerson.getIdentifier(), FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL,
                 roleName);
+    }
+
+    /**
+     * Defaults member-shasthya-kormi-id from the record's creator when the client didn't send an
+     * explicit value and the creator's role is SHASTIYA_KORMI. Immutable once set (addIfAbsent), so a
+     * later edit by a different role doesn't silently change historical SK attribution.
+     */
+    public static void applyShasthyaKormiIdIfAbsent(RelatedPerson relatedPerson, Long explicitShasthyaKormiId,
+            Long createdBySpiceUserId, String createdByRoleName) {
+        if (relatedPerson == null) {
+            return;
+        }
+        if (explicitShasthyaKormiId != null) {
+            setOrAdd(relatedPerson, FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL,
+                    String.valueOf(explicitShasthyaKormiId));
+            return;
+        }
+        if (Constants.ROLE_SHASTIYA_KORMI.equals(createdByRoleName) && createdBySpiceUserId != null) {
+            addIfAbsent(relatedPerson.getIdentifier(), FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL,
+                    String.valueOf(createdBySpiceUserId));
+        }
     }
 
     /**

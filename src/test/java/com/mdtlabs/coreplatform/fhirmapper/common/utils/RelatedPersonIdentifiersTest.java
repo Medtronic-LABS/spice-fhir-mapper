@@ -4,6 +4,7 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EnrollmentRequestDTO;
@@ -91,5 +92,53 @@ class RelatedPersonIdentifiersTest {
         Assertions.assertTrue(relatedPerson.getIdentifier().stream()
                 .anyMatch(id -> FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL.equals(id.getSystem())
                         && "Nurse".equals(id.getValue())));
+    }
+
+    @Test
+    void applyShasthyaKormiIdIfAbsent_prefersExplicitValueOverCreator() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, 42L, 167L,
+                Constants.ROLE_SHASTIYA_KORMI);
+
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(id -> FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL.equals(id.getSystem())
+                        && "42".equals(id.getValue())));
+    }
+
+    @Test
+    void applyShasthyaKormiIdIfAbsent_defaultsFromCreatorWhenRoleIsShasthiyaKormi() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, null, 167L,
+                Constants.ROLE_SHASTIYA_KORMI);
+
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .anyMatch(id -> FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL.equals(id.getSystem())
+                        && "167".equals(id.getValue())));
+    }
+
+    @Test
+    void applyShasthyaKormiIdIfAbsent_doesNotDefaultWhenCreatorRoleIsNotShasthiyaKormi() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+
+        RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, null, 167L, "PROGRAM_ORGANIZER");
+
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .noneMatch(id -> FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL.equals(id.getSystem())));
+    }
+
+    @Test
+    void applyShasthyaKormiIdIfAbsent_isImmutableOnceSetByADifferentCreator() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.addIdentifier()
+                .setSystem(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL)
+                .setValue("167");
+
+        RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, null, 999L,
+                Constants.ROLE_SHASTIYA_KORMI);
+
+        Assertions.assertEquals(1, relatedPerson.getIdentifier().size());
+        Assertions.assertEquals("167", relatedPerson.getIdentifier().getFirst().getValue());
     }
 }

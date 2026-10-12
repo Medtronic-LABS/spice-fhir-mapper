@@ -895,9 +895,18 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * Do <b>not</b> add {@code _sort=_id} / {@code _sort=-_pid} here. Local EXPLAIN (ANALYZE) on
      * {@code sl_fhir} showed ORDER BY {@code RES_ID} makes Postgres start from
      * {@code idx_res_resid_updated} and nested-loop into the performer chain — abort-early cost
-     * and 15+ minute timeouts. Also omit {@code _lastUpdated} on this discovery URL (call sites
-     * no longer append it): the chained join is already expensive, and a {@code RES_UPDATED}
-     * filter keeps the same bad shape. Without sort/lastUpdated, LIMIT 100 finishes in ~30s.
+     * and 15+ minute timeouts.
+     * <p>
+     * First-sync callers ({@code lastSyncTime == null}) also omit {@code _lastUpdated} here: the
+     * chained join is already expensive on an unbounded scan, and a {@code RES_UPDATED} filter
+     * keeps the same bad shape (UHIS-2361). Without sort/lastUpdated, LIMIT 100 finishes in ~30s.
+     * Incremental callers ({@code lastSyncTime != null}) DO append a single
+     * {@link #PREGNANCY_MEMBER_DISCOVERY_SYNC_WINDOW_PARAM} lower bound (UHIS-2736) - omitting it
+     * entirely made every incremental sync re-scan the full history, a 65x prod regression. That
+     * predicate is safe here specifically because the incremental candidate set is small, unlike
+     * the first-sync case this warning is about.
+     * </p>
+     * <p>
      * Unique member ids are sliced in memory ({@code skip}/{@code limit}); page order is
      * undefined without a sort, but the full unique member set for a completed scan does not
      * change.
@@ -1111,6 +1120,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_SERVICE_REQUEST_BY_PERFORMER = "ServiceRequest?performer=%s&status=%s&_sort=-_lastUpdated";
     public static final String LAST_SYNC_QUERY_PARAMS = "_lastUpdated=gt%s";
     public static final String CURRENT_SYNC_QUERY_PARAMS = "_lastUpdated=le%s";
+    /**
+     * Incremental-only lower bound for the pregnancy-vital member-discovery scan
+     * ({@code HouseholdServiceImpl#collectMembersWithPatientVitalsForVillageChunk}, UHIS-2736).
+     * Uses {@code ge} rather than the {@code gt} of {@link #LAST_SYNC_QUERY_PARAMS} so an
+     * Observation updated at exactly {@code lastSyncTime} is not missed; re-fetching that boundary
+     * item is harmless since member discovery only collects performer ids into a set.
+     */
+    public static final String PREGNANCY_MEMBER_DISCOVERY_SYNC_WINDOW_PARAM = "_lastUpdated=ge%s";
     public static final String GET_PRESCRIPTION_BY_PATIENT_AND_ENCOUNTER = "MedicationRequest?subject=%s&_sort" +
             "=authoredon";
     public static final String ACTIVE_PRESCRIPTION_LIST_PARAMS = "MedicationRequest?subject=%s&status=active,completed&_count=" + FHIR_SEARCH_PAGE_SIZE + SORT_BY_ID_DESC;

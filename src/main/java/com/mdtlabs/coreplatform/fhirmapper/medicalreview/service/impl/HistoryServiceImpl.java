@@ -32,10 +32,11 @@ import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -75,9 +76,6 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
  */
 @Service
 public class HistoryServiceImpl implements HistoryService {
-
-    @Value("${app.fhir-server-url}")
-    private String fhirServerUrl;
 
     private final FhirUtils fhirUtils;
 
@@ -231,7 +229,7 @@ public class HistoryServiceImpl implements HistoryService {
      * @return A Bundle of medical reviews. If no matching medical reviews are found, this method returns null.
      */
     private Bundle getMedicalReviewBundle(MedicalReviewRequestDTO requestDTO, boolean isPncHistory) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = getFhirClient();
         if (Objects.nonNull(requestDTO.getPatientReference()) && Objects.isNull(requestDTO.getEncounterId())) {
             ICriterion criterion = isPncHistory ?
                     Encounter.IDENTIFIER.exactly()
@@ -494,13 +492,31 @@ public class HistoryServiceImpl implements HistoryService {
     }
 
     /**
+     * Creates a HAPI FHIR client scoped to the calling user's district partition.
+     * <p>
+     * The base URL comes from {@link RestApiUtil#getReadBaseUrl(String)}, so it carries the tenant segment
+     * fhir-server requires when partition mode is enabled and is the plain configured URL when it is not.
+     * The district is read from the request's user context exactly as the {@code *ForCurrentUser} reads in
+     * {@link RestApiUtil} do.
+     * </p>
+     *
+     * @return The FHIR client with the client and authorization headers registered.
+     */
+    private IGenericClient getFhirClient() {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        String districtCode = Objects.nonNull(userDto) ? userDto.getDistrictCode() : null;
+        return fhirUtils.getClient(restApiUtil.getReadBaseUrl(districtCode), CommonUtil.getClient(),
+                CommonUtil.getAuthToken());
+    }
+
+    /**
      * Retrieves the child Encounter based on the provided mother encounter id.
      *
      * @param motherEncounterId The id of the mother Encounter.
      * @return The child Encounter.
      */
     private Encounter getChildEncounterByMotherEncounterId(String motherEncounterId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = getFhirClient();
         return (Encounter) client.search()
                 .forResource(Encounter.class)
                 .where(Encounter.PART_OF.hasId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
@@ -518,7 +534,7 @@ public class HistoryServiceImpl implements HistoryService {
      * @return A Bundle containing the details of the Encounter. If no matching Encounter is found, this method returns an empty Bundle.
      */
     private Bundle getEncounterDetails(String id) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = getFhirClient();
         return client.search()
                 .forResource(Encounter.class)
                 .where(Encounter.RES_ID.exactly().identifier(id))
@@ -534,7 +550,7 @@ public class HistoryServiceImpl implements HistoryService {
      * @return The ServiceRequest.
      */
     private ServiceRequest getServiceRequestByEncounterId(String encounterId) {
-        IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+        IGenericClient client = getFhirClient();
         return (ServiceRequest) client.search()
                 .forResource(ServiceRequest.class)
                 .where(ServiceRequest.ENCOUNTER.hasId(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
@@ -792,7 +808,7 @@ public class HistoryServiceImpl implements HistoryService {
             if (Objects.nonNull(medicalReviewBundle) && !medicalReviewBundle.getEntry().isEmpty() &&
                     ResourceType.Encounter.equals(medicalReviewBundle.getEntry().getFirst().getResource().getResourceType())) {
 
-                IGenericClient client = fhirUtils.getClient(fhirServerUrl, CommonUtil.getClient(), CommonUtil.getAuthToken());
+                IGenericClient client = getFhirClient();
                 Bundle neonatBundle =  client.operation().onInstance(new IdType(Constants.FHIR_RESOURCE_ENCOUNTER, medicalReviewBundle
                         .getEntry().getFirst().getResource().getIdPart())).named(Constants.EVERYTHING)
                         .withNoParameters(Parameters.class).returnResourceType(Bundle.class).execute();

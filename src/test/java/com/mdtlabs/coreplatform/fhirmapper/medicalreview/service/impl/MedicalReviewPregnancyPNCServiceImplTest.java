@@ -35,7 +35,6 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
@@ -119,9 +118,6 @@ class MedicalReviewPregnancyPNCServiceImplTest {
 
     @Mock
     private HouseholdService householdService;
-
-    @Mock
-    private SpiceServiceApiInterface spiceServiceApiInterface;
 
     @Test
     void savePncMedicalReview() {

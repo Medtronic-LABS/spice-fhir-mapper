@@ -9,7 +9,6 @@ import java.util.Date;
 import java.util.concurrent.atomic.AtomicReference;
 
 import ca.uhn.fhir.rest.client.api.IGenericClient;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.IdType;
@@ -67,8 +66,6 @@ public class LabourServiceImpl implements LabourService {
 
     private final FhirAssessmentMapper fhirAssessmentMapper;
 
-    private final SpiceServiceApiInterface spiceServiceApiInterface;
-
     private final FhirUtils fhirUtils;
 
     private final HouseholdService householdService;
@@ -84,13 +81,12 @@ public class LabourServiceImpl implements LabourService {
     private final InvestigationService investigationService;
 
     public LabourServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
-                             SpiceServiceApiInterface spiceServiceApiInterface, FhirUtils fhirUtils,
+                             FhirUtils fhirUtils,
                              HouseholdService householdService, RelationshipAlgorithm relationshipAlgoritham,
                              RestApiUtil restApiUtil, PatientService patientService,
                              PrescriptionRequestService prescriptionRequestService, InvestigationService investigationService) {
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
-        this.spiceServiceApiInterface = spiceServiceApiInterface;
         this.fhirUtils = fhirUtils;
         this.householdService = householdService;
         this.relationshipAlgoritham = relationshipAlgoritham;
@@ -349,9 +345,8 @@ public class LabourServiceImpl implements LabourService {
             responseMap.put(Constants.KEY_CHILD_HAS_CONTACT_TRACING, null);
             responseMap.put(Constants.KEY_CHILD_PATIENT_ID, householdMemberDTO.getPatientId());
             responseMap.put(Constants.KEY_CHILD_MEMBER_ID, householdMemberDTO.getId());
-            if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
-                spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
-            }
+            // createChild() -> householdService.createHouseholdMember() already creates the
+            // household_member_link row when householdId is null - do not duplicate it here (UHIS-2713).
         }
         createMotherMedicalReview(motherNeonateDTO.getMotherDTO(), responseMap);
         if (!Objects.isNull(motherNeonateDTO.getChild())) {

@@ -19,11 +19,9 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -63,8 +61,6 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
 
     private final RelationshipAlgorithm relationshipAlgoritham;
 
-    private final SpiceServiceApiInterface spiceServiceApiInterface;
-
     private final HouseholdService householdService;
 
     private final FhirUtils fhirUtils;
@@ -78,14 +74,13 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
     private final LabourServiceImpl labourService;
 
     public MedicalReviewPregnancyPNCServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
-                                                RelationshipAlgorithm relationshipAlgoritham, SpiceServiceApiInterface spiceServiceApiInterface,
+                                                RelationshipAlgorithm relationshipAlgoritham,
                                                 HouseholdService householdService, FhirUtils fhirUtils,
                                                 PatientService patientService, PrescriptionRequestService prescriptionService,
                                                 InvestigationService investigationService, LabourServiceImpl labourService) {
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
         this.relationshipAlgoritham = relationshipAlgoritham;
-        this.spiceServiceApiInterface = spiceServiceApiInterface;
         this.householdService = householdService;
         this.fhirUtils = fhirUtils;
         this.patientService = patientService;
@@ -139,13 +134,12 @@ public class MedicalReviewPregnancyPNCServiceImpl implements MedicalReviewPregna
         // (e.g. missing dateOfBirth) never leaves the household overcounted with no member created.
         // skipDateOfBirthValidation=true (UHIS-2102): the SK app's PNC payload isn't confirmed to
         // send the neonate's dateOfBirth yet, so this path is exempted from the check for now.
+        // createHouseholdMember already creates the household_member_link row when householdId
+        // is null - do not duplicate it here (UHIS-2713).
         householdMemberDTO = householdService.createHouseholdMember(householdMemberDTO, true);
         if (householdCountNeedsBump) {
             householdDTO.setNoOfPeople(householdDTO.getNoOfPeople() + Constants.ONE);
             householdService.updateHousehold(householdDTO);
-        }
-        if (Objects.isNull(householdMemberDTO.getHouseholdId())) {
-            spiceServiceApiInterface.createHouseholdMemberLink(CommonUtil.getAuthToken(), CommonUtil.getClient(), householdMemberDTO);
         }
         return householdMemberDTO;
     }

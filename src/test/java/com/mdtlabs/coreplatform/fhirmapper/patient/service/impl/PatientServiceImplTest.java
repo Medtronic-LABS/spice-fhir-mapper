@@ -4661,6 +4661,9 @@ class PatientServiceImplTest {
         Observation visitNumber = buildCodeTextVitalObservation("500175", Constants.ANC_VISIT_NUMBER, "3");
         Observation medicalHistory = buildComponentObservation("500175", Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
                 Constants.WEIGHT, "58");
+        Observation.ObservationComponentComponent bmi = medicalHistory.addComponent();
+        bmi.getCode().setText(Constants.BMI);
+        bmi.setValue(new Quantity().setValue(BigDecimal.valueOf(23.88)).setUnit(Constants.KGM2));
         Observation.ObservationComponentComponent fundalHeight = medicalHistory.addComponent();
         fundalHeight.getCode().setText(Constants.FUNDAL_HEIGHT);
         fundalHeight.setValue(new Quantity().setValue(BigDecimal.valueOf(24)));
@@ -4697,6 +4700,7 @@ class PatientServiceImplTest {
         Assertions.assertNotNull(observations);
         Assertions.assertEquals("3", observations.get(Constants.ANC_VISIT_NUMBER));
         Assertions.assertEquals("58", observations.get(Constants.WEIGHT));
+        Assertions.assertEquals("23.88", observations.get(Constants.BMI));
         Assertions.assertEquals("24", observations.get(Constants.FUNDAL_HEIGHT));
         Assertions.assertEquals("11.2", observations.get(Constants.HEMOGLOBIN));
         Assertions.assertEquals("[\"Anemia\",\"Diabetes\"]", observations.get(Constants.PREGNANT_WOMAN_EXISTING_ILLNESS));
@@ -5158,6 +5162,33 @@ class PatientServiceImplTest {
         Assertions.assertFalse(observations.containsKey(Constants.BP));
         Assertions.assertFalse(observations.containsKey(Constants.BG));
         Assertions.assertFalse(observations.containsKey(Constants.BG_TYPE));
+    }
+
+    @Test
+    void getMemberAssessmentHistory_omitsBmiForAncEncounterWithoutBmiComponent() {
+        RequestDTO request = new RequestDTO();
+        request.setMemberId("500160");
+
+        Encounter encounter = new Encounter();
+        encounter.setId("Encounter/500175");
+        encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ANC);
+        encounter.addParticipant().setIndividual(new Reference("RelatedPerson/500160"));
+
+        Bundle encounterBundle = new Bundle();
+        encounterBundle.addEntry().setResource(encounter);
+        encounterBundle.addEntry().setResource(buildComponentObservation("500175",
+                Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM, Constants.WEIGHT, "58"));
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Encounter?"))))
+                .thenReturn(encounterBundle);
+        when(fhirUtils.getIdFromReference("RelatedPerson/500160")).thenReturn("500160");
+        when(fhirUtils.getIdFromReference("Encounter/500175")).thenReturn("500175");
+
+        List<AssessmentHistoryItemDTO> result = patientService.getMemberAssessmentHistory(request);
+
+        Map<String, String> observations = result.get(0).getObservations();
+        Assertions.assertEquals("58", observations.get(Constants.WEIGHT));
+        Assertions.assertFalse(observations.containsKey(Constants.BMI));
     }
 
     @Test

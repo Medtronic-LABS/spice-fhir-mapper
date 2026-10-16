@@ -7921,6 +7921,9 @@ public class PatientServiceImpl implements PatientService {
         putIfPresent(result, Constants.WEIGHT,
                 findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
                         Constants.WEIGHT));
+        putIfPresent(result, Constants.BMI,
+                findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
+                        Constants.BMI));
         putIfPresent(result, Constants.FUNDAL_HEIGHT,
                 findComponentValueOnObservation(observations, Constants.ANC_MEDICAL_HISTORY_PHYSICAL_EXAM,
                         Constants.FUNDAL_HEIGHT));

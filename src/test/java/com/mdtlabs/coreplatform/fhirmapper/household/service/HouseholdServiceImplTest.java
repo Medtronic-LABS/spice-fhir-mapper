@@ -2174,4 +2174,63 @@ public class HouseholdServiceImplTest {
             }
         }
     }
+
+    /**
+     * UHIS-3051: an empty id list must not reach FHIR, where {@code RelatedPerson?_id=&_count=0}
+     * becomes a COUNT over every RelatedPerson in the district partition.
+     */
+    @Test
+    void getHouseHoldByMemberIds_emptyOrNullIds_skipsFhirCall() {
+        List<HouseholdMemberDTO> fromEmpty = householdService.getHouseHoldByMemberIds(List.of());
+        List<HouseholdMemberDTO> fromNull = householdService.getHouseHoldByMemberIds(null);
+
+        Assertions.assertTrue(fromEmpty.isEmpty());
+        Assertions.assertTrue(fromNull.isEmpty());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+        verify(restApiUtil, never()).getBatchRequest(anyString(), any());
+        verify(fhirMapper, times(2)).toHouseholdMembers(argThat(bundle -> bundle.getEntry().isEmpty()));
+    }
+
+    @Test
+    void updateHouseholdIdInMemberResource_noMembers_skipsLookupAndEmptyTransaction() {
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.STRING_THREE);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHouseholdMembers(new ArrayList<>());
+
+        ReflectionTestUtils.invokeMethod(householdService, "updateHouseholdIdInMemberResource", householdDTO);
+
+        verify(restApiUtil, never()).getBatchRequest(anyString(), any());
+        verify(fhirBundlePoster, never()).post(any(Bundle.class));
+    }
+
+    @Test
+    void updateHouseholdIdInMemberResource_withMembers_linksMembersToHousehold() {
+        HouseholdMemberDTO first = new HouseholdMemberDTO();
+        first.setId(TestConstants.STRING_THREE);
+        HouseholdMemberDTO second = new HouseholdMemberDTO();
+        second.setId(TestConstants.TWO_STR);
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(TestConstants.ONE_STR);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHouseholdMembers(List.of(first, second));
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(TestConstants.STRING_THREE);
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(relatedPerson);
+        String memberUrl = String.format(Constants.HOUSEHOLD_MEMBER_LIST,
+                String.join(Constants.COMMA, TestConstants.STRING_THREE, TestConstants.TWO_STR), 2);
+        when(fhirBundlePoster.resolveDistrictCode(TestConstants.TWO_STR)).thenReturn(TestConstants.TWO_STR);
+        when(restApiUtil.getBatchRequest(memberUrl, TestConstants.TWO_STR)).thenReturn(memberBundle);
+        when(fhirUtils.getIdFromHistoryUrl(any())).thenReturn(TestConstants.STRING_THREE);
+
+        ReflectionTestUtils.invokeMethod(householdService, "updateHouseholdIdInMemberResource", householdDTO);
+
+        verify(restApiUtil, times(1)).getBatchRequest(memberUrl, TestConstants.TWO_STR);
+        verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+        Assertions.assertEquals(TestConstants.ONE_STR, relatedPerson.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .findFirst().orElseThrow().getValue());
+    }
 }

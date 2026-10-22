@@ -227,6 +227,10 @@ public class HouseholdServiceImpl implements HouseholdService {
     private void updateHouseholdIdInMemberResource(HouseholdDTO householdDTO) {
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             List<String> memberIds = householdDTO.getHouseholdMembers().stream().map(HouseholdMemberDTO::getId).toList();
+            // No members: skip the lookup and the empty transaction (UHIS-3051).
+            if (memberIds.isEmpty()) {
+                return;
+            }
             Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
             Bundle memberBundle = getHouseholdMemberByIds(memberIds,
                     fhirBundlePoster.resolveDistrictCode(householdDTO.getProvenance().getOrganizationId()));
@@ -836,6 +840,9 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return - Bundle Object
      */
     private Bundle getHouseholdMemberByIds(List<String> householdMemberIds) {
+        if (isEmptyIdList(householdMemberIds)) {
+            return new Bundle();
+        }
         return restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()));
     }
 
@@ -843,9 +850,24 @@ public class HouseholdServiceImpl implements HouseholdService {
      * Same as {@link #getHouseholdMemberByIds(List)}, but scoped to {@code districtCode}.
      */
     private Bundle getHouseholdMemberByIds(List<String> householdMemberIds, String districtCode) {
+        if (isEmptyIdList(householdMemberIds)) {
+            return new Bundle();
+        }
         return restApiUtil.getBatchRequest(
                 String.format(Constants.HOUSEHOLD_MEMBER_LIST, String.join(Constants.COMMA, householdMemberIds), householdMemberIds.size()),
                 districtCode);
+    }
+
+    /**
+     * An empty id list would format to {@code RelatedPerson?_id=&_count=0}, which HAPI runs as a
+     * COUNT over every RelatedPerson in the district partition (UHIS-3051). Callers skip the FHIR
+     * call instead; the result is the same empty bundle.
+     *
+     * @param ids resource ids to look up
+     * @return {@code true} when there is nothing to look up
+     */
+    private boolean isEmptyIdList(List<String> ids) {
+        return Objects.isNull(ids) || ids.isEmpty();
     }
 
     /**

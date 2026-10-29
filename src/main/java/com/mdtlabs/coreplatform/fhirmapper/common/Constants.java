@@ -994,6 +994,24 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
                     + "&actor:RelatedPerson.active=true&_include=Appointment:actor";
     public static final String ACTOR_RELATED_PERSON_IDENTIFIER =
             "&actor:RelatedPerson.identifier=%s";
+    /**
+     * Member Transfer source-member search: active RelatedPerson filtered by union, sub-village (village) and
+     * creator role. Each {@code identifier} param is ANDed by FHIR. Walked page by page via getAllPages.
+     */
+    public static final String MEMBER_TRANSFER_SEARCH_PARAMS =
+            "RelatedPerson?active=true&identifier=%s&identifier=%s&identifier=%s&_count=200&_sort=-_lastUpdated";
+    /**
+     * Paged variant of {@link #MEMBER_TRANSFER_SEARCH_PARAMS}: {@code %s} = union, village and creator-role
+     * identifiers, then offset and page size. Optional gender / birthdate filters are appended by the caller.
+     */
+    public static final String MEMBER_TRANSFER_SEARCH_PAGE_PARAMS =
+            "RelatedPerson?active=true&identifier=%s&identifier=%s&identifier=%s&_total=accurate"
+                    + "&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated,_id";
+    public static final String MEMBER_TRANSFER_GENDER_PARAM = "&gender=%s";
+    public static final String MEMBER_TRANSFER_BIRTHDATE_PARAM = "&birthdate=%s%s";
+    /** Household heads for a set of household ids ({@code %s} = comma separated {@code household-id|X}). */
+    public static final String MEMBER_TRANSFER_HOUSEHOLD_HEAD_PARAMS =
+            "RelatedPerson?active=true&identifier=%s&identifier=%s&_count=200";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     /**
      * V2 variant of {@link #HOUSEHOLD_MEMBER_LIST_PARAMS}, same reasoning as

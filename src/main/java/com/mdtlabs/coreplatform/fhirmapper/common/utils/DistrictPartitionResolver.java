@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
 
@@ -28,11 +29,14 @@ public class DistrictPartitionResolver {
 
     private static final String CACHE_KEY_PREFIX = "district-partition:";
     private static final String USER_DISTRICT_CACHE_KEY_PREFIX = "user-district:";
+    private static final String DISTRICT_ID_CACHE_KEY_PREFIX = "district-id-code:";
     private static final long CACHE_TTL_HOURS = 1L;
 
     private final HealthFacilityDistrictRepository healthFacilityDistrictRepository;
 
     private final UserDistrictRepository userDistrictRepository;
+
+    private final DistrictCodeRepository districtCodeRepository;
 
     private final RedisTemplate<String, String> districtPartitionRedisTemplate;
 
@@ -90,6 +94,27 @@ public class DistrictPartitionResolver {
             return StringUtils.isBlank(cached) ? null : cached;
         }
         String resolved = resolveDistrictCodeForUserUncached(userId);
+        districtPartitionRedisTemplate.opsForValue().set(cacheKey, Objects.nonNull(resolved) ? resolved : "");
+        districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
+        return resolved;
+    }
+
+    /**
+     * Resolves a district's FHIR partition code from its DB id, cached for an hour like the other lookups here.
+     *
+     * @param districtId district table id
+     * @return the district code, or {@code null} if unknown (callers fall back to a cross-partition read)
+     */
+    public String resolveDistrictCodeByDistrictId(Long districtId) {
+        if (Objects.isNull(districtId)) {
+            return null;
+        }
+        String cacheKey = DISTRICT_ID_CACHE_KEY_PREFIX + districtId;
+        String cached = districtPartitionRedisTemplate.opsForValue().get(cacheKey);
+        if (Objects.nonNull(cached)) {
+            return StringUtils.isBlank(cached) ? null : cached;
+        }
+        String resolved = districtCodeRepository.findCodeById(districtId).orElse(null);
         districtPartitionRedisTemplate.opsForValue().set(cacheKey, Objects.nonNull(resolved) ? resolved : "");
         districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
         return resolved;

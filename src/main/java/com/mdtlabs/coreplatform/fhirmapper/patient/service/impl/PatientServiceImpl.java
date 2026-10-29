@@ -4859,7 +4859,7 @@ public class PatientServiceImpl implements PatientService {
                         Constants.PARAMQUALIFIER_STRING_CONTAINS);
             } else {
                 url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID,
-                        Constants.PARAMQUALIFIER_STRING_CONTAINS);
+                        ca.uhn.fhir.rest.api.Constants.PARAMQUALIFIER_STRING_CONTAINS);
             }
             url = StringUtil.concatString(url, Constants.EQUAL_SYMBOL, Constants.SEARCH_TEXT_FILL_UP);
             url = url.replace(Constants.SEARCH_TEXT_FILL_UP, requestDTO.getSearchText());

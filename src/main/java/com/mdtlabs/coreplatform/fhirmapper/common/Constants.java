@@ -1008,6 +1008,9 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
             "RelatedPerson?active=true&identifier=%s&identifier=%s&identifier=%s&_total=accurate"
                     + "&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated,_id";
     public static final String MEMBER_TRANSFER_GENDER_PARAM = "&gender=%s";
+    public static final String MEMBER_TRANSFER_NAME_PARAM = "&name:contains=%s";
+    public static final String MEMBER_TRANSFER_TELECOM_PARAM = "&telecom=%s";
+    public static final String MEMBER_TRANSFER_IDENTIFIER_PARAM = "&identifier=%s";
     public static final String MEMBER_TRANSFER_BIRTHDATE_PARAM = "&birthdate=%s%s";
     /** Household heads for a set of household ids ({@code %s} = comma separated {@code household-id|X}). */
     public static final String MEMBER_TRANSFER_HOUSEHOLD_HEAD_PARAMS =

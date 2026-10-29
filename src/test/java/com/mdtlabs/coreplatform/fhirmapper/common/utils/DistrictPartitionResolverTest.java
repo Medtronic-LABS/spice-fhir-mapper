@@ -16,6 +16,7 @@ import org.springframework.data.redis.core.ValueOperations;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
 
@@ -39,6 +40,9 @@ class DistrictPartitionResolverTest {
 
     @Mock
     private UserDistrictRepository userDistrictRepository;
+
+    @Mock
+    private DistrictCodeRepository districtCodeRepository;
 
     @Mock
     private RedisTemplate<String, String> districtPartitionRedisTemplate;
@@ -173,5 +177,16 @@ class DistrictPartitionResolverTest {
         Assertions.assertNull(result);
         verify(districtPartitionRedisTemplate, never()).opsForValue();
         verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+    }
+
+    @Test
+    void districtIdLookup_cachesRepositoryResult() {
+        when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("district-id-code:7")).thenReturn(null);
+        when(districtCodeRepository.findCodeById(7L)).thenReturn(Optional.of(DISTRICT_CODE));
+
+        Assertions.assertEquals(DISTRICT_CODE, districtPartitionResolver.resolveDistrictCodeByDistrictId(7L));
+        verify(valueOperations).set("district-id-code:7", DISTRICT_CODE);
+        Assertions.assertNull(districtPartitionResolver.resolveDistrictCodeByDistrictId(null));
     }
 }

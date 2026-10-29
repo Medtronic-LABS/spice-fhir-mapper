@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -16,6 +18,7 @@ import java.util.List;
 
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.RelatedPerson;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,6 +31,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberTransferMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MemberTransferPageDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.DistrictPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.membertransfer.service.impl.MemberTransferServiceImpl;
@@ -43,6 +47,14 @@ class MemberTransferServiceImplTest {
 
     @Mock
     private FhirMapper fhirMapper;
+
+    @Mock
+    private DistrictPartitionResolver districtPartitionResolver;
+
+    @BeforeEach
+    void districtResolves() {
+        lenient().when(districtPartitionResolver.resolveDistrictCodeByDistrictId(5L)).thenReturn("D1");
+    }
 
     private static Bundle bundleOf(RelatedPerson... people) {
         Bundle bundle = new Bundle();
@@ -73,14 +85,19 @@ class MemberTransferServiceImplTest {
         return page.getMembers();
     }
 
+    private MemberTransferPageDTO search(Long unionId, Long villageId, int skip, int limit, String text) {
+        return service.getSkRegisteredMembers(new MemberTransferQuery(5L, unionId, villageId, skip, limit,
+                new MemberTransferQuery.Filters(null, null, null, text)));
+    }
+
     @Test
     void searchesByUnionVillageAndSkCreatorRoleWithPagingAndNoOptionalFilters() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(new Bundle());
 
-        service.getSkRegisteredMembers(30L, 40L, 20, 10, null, null, null);
+        search(30L, 40L, 20, 10, null);
 
         ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
-        verify(restApiUtil).getBatchRequest(url.capture());
+        verify(restApiUtil).getBatchRequest(url.capture(), eq("D1"));
         String query = url.getValue();
         assertTrue(query.contains("identifier=" + FhirIdentifierConstants.UNION_SYSTEM_URL + "|30"));
         assertTrue(query.contains("identifier=" + FhirIdentifierConstants.VILLAGE_SYSTEM_URL + "|40"));
@@ -91,7 +108,7 @@ class MemberTransferServiceImplTest {
         assertTrue(query.contains("_total=accurate"));
         assertFalse(query.contains("gender"));
         assertFalse(query.contains("birthdate"));
-        verify(restApiUtil, never()).getAllPages(anyString());
+        verify(restApiUtil, never()).getAllPages(anyString(), eq("D1"));
         verify(restApiUtil, never()).getAllPagesForCurrentUser(anyString());
     }
 
@@ -124,10 +141,10 @@ class MemberTransferServiceImplTest {
         when(fhirMapper.toHouseholdMember(headRp)).thenReturn(headDto);
         Bundle page = bundleOf(memberRp, externalRp);
         page.setTotal(57);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(page);
-        when(restApiUtil.getAllPages(anyString())).thenReturn(bundleOf(headRp));
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(page);
+        when(restApiUtil.getAllPages(anyString(), eq("D1"))).thenReturn(bundleOf(headRp));
 
-        MemberTransferPageDTO result = service.getSkRegisteredMembers(30L, 40L, 0, 20, null, null, null);
+        MemberTransferPageDTO result = search(30L, 40L, 0, 20, null);
 
         assertEquals(57, result.getTotalCount());
         assertEquals(2, members(result).size());
@@ -149,31 +166,69 @@ class MemberTransferServiceImplTest {
     void onlyExternalMembersDoesNotQueryHouseholdHeads() {
         RelatedPerson externalRp = new RelatedPerson();
         when(fhirMapper.toHouseholdMember(externalRp)).thenReturn(member("Karim", null, null));
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundleOf(externalRp));
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(bundleOf(externalRp));
 
-        assertEquals(1, members(service.getSkRegisteredMembers(30L, 40L, 0, 20, null, null, null)).size());
-        verify(restApiUtil, never()).getAllPages(anyString());
+        assertEquals(1, members(search(30L, 40L, 0, 20, null)).size());
+        verify(restApiUtil, never()).getAllPages(anyString(), eq("D1"));
     }
 
     @Test
     void noMembersReturnsEmptyPage() {
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(new Bundle());
 
-        MemberTransferPageDTO result = service.getSkRegisteredMembers(30L, 40L, 0, 20, null, null, null);
+        MemberTransferPageDTO result = search(30L, 40L, 0, 20, null);
         assertTrue(members(result).isEmpty());
         assertEquals(0, result.getTotalCount());
     }
 
     @Test
     void invalidInputIsBadRequest() {
-        assertThrows(BadRequestException.class,
-                () -> service.getSkRegisteredMembers(null, 40L, 0, 20, null, null, null));
-        assertThrows(BadRequestException.class,
-                () -> service.getSkRegisteredMembers(30L, null, 0, 20, null, null, null));
-        assertThrows(BadRequestException.class,
-                () -> service.getSkRegisteredMembers(30L, 40L, -1, 20, null, null, null));
-        assertThrows(BadRequestException.class,
-                () -> service.getSkRegisteredMembers(30L, 40L, 0, 0, null, null, null));
-        verify(restApiUtil, never()).getBatchRequest(anyString());
+        assertThrows(BadRequestException.class, () -> search(null, 40L, 0, 20, null));
+        assertThrows(BadRequestException.class, () -> search(30L, null, 0, 20, null));
+        assertThrows(BadRequestException.class, () -> search(30L, 40L, -1, 20, null));
+        assertThrows(BadRequestException.class, () -> search(30L, 40L, 0, 0, null));
+        verify(restApiUtil, never()).getBatchRequest(anyString(), eq("D1"));
+    }
+
+    @Test
+    void nameSearchAddsNameContainsAndKeepsPaging() {
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(new Bundle());
+
+        search(30L, 40L, 0, 20, "Amina Begum");
+
+        ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil).getBatchRequest(url.capture(), eq("D1"));
+        assertTrue(url.getValue().contains("&name:contains=Amina Begum"));
+        assertTrue(url.getValue().contains("_getpagesoffset=0"));
+    }
+
+    @Test
+    void numericSearchRunsNidAndPhoneQueriesAndMergesWithoutDuplicates() {
+        RelatedPerson both = new RelatedPerson();
+        both.setId("RelatedPerson/1");
+        both.getMeta().setLastUpdated(new Date(2000));
+        RelatedPerson phoneOnly = new RelatedPerson();
+        phoneOnly.setId("RelatedPerson/2");
+        phoneOnly.getMeta().setLastUpdated(new Date(3000));
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(bundleOf(both), bundleOf(both, phoneOnly));
+        when(fhirMapper.toHouseholdMember(both)).thenReturn(member("Amina", null, null));
+        when(fhirMapper.toHouseholdMember(phoneOnly)).thenReturn(member("Karim", null, null));
+
+        MemberTransferPageDTO result = search(30L, 40L, 0, 20, "+880 1712-345678");
+
+        ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil, org.mockito.Mockito.times(2)).getBatchRequest(url.capture(), eq("D1"));
+        assertTrue(url.getAllValues().get(0).contains("&identifier=" + FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID
+                + "|8801712345678"));
+        assertTrue(url.getAllValues().get(1).contains("&telecom=8801712345678,01712345678"));
+        assertEquals(2, result.getTotalCount());
+        assertEquals("Karim", members(result).get(0).getMemberName());
+    }
+
+    @Test
+    void numericSearchHelpers() {
+        assertEquals("01712", MemberTransferServiceImpl.toDigitsIfNumeric("01-712"));
+        assertNull(MemberTransferServiceImpl.toDigitsIfNumeric("Amina 1"));
+        assertEquals(2, MemberTransferServiceImpl.numericSearchParams("1234567890123").size());
     }
 }

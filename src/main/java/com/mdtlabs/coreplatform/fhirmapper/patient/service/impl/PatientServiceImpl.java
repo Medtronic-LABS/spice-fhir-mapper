@@ -8523,11 +8523,9 @@ public class PatientServiceImpl implements PatientService {
      * <p>
      * Eligibility for SCREENED / REFERRED / tele-support is decided after FHIR fetch. RelatedPersons
      * are scanned in pages, filtered, then {@code skip}/{@code limit} are applied on the eligible
-     * set. When no {@code patientSort} date field is requested, scanning stops once
-     * {@code skip + limit} eligible members are found (or the safety cap / end of results is hit) so
-     * large unions do not always walk every page. When a sort is requested, the full eligible
-     * population must be scanned first (still bounded by the safety cap) so the sort — and the
-     * resulting page boundary — reflects true global order rather than FHIR page-arrival order.
+     * set. The scan runs to the end of the result (bounded by the safety cap) so {@code totalCount}
+     * is the whole list, not the first page. A date sort is applied to that full set before the
+     * page is sliced.
      * </p>
      */
     @Override
@@ -8545,10 +8543,10 @@ public class PatientServiceImpl implements PatientService {
         try {
             boolean useOptimized = shouldUseOptimizedFollowUpQuery(patientRequestDTO);
             Map<String, FollowUpListDTO> eligibleByMemberId = collectEligibleFollowUps(
-                    patientRequestDTO, isTeleSupportFollowUp, limit, skip, sortRequested, useOptimized);
+                    patientRequestDTO, isTeleSupportFollowUp, limit, skip, useOptimized);
             if (useOptimized && followUpCompareOptimizedQuery) {
                 compareOptimizedFollowUpResults(patientRequestDTO, isTeleSupportFollowUp, limit, skip,
-                        sortRequested, eligibleByMemberId);
+                        eligibleByMemberId);
             }
             List<FollowUpListDTO> allEligible = new ArrayList<>(eligibleByMemberId.values());
             if (sortRequested) {
@@ -8576,10 +8574,10 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void compareOptimizedFollowUpResults(PatientRequestDTO patientRequestDTO,
-            boolean isTeleSupportFollowUp, int limit, int skip, boolean sortRequested,
+            boolean isTeleSupportFollowUp, int limit, int skip,
             Map<String, FollowUpListDTO> optimizedEligible) {
         Map<String, FollowUpListDTO> legacyEligible = collectEligibleFollowUps(
-                patientRequestDTO, isTeleSupportFollowUp, limit, skip, sortRequested, false);
+                patientRequestDTO, isTeleSupportFollowUp, limit, skip, false);
         Set<String> optimizedIds = new HashSet<>(optimizedEligible.keySet());
         Set<String> legacyIds = new HashSet<>(legacyEligible.keySet());
         Set<String> onlyOptimized = new HashSet<>(optimizedIds);
@@ -8670,9 +8668,9 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * True when the caller asked for any date-based ordering ({@code isScreeningDueDate},
-     * {@code isLastReviewDate}, {@code isNextReviewDate}). When true, {@link #collectEligibleFollowUps}
-     * must scan the full eligible population (instead of stopping early at {@code skip + limit}) so the
-     * subsequent sort reflects true global order before pagination is applied.
+     * {@code isLastReviewDate}, {@code isNextReviewDate}). The follow-up scan already covers the
+     * full eligible list so {@code totalCount} is complete. This flag only decides whether that
+     * list is reordered before the page is sliced.
      */
     private boolean isFollowUpSortRequested(PatientSortRequestDTO patientSort) {
         return Objects.nonNull(patientSort)
@@ -8725,10 +8723,9 @@ public class PatientServiceImpl implements PatientService {
 
     /**
      * Scans primary FHIR pages, applies type-specific enrichment and eligibility filters, and
-     * returns eligible members in FHIR result order. When {@code sortRequested} is false, stops early
-     * once enough members exist to satisfy {@code skip + limit}; when true, keeps scanning until
-     * results are exhausted (bounded by the existing safety caps below) so the caller can
-     * sort the full eligible population before paginating.
+     * returns eligible members in FHIR result order. The scan runs to the end of the result
+     * (bounded by the safety caps below) so {@code totalCount} is the whole list, not the
+     * first page. The caller still returns only {@code skip + limit} rows.
      * <p>
      * Pages are walked via the FHIR server's own {@code Bundle.link("next")} (a stable, persisted
      * search cursor) rather than recomputed {@code _getpagesoffset} math, so concurrent writes during
@@ -8740,7 +8737,7 @@ public class PatientServiceImpl implements PatientService {
      * </p>
      */
     private Map<String, FollowUpListDTO> collectEligibleFollowUps(PatientRequestDTO patientRequestDTO,
-            boolean isTeleSupportFollowUp, int limit, int skip, boolean sortRequested, boolean useOptimized) {
+            boolean isTeleSupportFollowUp, int limit, int skip, boolean useOptimized) {
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
         int neededEligible = skip + limit;
         FollowUpPrimaryMode primaryMode = resolveFollowUpPrimaryMode(patientRequestDTO, useOptimized);
@@ -8756,7 +8753,7 @@ public class PatientServiceImpl implements PatientService {
         }
 
         return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, pageSize, neededEligible,
-                primaryMode, sortRequested);
+                primaryMode);
     }
 
     private Map<String, FollowUpListDTO> collectSearchTextEligibleFollowUps(PatientRequestDTO patientRequestDTO,
@@ -8776,8 +8773,7 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private Map<String, FollowUpListDTO> scanEligibleFollowUpPages(PatientRequestDTO patientRequestDTO,
-            boolean isTeleSupportFollowUp, int pageSize, int neededEligible, FollowUpPrimaryMode primaryMode,
-            boolean sortRequested) {
+            boolean isTeleSupportFollowUp, int pageSize, int neededEligible, FollowUpPrimaryMode primaryMode) {
         Map<String, FollowUpListDTO> eligibleByMemberId = new LinkedHashMap<>();
         Set<String> seenMemberIds = new HashSet<>();
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
@@ -8801,7 +8797,7 @@ public class PatientServiceImpl implements PatientService {
                 seenMemberIds.addAll(batch.keySet());
                 enrichAndFilterFollowUpBatch(batch, patientRequestDTO, isTeleSupportFollowUp, primaryMode);
                 eligibleByMemberId.putAll(batch);
-                continueScanning = shouldContinueFollowUpScan(patientRequestDTO, sortRequested, eligibleByMemberId,
+                continueScanning = shouldContinueFollowUpScan(patientRequestDTO, eligibleByMemberId,
                         neededEligible, page, scanStartMs);
                 if (continueScanning) {
                     pageBundle = followUpFhirNext(pageBundle);
@@ -8812,11 +8808,9 @@ public class PatientServiceImpl implements PatientService {
         return eligibleByMemberId;
     }
 
-    private boolean shouldContinueFollowUpScan(PatientRequestDTO patientRequestDTO, boolean sortRequested,
+    private boolean shouldContinueFollowUpScan(PatientRequestDTO patientRequestDTO,
             Map<String, FollowUpListDTO> eligibleByMemberId, int neededEligible, int page, long scanStartMs) {
-        if (!sortRequested && eligibleByMemberId.size() >= neededEligible) {
-            return false;
-        }
+        // Stopping at skip + limit made totalCount equal the first page. The page is sliced later.
         if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
             Logger.logError(StringUtil.concatString(
                     "[getFollowUpListByUnionIds] Backfill scan hit the safety cap of ",

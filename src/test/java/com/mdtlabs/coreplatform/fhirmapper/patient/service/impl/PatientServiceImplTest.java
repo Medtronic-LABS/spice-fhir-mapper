@@ -8491,10 +8491,9 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_noSortRequested_stopsEarlyAndSkipsSecondPage() {
-        // Regression guard: without a patientSort date flag, the pre-existing early-stop optimization
-        // must be unchanged — the second RelatedPerson page should never be fetched once skip+limit
-        // eligible members are already found on the first page.
+    void getFollowUpListByUnionIds_noSortRequested_stillCountsMembersOnLaterPages() {
+        // totalCount is the whole eligible list. limit only slices the page, so a later page
+        // is still read even when the first page already fills skip + limit.
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
         request.setLimit(2);
 
@@ -8503,7 +8502,7 @@ class PatientServiceImplTest {
         firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-b", "B", "p-b"));
 
         Bundle serviceRequestBundle = new Bundle();
-        Map.of("member-a", 10, "member-b", 20).forEach((memberId, daysAgo) -> {
+        Map.of("member-a", 10, "member-b", 20, "member-c", 30).forEach((memberId, daysAgo) -> {
             ServiceRequest sr = buildFollowUpServiceRequest("sr-" + memberId, memberId,
                     "enc-" + memberId, "14", FhirConstants.SCREENED, "Screened reason");
             sr.setAuthoredOn(daysAgo(daysAgo));
@@ -8538,8 +8537,9 @@ class PatientServiceImplTest {
 
         ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
 
-        Assertions.assertEquals(2L, response.getTotalCount());
-        verify(restApiUtil, never()).getNextPage(firstPage);
+        Assertions.assertEquals(3L, response.getTotalCount());
+        Assertions.assertEquals(2, response.getData().size());
+        verify(restApiUtil).getNextPage(firstPage);
     }
 
     @Test

@@ -74,8 +74,28 @@ public class RestApiUtil {
     @Value("${app.fhir-partition-mode-enabled:false}")
     private boolean partitionModeEnabled;
 
+    /**
+     * How many times fhir-server may retry a write that lost a resource-version race before the
+     * conflict is surfaced to us as a 409 (UHIS-3119/3223). Kept low: each retry re-runs the whole
+     * transaction and holds its DB connection for the duration, and Cloud SQL already peaked at
+     * 77.6% CPU during the migration load window that produced the original incident.
+     */
+    @Value("${app.fhir-version-conflict-max-retries:3}")
+    private int versionConflictMaxRetries;
+
     /** HAPI's literal tenant name for cross-partition search (RequestTenantPartitionInterceptor). */
     private static final String ALL_PARTITIONS_TENANT_NAME = "_ALL";
+
+    /**
+     * {@code UserRequestRetryVersionConflictsInterceptor.HEADER_NAME} - opts a write into a
+     * server-side retry when a concurrent writer wins the race to the next resource version.
+     * Hardcoded rather than referenced: the constant lives in hapi-fhir-storage, a fhir-server
+     * dependency that fhir-mapper does not (and should not) pull in just for a header name.
+     */
+    private static final String RETRY_ON_VERSION_CONFLICT_HEADER = "X-Retry-On-Version-Conflict";
+
+    /** {@code retry; max-retries=N} - the only value form the interceptor parses. */
+    private static final String RETRY_ON_VERSION_CONFLICT_VALUE = "retry; max-retries=%d";
 
     /** Query key {@link #getAllPages(String)} strides with, and detects a caller-pinned window by. */
     private static final String PAGE_OFFSET_KEY = "_getpagesoffset";
@@ -529,9 +549,22 @@ public class RestApiUtil {
     /**
      * Builds HTTP headers for FHIR server requests, omitting null values to avoid NullPointerException
      * in OkHttp3 which does not accept null header values.
+     * <p>
+     * Every FHIR call fhir-mapper makes - bundle writes, deletes and reads alike - is assembled
+     * here, which is why {@link #RETRY_ON_VERSION_CONFLICT_HEADER} is set at this level rather
+     * than on the bundle path alone: {@link #delete(String)} and
+     * {@link #constructRequestEntityWithoutBundle()} are writes that never go through
+     * {@link #constructRequestEntity(Bundle)}. On a read the header is inert, since fhir-server
+     * only consults it from the {@code STORAGE_VERSION_CONFLICT} pointcut, which fires during
+     * writes. It is also inert against any fhir-server that has not enabled
+     * {@code hapi.fhir.userRequestRetryVersionConflictsInterceptorEnabled}, so the two halves of
+     * UHIS-3223 can deploy in either order.
+     * </p>
      */
     private HttpHeaders buildHeaders() {
         HttpHeaders headers = new HttpHeaders();
+        headers.set(RETRY_ON_VERSION_CONFLICT_HEADER,
+                String.format(RETRY_ON_VERSION_CONFLICT_VALUE, versionConflictMaxRetries));
         String client = CommonUtil.getClient();
         if (StringUtils.isBlank(client)) {
             client = "mob";

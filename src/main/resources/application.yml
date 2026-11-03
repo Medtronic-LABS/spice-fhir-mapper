@@ -69,6 +69,11 @@ app:
   # DB Partition Mode is live in this environment. Off by default so this build is safe to
   # deploy anywhere - flip on only where fhir-server has also cut over.
   fhir-partition-mode-enabled: ${FHIR_PARTITION_MODE_ENABLED:false}
+  # UHIS-3119/3223: max-retries sent on X-Retry-On-Version-Conflict, asking fhir-server to retry
+  # a write that lost a resource-version race instead of returning 409/HAPI-0550. Only has an
+  # effect where fhir-server enables its UserRequestRetryVersionConflictsInterceptor. Set to 0
+  # to ask for no server-side retry at all.
+  fhir-version-conflict-max-retries: ${FHIR_VERSION_CONFLICT_MAX_RETRIES:3}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   user-service: ${USER_SERVICE}

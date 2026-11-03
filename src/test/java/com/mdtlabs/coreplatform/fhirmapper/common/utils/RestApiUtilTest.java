@@ -67,6 +67,7 @@ public class RestApiUtilTest {
         ReflectionTestUtils.setField(restApiUtil, "fhirContext", FhirContext.forR4());
         ReflectionTestUtils.setField(restApiUtil, "fhirClientProperties", new FhirClientProperties());
         ReflectionTestUtils.setField(restApiUtil, "inFlightLimiter", new Semaphore(80));
+        ReflectionTestUtils.setField(restApiUtil, "versionConflictMaxRetries", 3);
     }
 
     @AfterEach
@@ -625,6 +626,47 @@ public class RestApiUtilTest {
         try (var _ = mockCommonUtilHeaders()) {
             assertNotNull(restApiUtil.getBundle(new Bundle()));
             verifyExchange("http://fhirserver:8091/fhir/_ALL/", HttpMethod.POST);
+        }
+    }
+
+    /**
+     * UHIS-3119/3223: concurrent offline-sync consumers upserting the same per-member Observation
+     * both compute res_ver = N+1 and the loser gets 409/HAPI-0550. The header below asks
+     * fhir-server to resolve that race server-side instead. Asserted on the bundle path, which
+     * carries every clinical write.
+     */
+    @Test
+    void constructRequestEntity_sendsRetryOnVersionConflictHeader() {
+        try (var _ = mockCommonUtilHeaders()) {
+            HttpEntity entity = restApiUtil.constructRequestEntity(new Bundle());
+
+            assertEquals("retry; max-retries=3",
+                    entity.getHeaders().getFirst("X-Retry-On-Version-Conflict"));
+        }
+    }
+
+    /**
+     * delete() and other body-less calls never go through constructRequestEntity(Bundle), so the
+     * header has to be set on the shared buildHeaders() seam to cover them too.
+     */
+    @Test
+    void constructRequestEntityWithoutBundle_sendsRetryOnVersionConflictHeader() {
+        try (var _ = mockCommonUtilHeaders()) {
+            HttpEntity entity = restApiUtil.constructRequestEntityWithoutBundle();
+
+            assertEquals("retry; max-retries=3",
+                    entity.getHeaders().getFirst("X-Retry-On-Version-Conflict"));
+        }
+    }
+
+    @Test
+    void constructRequestEntity_retryHeaderUsesConfiguredMaxRetries() {
+        ReflectionTestUtils.setField(restApiUtil, "versionConflictMaxRetries", 5);
+        try (var _ = mockCommonUtilHeaders()) {
+            HttpEntity entity = restApiUtil.constructRequestEntity(new Bundle());
+
+            assertEquals("retry; max-retries=5",
+                    entity.getHeaders().getFirst("X-Retry-On-Version-Conflict"));
         }
     }
 }

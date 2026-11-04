@@ -43,6 +43,11 @@ public interface ScreeningService {
     /**
      * <p>
      * Method used to get the patient count for user using fhir id.
+     * <p>
+     * Besides the encounter metrics, the result carries Hypertension Only, Diabetes Only and Both
+     * counts for patients whose registration completed inside the request's date range, within the
+     * chiefdom villages in {@code requestDTO.villageIds}. A null or empty village list leaves those
+     * three counts at zero and sends no Patient search.
      * <p/>
      *
      * @param requestDTO Patient request DTO

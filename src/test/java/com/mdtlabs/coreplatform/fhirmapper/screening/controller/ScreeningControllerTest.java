@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -65,6 +66,26 @@ class ScreeningControllerTest {
         //then
         DashboardDetails response = screeningController.getPatientCountDetails(dashboardDetailsRequestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void getPatientCountDetailsReturnsTheEncounterAndDiagnosisCounts() {
+        DashboardDetailsRequestDTO request = new DashboardDetailsRequestDTO();
+        DashboardDetails details = new DashboardDetails();
+        details.setRegistered(12);
+        details.setMedicalReview(4);
+        details.setHypertensionOnly(3);
+        details.setDiabetesOnly(2);
+        details.setHypertensionAndDiabetes(2);
+        when(screeningService.getPatientCountOfUsers(request)).thenReturn(details);
+
+        DashboardDetails response = screeningController.getPatientCountDetails(request);
+
+        Assertions.assertEquals(12, response.getRegistered());
+        Assertions.assertEquals(4, response.getMedicalReview());
+        Assertions.assertEquals(3, response.getHypertensionOnly());
+        Assertions.assertEquals(2, response.getDiabetesOnly());
+        Assertions.assertEquals(2, response.getHypertensionAndDiabetes());
     }
 
     @Test

@@ -2,8 +2,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import lombok.Data;
 
-import java.time.OffsetDateTime;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,4 +38,12 @@ public class DashboardDetailsRequestDTO {
      * #skId}; the PO dashboard rejects a non-null {@code ssId} with a null {@code skId}.
      */
     private Long ssId;
+
+    /**
+     * Chiefdom village ids that define the community scope of the diagnosis counts on
+     * {@code /screening/dashboard-count}. spice-service resolves this from the authenticated tenant
+     * and overwrites any client value. A null or empty list means no community scope, so the
+     * diagnosis counts stay zero and no Patient search is sent.
+     */
+    private List<Long> villageIds;
 }

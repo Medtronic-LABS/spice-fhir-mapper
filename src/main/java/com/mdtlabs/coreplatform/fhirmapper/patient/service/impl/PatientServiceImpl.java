@@ -114,6 +114,7 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirAssessmentMapper;
 import com.mdtlabs.coreplatform.fhirmapper.fhirMapper.FhirMapper;
 import com.mdtlabs.coreplatform.fhirmapper.household.service.HouseholdService;
+import com.mdtlabs.coreplatform.fhirmapper.patient.ActiveDiagnosisPatientSearch;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.patientvisit.service.PatientVisitService;
 
@@ -420,9 +421,7 @@ public class PatientServiceImpl implements PatientService {
                 && Objects.nonNull(request.getPatientFilter().getVillageId())) {
             request.setVillageIds(List.of(request.getPatientFilter().getVillageId().toString()));
         }
-        return request.getVillageIds().stream()
-                .map(village -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
-                        Constants.VERTICAL_BAR, village)).toList();
+        return ActiveDiagnosisPatientSearch.unionIdentifiers(request.getVillageIds());
     }
 
     private String buildBasePatientUrl(PatientRequestDTO request, List<String> villageIdentifiers,
@@ -630,27 +629,7 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(filterRequest) || Objects.isNull(filterRequest.getHealthCondition())) {
             return url;
         }
-        String healthCondition = filterRequest.getHealthCondition().toLowerCase();
-        switch (healthCondition) {
-            case Constants.DIABETES_LOWERCASE:
-                url = appendActiveDiagnosisClause(url, Constants.DIABETES);
-                break;
-            case Constants.HYPERTENSION_LOWERCASE:
-                url = appendActiveDiagnosisClause(url, Constants.HYPERTENSION);
-                break;
-            case Constants.BOTH_LOWERCASE:
-                url = appendActiveDiagnosisClause(url, Constants.DIABETES);
-                url = appendActiveDiagnosisClause(url, Constants.HYPERTENSION);
-                break;
-            default:
-                break;
-        }
-        return url;
-    }
-
-    private String appendActiveDiagnosisClause(String url, String disease) {
-        return StringUtil.concatString(url, Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS,
-                FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL, Constants.VERTICAL_BAR, disease);
+        return ActiveDiagnosisPatientSearch.appendHealthCondition(url, filterRequest.getHealthCondition());
     }
 
     /**
@@ -664,9 +643,7 @@ public class PatientServiceImpl implements PatientService {
      * @return URL with the {@code _has:Encounter} identifier filter appended.
      */
     private String appendEncounterTypeFilter(String url) {
-        return StringUtil.concatString(url, Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER,
-                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.ENROLLMENT,
-                Constants.COMMA, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.NCD);
+        return ActiveDiagnosisPatientSearch.appendEncounterTypeFilter(url);
     }
 
     /**

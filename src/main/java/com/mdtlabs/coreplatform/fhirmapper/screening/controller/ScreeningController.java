@@ -68,7 +68,8 @@ public class ScreeningController {
 
     /**
      * <p>
-     * Method used to get the user's patient count details for given fhir id.
+     * Method used to get the user's patient count details for given fhir id, including the
+     * Hypertension Only, Diabetes Only and Both counts of patients registered in the date range.
      * <p/>
      *
      * @param request Patient request DTO

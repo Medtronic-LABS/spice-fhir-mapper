@@ -72,12 +72,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PractitionerDashboardCount
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyInfo;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDashboardCount;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetailsRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.RmnchServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLog;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ScreeningLogRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SkDashboardServiceCountDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.VitalSignsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.patient.ActiveDiagnosisPatientSearch;
 import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -1091,33 +1093,122 @@ public class ScreeningServiceImpl implements ScreeningService {
         }
         Map<String, String> dateRange = getDateFilter(requestDTO);
         String userRef = Constants.USER_PRACTIONER.concat(requestDTO.getUserId());
-        return fetchDashboardCountsInParallel(userRef, dateRange);
+        List<Long> diagnosisScope = diagnosisVillageScope(requestDTO.getVillageIds());
+        if (Objects.nonNull(requestDTO.getVillageIds()) && diagnosisScope.isEmpty()) {
+            Logger.logWarn("Hypertension, diabetes, and both dashboard counts are zero because the chiefdom "
+                    + "village scope is empty");
+        }
+        return fetchDashboardCountsInParallel(userRef, dateRange, diagnosisScope);
     }
 
     /**
-     * <p>
-     *  Fans the two independent dashboard count queries (registered/enrollment and
-     *  ncdmedicalreview) out onto separate threads so their FHIR round-trips overlap instead
-     *  of running back-to-back, then joins on both before returning.
-     * </p>
-     * @param userRef - Practitioner reference of the user.
-     * @param dateRange - Map contains start and end date.
-     * @return - Returns the combined dashboard counts.
+     * Fans the enrollment, medical-review and diagnosis counts onto separate threads so their FHIR
+     * round-trips overlap. A failure in any query fails the request.
+     *
+     * @param userRef        practitioner reference of the user
+     * @param dateRange      start and end date for the encounter counts and the registration window
+     * @param diagnosisScope chiefdom village ids for the diagnosis counts; empty keeps them at zero
+     * @return combined dashboard counts
      */
-    private DashboardDetails fetchDashboardCountsInParallel(String userRef, Map<String, String> dateRange) {
+    private DashboardDetails fetchDashboardCountsInParallel(String userRef, Map<String, String> dateRange,
+            List<Long> diagnosisScope) {
         CompletableFuture<Long> registeredF = UserContextAsync.supplyAsync(
                 () -> getEncounterTypeCount(userRef, dateRange, PatientStatusConstants.ENROLLMENT));
         CompletableFuture<Long> medicalReviewF = UserContextAsync.supplyAsync(
                 () -> getNcdMedicalReviewCount(userRef, dateRange));
+        DiagnosisCountFutures diagnosis = startDiagnosisCounts(diagnosisScope, dateRange);
         DashboardDetails dashboardDetails = new DashboardDetails();
         try {
-            CompletableFuture.allOf(registeredF, medicalReviewF).join();
+            CompletableFuture.allOf(registeredF, medicalReviewF, diagnosis.hypertensionInclusive(),
+                    diagnosis.diabetesInclusive(), diagnosis.bothInclusive()).join();
             dashboardDetails.setRegistered(registeredF.get());
             dashboardDetails.setMedicalReview(medicalReviewF.get());
+            DiagnosisDashboardCount diagnosisCount = toDiagnosisCount(diagnosis);
+            dashboardDetails.setHypertensionOnly(diagnosisCount.getHypertensionOnly());
+            dashboardDetails.setDiabetesOnly(diagnosisCount.getDiabetesOnly());
+            dashboardDetails.setHypertensionAndDiabetes(diagnosisCount.getHypertensionAndDiabetes());
         } catch (CompletionException | InterruptedException | ExecutionException e) {
             throw resolveParallelFetchFailure(e, "fetch dashboard counts in parallel");
         }
         return dashboardDetails;
+    }
+
+    /**
+     * The three inclusive Patient counts behind the diagnosis KPIs: Hypertension chip, Diabetes chip,
+     * and Both chip, each a unique-patient count.
+     */
+    private record DiagnosisCountFutures(CompletableFuture<Long> hypertensionInclusive,
+            CompletableFuture<Long> diabetesInclusive, CompletableFuture<Long> bothInclusive) {
+    }
+
+    /**
+     * Starts the three diagnosis Patient counts. An empty scope returns completed zero futures and
+     * sends no FHIR request, so the identifier filter can never be dropped.
+     *
+     * @param villageIds chiefdom village ids; empty means zero
+     * @param dateRange  registration window, or null for no date filter
+     */
+    private DiagnosisCountFutures startDiagnosisCounts(List<Long> villageIds, Map<String, String> dateRange) {
+        if (villageIds.isEmpty()) {
+            CompletableFuture<Long> zero = CompletableFuture.completedFuture(0L);
+            return new DiagnosisCountFutures(zero, zero, zero);
+        }
+        return new DiagnosisCountFutures(
+                UserContextAsync.supplyAsync(
+                        () -> countPatientsForDiagnosis(villageIds, dateRange, Constants.HYPERTENSION_LOWERCASE)),
+                UserContextAsync.supplyAsync(
+                        () -> countPatientsForDiagnosis(villageIds, dateRange, Constants.DIABETES_LOWERCASE)),
+                UserContextAsync.supplyAsync(
+                        () -> countPatientsForDiagnosis(villageIds, dateRange, Constants.BOTH_LOWERCASE)));
+    }
+
+    /**
+     * Turns the inclusive chip counts into the exclusive split: Hypertension Only = H - B,
+     * Diabetes Only = D - B, Both = B, never below zero.
+     */
+    private DiagnosisDashboardCount toDiagnosisCount(DiagnosisCountFutures diagnosis)
+            throws InterruptedException, ExecutionException {
+        long bothInclusive = diagnosis.bothInclusive().get();
+        DiagnosisDashboardCount counts = new DiagnosisDashboardCount();
+        counts.setHypertensionOnly(Math.max(0L, diagnosis.hypertensionInclusive().get() - bothInclusive));
+        counts.setDiabetesOnly(Math.max(0L, diagnosis.diabetesInclusive().get() - bothInclusive));
+        counts.setHypertensionAndDiabetes(bothInclusive);
+        return counts;
+    }
+
+    /**
+     * Drops null ids. An empty result means the diagnosis searches must not run.
+     */
+    private List<Long> diagnosisVillageScope(List<Long> villageIds) {
+        if (Objects.isNull(villageIds) || villageIds.isEmpty()) {
+            return List.of();
+        }
+        return villageIds.stream().filter(Objects::nonNull).toList();
+    }
+
+    /**
+     * Unique-patient count for one community diagnosis chip. An empty village scope returns zero
+     * and does not call FHIR. When a date range is supplied the count is limited to patients whose
+     * registration completed in that range (Patient {@code enrollment-at}); the diagnosis date is
+     * never used. A search failure is logged and rethrown so the dashboard does not return a
+     * partial exclusive split.
+     */
+    private long countPatientsForDiagnosis(List<Long> villageIds, Map<String, String> dateRange,
+            String healthCondition) {
+        if (villageIds.isEmpty()) {
+            return 0L;
+        }
+        String startDate = Objects.isNull(dateRange) ? null : dateRange.get(Constants.START_DATE);
+        String endDate = Objects.isNull(dateRange) ? null : dateRange.get(Constants.END_DATE);
+        String url = ActiveDiagnosisPatientSearch.diagnosisPatientCountUrl(villageIds, healthCondition,
+                startDate, endDate);
+        Logger.logInfo("The url to fetch " + healthCondition + " patient count is: " + url);
+        try {
+            return restApiUtil.getBatchRequestForCurrentUser(url).getTotal();
+        } catch (RuntimeException exception) {
+            Logger.logError("Failed to fetch " + healthCondition + " patient count", exception);
+            throw exception;
+        }
     }
 
     /**

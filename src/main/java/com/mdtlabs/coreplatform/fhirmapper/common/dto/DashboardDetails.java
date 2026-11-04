@@ -29,4 +29,22 @@ public class DashboardDetails {
     private long psychologicalNotesCount;
 
     private long medicalReview;
+
+    /**
+     * Patients registered in the dashboard date range with an active Hypertension and no active
+     * Diabetes diagnosis. Zero when no community scope was supplied.
+     */
+    private long hypertensionOnly;
+
+    /**
+     * Patients registered in the dashboard date range with an active Diabetes and no active
+     * Hypertension diagnosis. Zero when no community scope was supplied.
+     */
+    private long diabetesOnly;
+
+    /**
+     * Patients registered in the dashboard date range with both an active Hypertension and an active
+     * Diabetes diagnosis. Zero when no community scope was supplied.
+     */
+    private long hypertensionAndDiabetes;
 }

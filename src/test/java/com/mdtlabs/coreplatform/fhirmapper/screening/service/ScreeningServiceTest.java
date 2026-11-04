@@ -1,6 +1,8 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,10 +24,12 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.AfterEach;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -1215,5 +1219,398 @@ class ScreeningServiceTest {
         //then
         ScreeningLog response = screeningServiceImpl.getScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(response);
+    }
+
+    @Test
+    void dashboardCountWithoutVillageScopeDoesNotQueryDiagnosisPatients() {
+        stubDashboardClock();
+        stubEncounterCounts(12, 4);
+        DashboardDetailsRequestDTO requestDTO = dashboardRequest(null);
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(requestDTO);
+
+        Assertions.assertEquals(12, result.getRegistered());
+        Assertions.assertEquals(4, result.getMedicalReview());
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(0, result.getHypertensionAndDiabetes());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(this::isPatientCount));
+        capturedUrls().stream().filter(url -> url.startsWith("Encounter?")).forEach(url -> {
+            Assertions.assertTrue(url.contains("date=ge2026-01-01T00:00:00+00:00"));
+            Assertions.assertTrue(url.contains("date=le2026-01-31T23:59:59+00:00"));
+            Assertions.assertTrue(url.contains("participant="));
+        });
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardCountWithEmptyVillageScopeReturnsZeroDiagnosisCountsWithoutPatientSearch() {
+        stubDashboardClock();
+        stubEncounterCounts(12, 4);
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of()));
+        DashboardDetails nullIds = screeningServiceImpl.getPatientCountOfUsers(
+                dashboardRequest(Arrays.asList((Long) null)));
+
+        Assertions.assertEquals(12, result.getRegistered());
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(0, result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(0, nullIds.getHypertensionAndDiabetes());
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(this::isPatientCount));
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardCountReturnsExclusiveDiagnosisCountsAndKeepsEncounterMetrics() {
+        stubDashboardClock();
+        stubEncounterCounts(12, 4);
+        stubDiagnosisCounts(5, 4, 2);
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L, 22L)));
+
+        Assertions.assertEquals(12, result.getRegistered());
+        Assertions.assertEquals(4, result.getMedicalReview());
+        Assertions.assertEquals(3, result.getHypertensionOnly());
+        Assertions.assertEquals(2, result.getDiabetesOnly());
+        Assertions.assertEquals(2, result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(5, result.getHypertensionOnly() + result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(4, result.getDiabetesOnly() + result.getHypertensionAndDiabetes());
+        capturedUrls().stream().filter(url -> url.startsWith("Encounter?")).forEach(url -> {
+            Assertions.assertTrue(url.contains("date=ge2026-01-01T00:00:00+00:00"));
+            Assertions.assertTrue(url.contains("date=le2026-01-31T23:59:59+00:00"));
+            Assertions.assertTrue(url.contains("participant="));
+            Assertions.assertFalse(url.contains(Constants.PATIENT_ENROLLMENT_AT));
+        });
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardDiagnosisSearchesFilterRegisteredPatientsByTheSameRangeAsTheRegisteredMetric() {
+        stubDashboardClock();
+        stubEncounterCounts(12, 4);
+        stubDiagnosisCounts(5, 4, 2);
+
+        screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L, 22L)));
+
+        List<String> urls = capturedUrls();
+        List<String> patientUrls = urls.stream().filter(this::isPatientCount).toList();
+        Assertions.assertEquals(3, patientUrls.size());
+        patientUrls.forEach(url -> {
+            Assertions.assertTrue(url.contains(Constants.PATIENT_ENROLLMENT_AT + "ge2026-01-01T00:00:00+00:00"));
+            Assertions.assertTrue(url.contains(Constants.PATIENT_ENROLLMENT_AT + "le2026-01-31T23:59:59+00:00"));
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
+            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
+            Assertions.assertTrue(url.contains(Constants.NCD));
+            Assertions.assertTrue(url.contains("active-diagnosis"));
+            Assertions.assertFalse(url.contains("participant="));
+        });
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardDiagnosisRangeIsBoundedByTheFromDayStartAndTheToDayEnd() {
+        stubDashboardClock("2026-10-01T00:00:00+00:00", "2026-10-31T23:59:59+00:00");
+        stubEncounterCounts(0, 0);
+        stubDiagnosisCounts(0, 0, 0);
+
+        screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L)));
+
+        capturedUrls().stream().filter(this::isPatientCount).forEach(url -> {
+            Assertions.assertTrue(url.contains("&enrollment-at=ge2026-10-01T00:00:00+00:00"));
+            Assertions.assertTrue(url.contains("&enrollment-at=le2026-10-31T23:59:59+00:00"));
+        });
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardDiagnosisSearchesNeverUseTheDiagnosisDate() {
+        stubDashboardClock();
+        stubEncounterCounts(1, 1);
+        stubDiagnosisCounts(1, 1, 1);
+
+        screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L)));
+
+        capturedUrls().stream().filter(this::isPatientCount).forEach(url -> {
+            Assertions.assertFalse(url.contains("_has:Condition:subject:date"));
+            Assertions.assertFalse(url.contains("recorded-date"));
+            Assertions.assertFalse(url.contains("onset-date"));
+            Assertions.assertEquals(1, StringUtils.countMatches(url, Constants.PATIENT_ENROLLMENT_AT + "ge"));
+            Assertions.assertEquals(1, StringUtils.countMatches(url, Constants.PATIENT_ENROLLMENT_AT + "le"));
+        });
+        closeDashboardMocks();
+    }
+
+    @Test
+    void changingTheDateRangeChangesTheRegistrationWindowOfEveryDiagnosisSearch() {
+        stubDashboardClock("2026-10-01T00:00:00+00:00", "2026-10-31T23:59:59+00:00",
+                "2026-11-01T00:00:00+00:00", "2026-11-03T23:59:59+00:00");
+        stubEncounterCounts(0, 0);
+        stubDiagnosisCounts(0, 0, 0);
+
+        screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L)));
+        screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L)));
+
+        List<String> patientUrls = capturedUrls().stream().filter(this::isPatientCount).toList();
+        Assertions.assertEquals(6, patientUrls.size());
+        Assertions.assertEquals(3, patientUrls.stream()
+                .filter(url -> url.contains("enrollment-at=ge2026-10-01T00:00:00+00:00")
+                        && url.contains("enrollment-at=le2026-10-31T23:59:59+00:00")).count());
+        Assertions.assertEquals(3, patientUrls.stream()
+                .filter(url -> url.contains("enrollment-at=ge2026-11-01T00:00:00+00:00")
+                        && url.contains("enrollment-at=le2026-11-03T23:59:59+00:00")).count());
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardDiagnosisSearchFailureFailsTheWholeDashboard() {
+        stubDashboardClock();
+        stubEncounterCounts(12, 4);
+        stubDiagnosisCounts(0, 4, 2);
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isHypertensionPatientCount)))
+                .thenThrow(new RuntimeException("fhir down"));
+
+        DashboardDetailsRequestDTO request = dashboardRequest(List.of(11L));
+
+        RuntimeException failure = assertThrows(RuntimeException.class,
+                () -> screeningServiceImpl.getPatientCountOfUsers(request));
+
+        Assertions.assertTrue(failure.getMessage().contains("fhir down"));
+        closeDashboardMocks();
+    }
+
+    @Test
+    void dashboardExclusiveCountsNeverGoNegative() {
+        stubDashboardClock();
+        stubEncounterCounts(1, 1);
+        stubDiagnosisCounts(2, 1, 5);
+
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L)));
+
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(5, result.getHypertensionAndDiabetes());
+        closeDashboardMocks();
+    }
+
+    private DashboardDetailsRequestDTO dashboardRequest(List<Long> villageIds) {
+        DashboardDetailsRequestDTO requestDTO = new DashboardDetailsRequestDTO();
+        requestDTO.setUserId("user123");
+        requestDTO.setCustomDate(Map.of(Constants.START_DATE, new Date(0), Constants.END_DATE, new Date(1)));
+        requestDTO.setVillageIds(villageIds);
+        return requestDTO;
+    }
+
+    private void closeDashboardMocks() {
+        userContextHolder.close();
+        dateUtil.close();
+    }
+
+    @Test
+    void diagnosisCountsAreExclusiveAndMatchTheInclusiveExample() {
+        DashboardDetails result = loadScopedDiagnosisCounts(5, 4, 2);
+
+        Assertions.assertEquals(3, result.getHypertensionOnly());
+        Assertions.assertEquals(2, result.getDiabetesOnly());
+        Assertions.assertEquals(2, result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(5, result.getHypertensionOnly() + result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(4, result.getDiabetesOnly() + result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(7, result.getHypertensionOnly() + result.getDiabetesOnly() + result.getHypertensionAndDiabetes());
+        assertSharedDiagnosisSearch(capturedUrls());
+    }
+
+    @Test
+    void hypertensionOnlyPatient() {
+        DashboardDetails result = loadScopedDiagnosisCounts(1, 0, 0);
+
+        Assertions.assertEquals(1, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(0, result.getHypertensionAndDiabetes());
+    }
+
+    @Test
+    void diabetesOnlyPatient() {
+        DashboardDetails result = loadScopedDiagnosisCounts(0, 1, 0);
+
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(1, result.getDiabetesOnly());
+        Assertions.assertEquals(0, result.getHypertensionAndDiabetes());
+    }
+
+    @Test
+    void patientWithBothDiagnoses() {
+        DashboardDetails result = loadScopedDiagnosisCounts(1, 1, 1);
+
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(1, result.getHypertensionAndDiabetes());
+    }
+
+    @Test
+    void patientWithNeitherDiagnosisIsExcluded() {
+        DashboardDetails result = loadScopedDiagnosisCounts(0, 0, 0);
+
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(0, result.getHypertensionAndDiabetes());
+    }
+
+    @Test
+    void duplicateConditionsStillCountThePatientOnce() {
+        DashboardDetails result = loadScopedDiagnosisCounts(1, 1, 1);
+        List<String> patientUrls = capturedUrls().stream().filter(this::isPatientCount).toList();
+
+        Assertions.assertEquals(1, result.getHypertensionAndDiabetes());
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(3, patientUrls.size());
+        patientUrls.forEach(url -> {
+            Assertions.assertTrue(url.startsWith(Constants.PATIENT_TOTAL_PARAMS));
+            Assertions.assertFalse(url.startsWith("Condition?"));
+        });
+    }
+
+    @Test
+    void inactiveDiagnosisIsExcludedByTheActiveDiagnosisParameter() {
+        loadScopedDiagnosisCounts(0, 0, 0);
+
+        capturedUrls().stream().filter(this::isPatientCount).forEach(url -> {
+            Assertions.assertTrue(url.contains("active-diagnosis"));
+            Assertions.assertFalse(url.contains("clinical-status"));
+        });
+    }
+
+    @Test
+    void exclusiveCountDoesNotGoNegativeWhenBothExceedsAnInclusiveTotal() {
+        DashboardDetails result = loadScopedDiagnosisCounts(2, 1, 5);
+
+        Assertions.assertEquals(0, result.getHypertensionOnly());
+        Assertions.assertEquals(0, result.getDiabetesOnly());
+        Assertions.assertEquals(5, result.getHypertensionAndDiabetes());
+    }
+
+    @Test
+    void patientsOutsideTheSuppliedVillagesAreExcludedByTheIdentifierFilter() {
+        loadScopedDiagnosisCounts(1, 0, 0);
+        capturedUrls().stream().filter(this::isPatientCount).forEach(url -> {
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
+            Assertions.assertFalse(url.contains("participant="));
+        });
+    }
+
+    /** Runs the dashboard-count flow for a two-village scope with the given inclusive Patient counts. */
+    private DashboardDetails loadScopedDiagnosisCounts(int hypertensionInclusive, int diabetesInclusive,
+            int bothInclusive) {
+        stubDashboardClock();
+        stubEncounterCounts(0, 0);
+        stubDiagnosisCounts(hypertensionInclusive, diabetesInclusive, bothInclusive);
+        DashboardDetails result = screeningServiceImpl.getPatientCountOfUsers(dashboardRequest(List.of(11L, 22L)));
+        closeDashboardMocks();
+        return result;
+    }
+
+    private void stubDashboardClock() {
+        stubDashboardClock("2026-01-01T00:00:00+00:00", "2026-01-31T23:59:59+00:00");
+    }
+
+    /** Each dashboard call reads two ISO strings, the start and then the end of its date range. */
+    private void stubDashboardClock(String first, String... rest) {
+        userContextHolder = mockStatic(UserContextHolder.class);
+        dateUtil = mockStatic(DateUtil.class);
+        UserContextDTO userContextDTO = new UserContextDTO();
+        userContextDTO.setTimezone(new Timezone());
+        userContextDTO.getTimezone().setOffset("+06:00");
+        userContextHolder.when(UserContextHolder::getUserDto).thenReturn(userContextDTO);
+        dateUtil.when(() -> DateUtil.getISOString(any(Calendar.class))).thenReturn(first, rest);
+    }
+
+    private void stubEncounterCounts(int registered, int medicalReview) {
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isEnrollmentEncounterCount)))
+                .thenReturn(bundleWithTotal(registered));
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isMedicalReviewCount)))
+                .thenReturn(bundleWithTotal(medicalReview));
+    }
+
+    private void stubDiagnosisCounts(int hypertensionInclusive, int diabetesInclusive, int bothInclusive) {
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isHypertensionPatientCount)))
+                .thenReturn(bundleWithTotal(hypertensionInclusive));
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isDiabetesPatientCount)))
+                .thenReturn(bundleWithTotal(diabetesInclusive));
+        when(restApiUtil.getBatchRequestForCurrentUser(argThat(this::isBothPatientCount)))
+                .thenReturn(bundleWithTotal(bothInclusive));
+    }
+
+    private Bundle bundleWithTotal(int total) {
+        Bundle bundle = new Bundle();
+        bundle.setTotal(total);
+        return bundle;
+    }
+
+    private List<String> capturedUrls() {
+        ArgumentCaptor<String> urls = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil, atLeastOnce()).getBatchRequestForCurrentUser(urls.capture());
+        return urls.getAllValues();
+    }
+
+    private void assertSharedDiagnosisSearch(List<String> urls) {
+        List<String> patientUrls = urls.stream().filter(this::isPatientCount).toList();
+        Assertions.assertEquals(3, patientUrls.size());
+        String shared = withoutDiagnosis(patientUrls.getFirst());
+        for (String url : patientUrls) {
+            Assertions.assertEquals(shared, withoutDiagnosis(url));
+            Assertions.assertFalse(url.contains("date=ge"));
+            Assertions.assertFalse(url.contains("date=le"));
+            Assertions.assertTrue(url.contains(Constants.PATIENT_ENROLLMENT_AT + "ge"));
+            Assertions.assertTrue(url.contains(Constants.PATIENT_ENROLLMENT_AT + "le"));
+            Assertions.assertFalse(url.contains("participant="));
+            Assertions.assertTrue(url.contains("active-diagnosis"));
+            Assertions.assertFalse(url.contains("clinical-status"));
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
+            Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
+            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
+            Assertions.assertTrue(url.contains(Constants.NCD));
+        }
+    }
+
+    private String withoutDiagnosis(String url) {
+        String hypertension = Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.HYPERTENSION;
+        String diabetes = Constants.HAS_CONDITION_ACTIVE_DIAGNOSIS
+                + FhirIdentifierConstants.PATIENT_STATUS_DIAGNOSIS_SYSTEM_URL
+                + Constants.VERTICAL_BAR + Constants.DIABETES;
+        return url.replace(hypertension, "").replace(diabetes, "");
+    }
+
+    private boolean isPatientCount(String url) {
+        return url != null && url.startsWith(Constants.PATIENT_TOTAL_PARAMS);
+    }
+
+    private boolean hasDisease(String url, String disease) {
+        return url.contains(Constants.VERTICAL_BAR + disease);
+    }
+
+    private boolean isHypertensionPatientCount(String url) {
+        return isPatientCount(url) && hasDisease(url, Constants.HYPERTENSION) && !hasDisease(url, Constants.DIABETES);
+    }
+
+    private boolean isDiabetesPatientCount(String url) {
+        return isPatientCount(url) && hasDisease(url, Constants.DIABETES) && !hasDisease(url, Constants.HYPERTENSION);
+    }
+
+    private boolean isBothPatientCount(String url) {
+        return isPatientCount(url) && hasDisease(url, Constants.HYPERTENSION) && hasDisease(url, Constants.DIABETES);
+    }
+
+    private boolean isEnrollmentEncounterCount(String url) {
+        return url != null && url.startsWith("Encounter?")
+                && url.contains(PatientStatusConstants.ENROLLMENT)
+                && !url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
+    }
+
+    private boolean isMedicalReviewCount(String url) {
+        return url != null && url.contains(Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE);
     }
 }

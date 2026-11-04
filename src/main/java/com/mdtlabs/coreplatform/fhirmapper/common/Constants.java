@@ -1603,6 +1603,10 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
 
     public static final String SUBJECT_PATIENT_ENROLLMENT_AT = "&subject:Patient.enrollment-at=";
     public static final String PATIENT_ENROLLMENT_AT = "&enrollment-at=";
+    /** FHIR date search prefix for "on or after". */
+    public static final String FHIR_DATE_GREATER_OR_EQUAL = "ge";
+    /** FHIR date search prefix for "on or before". */
+    public static final String FHIR_DATE_LESS_OR_EQUAL = "le";
 
     static {
         FREQUNCY_TYPE_VALUE_MAP.put(FREQUENCY_BP_CHECK, "hypertension");

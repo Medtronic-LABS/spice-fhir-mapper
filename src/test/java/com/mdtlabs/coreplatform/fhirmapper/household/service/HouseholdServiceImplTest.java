@@ -2074,6 +2074,43 @@ public class HouseholdServiceImplTest {
         Assertions.assertNull(guardianReferenceOf(relatedPersonNamed(bundle, "only")));
     }
 
+    /** UHIS-2711: chiefdom and village codes are fetched once; only the member sequence stays a live call. */
+    @Test
+    void createHouseholdMembers_uhis2711_cachesChiefdomAndVillageCodes() {
+        when(fhirUtils.getUniqueId()).thenReturn("head", "wife", "child");
+        HouseholdMemberDTO head = bundleMember("head", "3", null);
+        HouseholdMemberDTO wife = bundleMember("wife", "4", null);
+        HouseholdMemberDTO child = bundleMember("child", "5", null);
+
+        mapMembersThroughRealMapper(List.of(head, wife, child));
+
+        verify(adminServiceApiInterface, times(1)).getHealthFacilityByFhirId(any(), any(), any());
+        verify(adminServiceApiInterface, times(1)).getVillageDetailsByVillageId(any(), any(), any());
+        verify(adminServiceApiInterface, times(3)).getMemberSequenceByVillageId(any(), any(), any());
+        Assertions.assertNotNull(head.getPatientId());
+        Assertions.assertNotNull(child.getPatientId());
+    }
+
+    /** UHIS-2711: the village code cache is keyed by village, so a second village is still looked up. */
+    @Test
+    void createHouseholdMembers_uhis2711_looksUpEachVillageCodeOnce() {
+        when(fhirUtils.getUniqueId()).thenReturn("first", "second", "third");
+        HouseholdMemberDTO first = bundleMember("first", "3", null);
+        HouseholdMemberDTO second = bundleMember("second", "4", null);
+        second.setVillageId(2L);
+        HouseholdMemberDTO third = bundleMember("third", "5", null);
+        third.setVillageId(2L);
+
+        mapMembersThroughRealMapper(List.of(first, second, third));
+
+        verify(adminServiceApiInterface, times(1)).getHealthFacilityByFhirId(any(), any(), any());
+        verify(adminServiceApiInterface, times(1)).getVillageDetailsByVillageId(any(), any(),
+                argThat(request -> request != null && Long.valueOf(1L).equals(request.getId())));
+        verify(adminServiceApiInterface, times(1)).getVillageDetailsByVillageId(any(), any(),
+                argThat(request -> request != null && Long.valueOf(2L).equals(request.getId())));
+        verify(adminServiceApiInterface, times(3)).getMemberSequenceByVillageId(any(), any(), any());
+    }
+
     private Bundle mapMembersThroughRealMapper(List<HouseholdMemberDTO> members) {
         FhirMapper realMapper = new FhirMapper();
         ReflectionTestUtils.setField(realMapper, "fhirUtils", fhirUtils);

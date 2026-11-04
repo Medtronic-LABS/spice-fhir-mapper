@@ -143,6 +143,23 @@ public class HouseholdServiceImpl implements HouseholdService {
         }
     }
 
+    /**
+     * Chiefdom and village codes used to build patient ids are static master data (UHIS-2711).
+     * Caching them per facility FHIR id / village id leaves the member sequence as the only
+     * admin-service call per new member. The TTL bounds how long a corrected code can stay stale.
+     */
+    private static final long PATIENT_ID_CODE_CACHE_TTL_MS = TimeUnit.HOURS.toMillis(1);
+
+    private final ConcurrentHashMap<String, CachedCode> chiefdomCodeCache = new ConcurrentHashMap<>();
+
+    private final ConcurrentHashMap<Long, CachedCode> villageCodeCache = new ConcurrentHashMap<>();
+
+    private record CachedCode(String code, long expiresAtMillis) {
+        boolean isExpired() {
+            return System.currentTimeMillis() > expiresAtMillis;
+        }
+    }
+
     public HouseholdServiceImpl(AdminServiceApiInterface adminServiceApiInterface,
             SpiceServiceApiInterface spiceServiceApiInterface,
             FhirMapper fhirMapper,
@@ -315,16 +332,37 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @param householdMemberDTO Household Member Details
      */
     private void setPatientId(HouseholdMemberDTO householdMemberDTO) {
-        RequestDTO healthFacilityRequest = new RequestDTO();
-        healthFacilityRequest.setFhirId(householdMemberDTO.getProvenance().getOrganizationId());
-        RequestDTO sequenceRequest = new RequestDTO();
-        sequenceRequest.setVillageId(householdMemberDTO.getVillageId() != null ? String.valueOf(householdMemberDTO.getVillageId()) : null);
-        HealthFacilityRequestDTO healthFacilityDTO =
-                adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
-                        CommonUtil.getClient(), healthFacilityRequest);
-        householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(healthFacilityDTO.getChiefdom().getCode()),
+        String facilityFhirId = householdMemberDTO.getProvenance().getOrganizationId();
+        String chiefdomCode = getCachedCode(chiefdomCodeCache, facilityFhirId, fhirId -> {
+            RequestDTO healthFacilityRequest = new RequestDTO();
+            healthFacilityRequest.setFhirId(fhirId);
+            HealthFacilityRequestDTO healthFacilityDTO =
+                    adminServiceApiInterface.getHealthFacilityByFhirId(CommonUtil.getAuthToken(),
+                            CommonUtil.getClient(), healthFacilityRequest);
+            return healthFacilityDTO.getChiefdom().getCode();
+        });
+        householdMemberDTO.setPatientId(generatePatientId(Integer.parseInt(chiefdomCode),
                 householdMemberDTO.getVillageId().intValue(),
                 householdMemberDTO.getProvenance().getSpiceUserId()));
+    }
+
+    /**
+     * Returns the cached code for the key, loading it on a miss or after the TTL. A loader that
+     * throws or returns null caches nothing, so the next member retries the admin call.
+     */
+    private <K> String getCachedCode(ConcurrentHashMap<K, CachedCode> cache, K key, Function<K, String> loader) {
+        CachedCode cached = cache.get(key);
+        if (Objects.nonNull(cached) && !cached.isExpired()) {
+            return cached.code();
+        }
+        CachedCode resolved = cache.compute(key, (ignoredKey, previous) -> {
+            if (Objects.nonNull(previous) && !previous.isExpired()) {
+                return previous;
+            }
+            String code = loader.apply(key);
+            return Objects.isNull(code) ? null : new CachedCode(code, System.currentTimeMillis() + PATIENT_ID_CODE_CACHE_TTL_MS);
+        });
+        return Objects.isNull(resolved) ? null : resolved.code();
     }
 
     /**
@@ -338,8 +376,9 @@ public class HouseholdServiceImpl implements HouseholdService {
     private String generatePatientId(int chiefdomCode, int villageId, Long userId) {
         Long count = adminServiceApiInterface.getMemberSequenceByVillageId(CommonUtil.getAuthToken(),
                 CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId)));
-        String villageCode = adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
-                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(villageId))).getCode();
+        String villageCode = getCachedCode(villageCodeCache, Long.valueOf(villageId),
+                id -> adminServiceApiInterface.getVillageDetailsByVillageId(CommonUtil.getAuthToken(),
+                        CommonUtil.getClient(), new SearchRequestDTO(id)).getCode());
         return StringUtil.concatString(String.format(Constants.THREE_DIGIT_FORMAT_SPECIFIER, chiefdomCode),
                 String.format(Constants.FOUR_DIGIT_FORMAT_SPECIFIER, Long.valueOf(villageCode)),
                 String.valueOf(userId),

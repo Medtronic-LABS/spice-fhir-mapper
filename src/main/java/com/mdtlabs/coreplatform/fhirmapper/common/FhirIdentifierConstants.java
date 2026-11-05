@@ -63,7 +63,6 @@ public class FhirIdentifierConstants {
     public static final String ORGANIZATION_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "organization-id");
     public static final String COUNTRY_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "country-id");
     public static final String PHONE_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone");
-    public static final String PHONE_CATEGORY_SYSTEM_URL = StringUtil.concatString(BASE_URL, "phone-category");
     public static final String MODIFIED_DATE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "modified-time");
     public static final String IMMUNIZATION = StringUtil.concatString(BASE_URL, "immunization");
     public static final String EXTENSION_AGE_GROUP_TYPE = StringUtil.concatString(BASE_URL, "age-group-type");
@@ -83,18 +82,12 @@ public class FhirIdentifierConstants {
     /** Repeated on Encounter: one extension per value; mobile clinical labels (e.g. normal delivery, high risk). */
     public static final String ASSESSMENT_CUSTOM_STATUS_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/assessment-custom-status");
-    /** General information JSON stored on Encounter for CATARACT, NCD, EYE_CARE assessment types. */
-    public static final String GENERAL_INFORMATION_EXTENSION_URL =
-            StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/general-information");
     /** Camp type stored on Encounter for CATARACT, NCD, EYE_CARE assessments. */
     public static final String GENERAL_INFORMATION_CAMP_TYPE_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/camp_type");
     /** Camp date stored on Encounter for CATARACT, NCD, EYE_CARE assessments. */
     public static final String GENERAL_INFORMATION_CAMP_DATE_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/camp_date");
-    /** Identifier system used to make camp type searchable on Encounter. */
-    public static final String GENERAL_INFORMATION_CAMP_TYPE_IDENTIFIER_SYSTEM_URL =
-            StringUtil.concatString(BASE_URL, "/camp_type");
     public static final String GEOLOCATION_EXTENSION_URL = "http://hl7.org/fhir/StructureDefinition/geolocation";
     /** Patient's controlled/uncontrolled status stamped on the ncdmedicalreview Encounter. */
     public static final String NCD_PATIENT_STATUS_EXTENSION_URL =
@@ -106,10 +99,8 @@ public class FhirIdentifierConstants {
     public static final String NCD_HAS_SYMPTOMS_EXTENSION_URL =
             StringUtil.concatString(BASE_URL, "fhir/StructureDefinition/ncd-has-symptoms");
 
-    public static final String CONDITION_DISEASE_URL = StringUtil.concatString(BASE_URL, "diseaseId");
     public static final String IDENTITY_TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "identity-type");
     public static final String SCREENED_LANDMARK_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "screened-landmark");
-    public static final String IDENTITY_VALUE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "identity-value");
     public static final String VIRTUAL_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "virtual-id");
     public static final String PROGRAM_ID_SYSTEM_URL = StringUtil.concatString(BASE_URL, "program-id");
     public static final String CARE_PLAN_SYSTEM_URL = StringUtil.concatString(BASE_URL, "careplan-type");
@@ -168,9 +159,6 @@ public class FhirIdentifierConstants {
 
     public static final String TB_CONFIRM_PATIENT = StringUtil.concatString(BASE_URL, "tb-confirmed-patient");
     public static final String TB_CONFIRM_DATE = StringUtil.concatString(BASE_URL, "tb-confirmed-date");
-
-    // Rx Buddy Treatment Details
-    public static final String TYPE_IDENTIFIER_URL = StringUtil.concatString(BASE_URL, "type");
 
     public static final String TB_RECOVERED_INVESTIGATION_URL = StringUtil.concatString(BASE_URL, "tb-investigation-status");
 

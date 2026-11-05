@@ -26,6 +26,7 @@ import org.hl7.fhir.r4.model.Period;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Timing;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttribute;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -590,5 +593,114 @@ class FhirMapperTest {
             DecimalType actualLongitude = (DecimalType) geoLocationExtension.getExtension().get(1).getValue();
             Assertions.assertEquals(new DecimalType(expectedLongitudeValue).getValue(), actualLongitude.getValue());
         }
+    }
+
+    // ---------------------------------------------------------------- UHIS-3089 phase 1
+
+    @AfterEach
+    void resetPhaseFlags() {
+        FhirAttributes.setPhase1Enabled(false);
+    }
+
+    private static boolean hasIdentifier(List<Identifier> identifiers, String system) {
+        return identifiers.stream().anyMatch(identifier -> system.equals(identifier.getSystem()));
+    }
+
+    private static HouseholdMemberDTO phase1Member() {
+        HouseholdMemberDTO member = TestDataProvider.getHouseHoldMember();
+        member.setVillage("BHELAGURI");
+        member.setMaritalStatus("married");
+        member.setDisability("absent");
+        member.setUpdatedAt(1757183400000L);
+        member.setLatitude(TestConstants.ONE_DOUBLE);
+        member.setLongitude(TestConstants.ONE_DOUBLE);
+        return member;
+    }
+
+    @Test
+    void setRelatedPerson_phase1Off_keepsLegacyIdentifiers() {
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(phase1Member(), new RelatedPerson());
+
+        Assertions.assertTrue(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL));
+        Assertions.assertTrue(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        Assertions.assertTrue(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL));
+        Assertions.assertTrue(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.DISABILITY_SYSTEM_URL));
+        Assertions.assertNull(relatedPerson.getExtensionByUrl(FhirAttribute.VILLAGE_NAME.getExtensionUrl()));
+    }
+
+    @Test
+    void setRelatedPerson_phase1On_writesExtensions_andRoundTrips() {
+        FhirAttributes.setPhase1Enabled(true);
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(phase1Member(), new RelatedPerson());
+
+        Assertions.assertFalse(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL));
+        Assertions.assertFalse(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        Assertions.assertFalse(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL));
+        Assertions.assertFalse(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.DISABILITY_SYSTEM_URL));
+        Assertions.assertTrue(hasIdentifier(relatedPerson.getIdentifier(), FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL));
+
+        HouseholdMemberDTO mapped = underTest.toHouseholdMember(relatedPerson);
+        Assertions.assertEquals("BHELAGURI", mapped.getVillage());
+        Assertions.assertEquals(1757183400000L, mapped.getUpdatedAt());
+        Assertions.assertEquals("married", mapped.getMaritalStatus());
+        Assertions.assertEquals("absent", mapped.getDisability());
+    }
+
+    @Test
+    void setRelatedPerson_phase1On_convertsExistingLegacyMember() {
+        RelatedPerson legacy = underTest.setRelatedPerson(phase1Member(), new RelatedPerson());
+        FhirAttributes.setPhase1Enabled(true);
+        HouseholdMemberDTO update = phase1Member();
+        update.setVillage(null);
+        update.setUpdatedAt(null);
+
+        RelatedPerson converted = underTest.setRelatedPerson(update, legacy);
+
+        Assertions.assertFalse(hasIdentifier(converted.getIdentifier(), FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL));
+        Assertions.assertEquals("BHELAGURI", FhirAttributes.getString(converted, FhirAttribute.VILLAGE_NAME));
+        Assertions.assertEquals(1757183400000L, FhirAttributes.getLong(converted, FhirAttribute.UPDATED_AT));
+    }
+
+    @Test
+    void toHouseholdMember_readsLegacyIdentifiers() {
+        RelatedPerson legacy = underTest.setRelatedPerson(phase1Member(), new RelatedPerson());
+        HouseholdMemberDTO mapped = underTest.toHouseholdMember(legacy);
+        Assertions.assertEquals("BHELAGURI", mapped.getVillage());
+        Assertions.assertEquals(1757183400000L, mapped.getUpdatedAt());
+    }
+
+    @Test
+    void setGroup_phase1On_writesExtensions_andRoundTrips() {
+        FhirAttributes.setPhase1Enabled(true);
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setDisabilityPersonsCount(2);
+        householdDTO.setUpdatedAt(1757183400000L);
+
+        Group group = underTest.setGroup(householdDTO, new Group());
+
+        Assertions.assertFalse(hasIdentifier(group.getIdentifier(), FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        Assertions.assertFalse(hasIdentifier(group.getIdentifier(), FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL));
+        Assertions.assertTrue(hasIdentifier(group.getIdentifier(), FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL));
+        HouseholdDTO mapped = underTest.toHousehold(group, new HouseholdDTO());
+        Assertions.assertEquals(2, mapped.getDisabilityPersonsCount());
+        Assertions.assertEquals(1757183400000L, mapped.getUpdatedAt());
+    }
+
+    @Test
+    void setGroup_phase1On_convertsExistingLegacyGroup() {
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setDisabilityPersonsCount(3);
+        householdDTO.setUpdatedAt(1745346600000L);
+        Group legacy = underTest.setGroup(householdDTO, new Group());
+        Assertions.assertTrue(hasIdentifier(legacy.getIdentifier(), FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL));
+
+        FhirAttributes.setPhase1Enabled(true);
+        Group converted = underTest.setGroup(householdDTO, legacy);
+
+        Assertions.assertFalse(hasIdentifier(converted.getIdentifier(), FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL));
+        HouseholdDTO mapped = new HouseholdDTO();
+        underTest.mapHousehold(mapped, converted);
+        Assertions.assertEquals(3, mapped.getDisabilityPersonsCount());
+        Assertions.assertEquals(1745346600000L, mapped.getUpdatedAt());
     }
 }

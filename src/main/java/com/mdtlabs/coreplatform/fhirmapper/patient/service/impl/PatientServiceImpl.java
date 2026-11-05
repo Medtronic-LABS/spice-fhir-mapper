@@ -97,6 +97,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO.DiseaseDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.fhir.SearchPersonDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttribute;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
@@ -3764,9 +3766,8 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void applyDateOfDeliveryObservation(Observation observation, PregnancyInfo pregnancyInfo) {
-        String type = observation.getIdentifier().stream()
-                .filter(identifier -> FhirIdentifierConstants.TYPE_SYSTEM_URL.equals(identifier.getSystem()))
-                .map(Identifier::getValue).findFirst().orElse(Constants.EMPTY_SPACE);
+        String type = Objects.toString(
+                FhirAttributes.getString(observation, FhirAttribute.OBSERVATION_ENCOUNTER_TYPE), Constants.EMPTY_SPACE);
         pregnancyInfo.setIsDeliveryAtHome(Constants.ASSESSMENT.equals(type));
         pregnancyInfo.setDateOfDelivery(observation.getValueDateTimeType().getValue());
     }
@@ -4469,8 +4470,7 @@ public class PatientServiceImpl implements PatientService {
                     serviceRequest.getNote().add(new Annotation().setText(Constants.AUTO_ClOSED_TICKET)
                             .setTime(requestDTO.getProvenance().getModifiedDate()));
                 }
-                serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON)
-                        .setValue(requestDTO.getClosedReason());
+                FhirAttributes.add(serviceRequest, FhirAttribute.CLOSED_REASON, requestDTO.getClosedReason());
                 if (!Objects.isNull(requestDTO.getEncounterId())) {
                     serviceRequest.addSupportingInfo(new Reference(
                             !requestDTO.getEncounterId().contains(ResourceType.Encounter.toString()) ?
@@ -9514,14 +9514,13 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.isNull(relatedPerson.getIdentifier())) {
             return null;
         }
-        String village = null;
         for (Identifier identifier : relatedPerson.getIdentifier()) {
-            village = applyRelatedPersonIdentifier(identifier, followUp, village);
+            applyRelatedPersonIdentifier(identifier, followUp);
         }
-        return village;
+        return FhirAttributes.getString(relatedPerson, FhirAttribute.VILLAGE_NAME);
     }
 
-    private String applyRelatedPersonIdentifier(Identifier identifier, FollowUpListDTO followUp, String village) {
+    private void applyRelatedPersonIdentifier(Identifier identifier, FollowUpListDTO followUp) {
         if (FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL.equals(identifier.getSystem())) {
             followUp.setPatientId(identifier.getValue());
         } else if (FhirIdentifierConstants.UNION_SYSTEM_URL.equals(identifier.getSystem())) {
@@ -9533,10 +9532,7 @@ public class PatientServiceImpl implements PatientService {
         } else if (FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID.equals(identifier.getSystem())) {
             followUp.setIdentityValue(identifier.getValue());
             followUp.setNationalId(identifier.getValue());
-        } else if (FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL.equals(identifier.getSystem())) {
-            village = identifier.getValue();
         }
-        return village;
     }
 
     private void enrichFollowUpListWithServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,

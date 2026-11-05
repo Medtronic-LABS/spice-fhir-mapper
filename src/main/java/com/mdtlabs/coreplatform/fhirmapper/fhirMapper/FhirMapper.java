@@ -52,6 +52,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HouseholdMemberDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PrescriptionDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttribute;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RelatedPersonIdentifiers;
 
@@ -67,6 +69,14 @@ public class FhirMapper {
 
     @Autowired
     private FhirUtils fhirUtils;
+
+    /** UHIS-2960 attributes stored on a household Group; converted to extensions on every write. */
+    private static final FhirAttribute[] GROUP_ATTRIBUTES = {
+            FhirAttribute.UPDATED_AT, FhirAttribute.DISABILITY_PERSONS_COUNT};
+
+    /** UHIS-2960 attributes stored on a member RelatedPerson; converted to extensions on every write. */
+    private static final FhirAttribute[] MEMBER_ATTRIBUTES = {
+            FhirAttribute.VILLAGE_NAME, FhirAttribute.UPDATED_AT, FhirAttribute.MARITAL_STATUS, FhirAttribute.DISABILITY};
 
     /**
      * Adds a Group identifier with the given system and value only if value is not null and not blank.
@@ -130,7 +140,7 @@ public class FhirMapper {
         group.setQuantity(householdDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
             addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
-            addGroupIdentifier(group, FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL,
+            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
                     householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
             addGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
@@ -146,7 +156,7 @@ public class FhirMapper {
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
                     householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
-            addGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
                     householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
             addGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
         } else {
@@ -154,7 +164,7 @@ public class FhirMapper {
                 addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
             }
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL,
+            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
                     householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
@@ -169,10 +179,11 @@ public class FhirMapper {
                     householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
                     householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
                     householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
         }
+        FhirAttributes.migrate(group, GROUP_ATTRIBUTES);
         return group;
     }
 
@@ -256,6 +267,7 @@ public class FhirMapper {
         RelatedPersonIdentifiers.applySharedCrossPathIdentifiers(relatedPerson, member);
 
         setGeoLocation(member, relatedPerson);
+        FhirAttributes.migrate(relatedPerson, MEMBER_ATTRIBUTES);
         return relatedPerson;
     }
 
@@ -321,18 +333,21 @@ public class FhirMapper {
     }
 
     private void applyCommunityMemberIdentifiers(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
-        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL,
-                member.getVillage());
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.VILLAGE_NAME, member.getVillage());
         RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL,
                 member.getHouseholdReferenceId());
         if (member.getIsHouseholdHead() != null) {
             RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL,
                     String.valueOf(member.getIsHouseholdHead()));
         }
-        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL,
-                member.getMaritalStatus());
-        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL,
-                member.getDisability());
+        // marital-status / disability are also written as extensions in setRelatedPerson; the legacy
+        // identifier copy is only kept while phase 1 is off (UHIS-3089).
+        if (!FhirAttributes.isWriteEnabled(FhirAttribute.MARITAL_STATUS)) {
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL,
+                    member.getMaritalStatus());
+            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.DISABILITY_SYSTEM_URL,
+                    member.getDisability());
+        }
         if (member.getShasthyaShebikaId() != null) {
             RelatedPersonIdentifiers.setOrAdd(relatedPerson,
                     FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
@@ -345,7 +360,7 @@ public class FhirMapper {
                     String.valueOf(member.getCreatedAt()));
         }
         if (member.getUpdatedAt() != null) {
-            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL,
+            FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.UPDATED_AT,
                     String.valueOf(member.getUpdatedAt()));
         }
     }
@@ -616,21 +631,15 @@ public class FhirMapper {
         group.getIdentifier().forEach(identifier -> {
             if (FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL.equals(identifier.getSystem())) {
                 householdDTO.setHouseholdNo(identifier.getValue());
-            } else if (FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL.equals(identifier.getSystem())
-                    && StringUtils.isNotBlank(identifier.getValue())) {
-                try {
-                    householdDTO.setDisabilityPersonsCount(Integer.valueOf(identifier.getValue()));
-                } catch (NumberFormatException _) {
-                    // leave disabilityPersonsCount null
-                }
             } else if (FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
                 householdDTO.setHouseholdHeadOccupation(identifier.getValue());
             } else if (FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
                 householdDTO.setOtherOccupation(identifier.getValue());
             }
         });
+        householdDTO.setDisabilityPersonsCount(FhirAttributes.getInteger(group, FhirAttribute.DISABILITY_PERSONS_COUNT));
         householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
-        householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        householdDTO.setUpdatedAt(FhirAttributes.getLong(group, FhirAttribute.UPDATED_AT));
         householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
         householdDTO.setNoOfPeople(group.getQuantity());
         return householdDTO;
@@ -820,6 +829,7 @@ public class FhirMapper {
         if (!CollectionUtils.isEmpty(relatedPerson.getExtension())) {
             relatedPerson.getExtension().forEach(ext -> applyExtensionToMember(householdMemberDTO, ext));
         }
+        applyMovedMemberAttributes(relatedPerson, householdMemberDTO);
         if (relatedPerson.hasPatient() && relatedPerson.getPatient() != null
                 && StringUtils.isNotBlank(relatedPerson.getPatient().getReference())) {
             householdMemberDTO.setPatientReference(relatedPerson.getPatient().getReference());
@@ -915,8 +925,6 @@ public class FhirMapper {
             parseLongSafely(value).ifPresent(member::setSubVillageId);
         } else if (system.equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setVillageId);
-        } else if (system.equals(FhirIdentifierConstants.VILLAGE_NAME_SYSTEM_URL)) {
-            member.setVillage(value);
         } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)) {
             member.setHouseholdReferenceId(value);
         } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
@@ -974,8 +982,20 @@ public class FhirMapper {
             member.setBaseEntityId(value);
         } else if (system.equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
             parseLongSafely(value).ifPresent(member::setCreatedAt);
-        } else if (system.equals(FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setUpdatedAt);
+        }
+    }
+
+    /**
+     * Attributes moved from identifier to extension (UHIS-2960): read extension first, identifier fallback.
+     */
+    private void applyMovedMemberAttributes(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        String village = FhirAttributes.getString(relatedPerson, FhirAttribute.VILLAGE_NAME);
+        if (village != null) {
+            member.setVillage(village);
+        }
+        Long updatedAt = FhirAttributes.getLong(relatedPerson, FhirAttribute.UPDATED_AT);
+        if (updatedAt != null) {
+            member.setUpdatedAt(updatedAt);
         }
     }
 
@@ -1125,13 +1145,9 @@ public class FhirMapper {
         if (StringUtils.isNotBlank(householdNoValue)) {
             householdDTO.setHouseholdNo(householdNoValue);
         }
-        String disabilityPersonsCountValue = getGroupIdentifierValue(group, FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL);
-        if (StringUtils.isNotBlank(disabilityPersonsCountValue)) {
-            try {
-                householdDTO.setDisabilityPersonsCount(Integer.valueOf(disabilityPersonsCountValue));
-            } catch (NumberFormatException _) {
-                // leave disabilityPersonsCount null
-            }
+        Integer disabilityPersonsCount = FhirAttributes.getInteger(group, FhirAttribute.DISABILITY_PERSONS_COUNT);
+        if (disabilityPersonsCount != null) {
+            householdDTO.setDisabilityPersonsCount(disabilityPersonsCount);
         }
         householdDTO.setHouseholdHeadOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL));
         householdDTO.setOtherOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL));
@@ -1155,7 +1171,7 @@ public class FhirMapper {
         }
         householdDTO.setShasthyaShebikaId(parseLongIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL));
         householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
-        householdDTO.setUpdatedAt(parseLongIdentifier(group, FhirIdentifierConstants.UPDATED_AT_SYSTEM_URL));
+        householdDTO.setUpdatedAt(FhirAttributes.getLong(group, FhirAttribute.UPDATED_AT));
         householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
     }
 

@@ -86,6 +86,8 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.ProvenanceDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralDetailsDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ReferralTicketDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.CommonUtils;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttribute;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.MaritalStatusMapper;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
@@ -2012,6 +2014,7 @@ public class FhirAssessmentMapper {
                 return Boolean.FALSE;
             }
             updateExistingValueObservation(observation, observationDto, pregnancyEpisodeId);
+            FhirAttributes.migrate(observation, FhirAttribute.OBSERVATION_ENCOUNTER_TYPE);
         } else {
             verb = Bundle.HTTPVerb.POST;
             url = StringUtil.concatString(String.valueOf(ResourceType.Observation), Constants.FORWARD_SLASH,
@@ -2027,17 +2030,14 @@ public class FhirAssessmentMapper {
         if (!Constants.BIRTH_HISTORY.equalsIgnoreCase(observationDto.getType())) {
             return false;
         }
-        for (Identifier identifier : observation.getIdentifier()) {
-            if (!identifier.getSystem().equals(FhirIdentifierConstants.TYPE_SYSTEM_URL)) {
-                continue;
-            }
-            if (identifier.getValue().equals(Constants.MEDICAL_REVIEW)) {
-                return true;
-            }
-            if (observationDto.getEncounter().getType().equalsIgnoreCase(Constants.MEDICAL_REVIEW)
-                    && identifier.getValue().equals(Constants.ASSESSMENT)) {
-                identifier.setValue(Constants.MEDICAL_REVIEW);
-            }
+        String encounterType = FhirAttributes.getString(observation, FhirAttribute.OBSERVATION_ENCOUNTER_TYPE);
+        if (Constants.MEDICAL_REVIEW.equals(encounterType)) {
+            return true;
+        }
+        if (observationDto.getEncounter().getType().equalsIgnoreCase(Constants.MEDICAL_REVIEW)
+                && Constants.ASSESSMENT.equals(encounterType)) {
+            FhirAttributes.setOrAddKeepOnNull(observation, FhirAttribute.OBSERVATION_ENCOUNTER_TYPE,
+                    Constants.MEDICAL_REVIEW);
         }
         return false;
     }
@@ -2087,8 +2087,7 @@ public class FhirAssessmentMapper {
                 Constants.PATIENT_VITAL_INFORMATION);
         observation.addIdentifier().setSystem(FhirIdentifierConstants.VITALS_TYPE_SYSTEM_URL)
                 .setValue(observationDto.getType());
-        observation.addIdentifier().setSystem(FhirIdentifierConstants.TYPE_SYSTEM_URL)
-                .setValue(observationDto.getEncounter().getType());
+        FhirAttributes.add(observation, FhirAttribute.OBSERVATION_ENCOUNTER_TYPE, observationDto.getEncounter().getType());
         if (StringUtils.isNotBlank(observationDto.getEncounter().getPregnancyEpisodeId())) {
             observation.addIdentifier().setSystem(FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL)
                     .setValue(observationDto.getEncounter().getPregnancyEpisodeId());

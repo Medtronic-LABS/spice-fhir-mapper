@@ -1299,6 +1299,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      */
     public static final String ENCOUNTER_BY_MEMBERS_AND_TYPES_QUERY =
             "Encounter?participant=%s&identifier=%s&_sort=-date&_count=%s";
+    /**
+     * All-time Encounters of the given type(s) whose subject is one of the given member refs.
+     * Older pregnant-women profiles name the RelatedPerson as subject and have no RelatedPerson
+     * participant, so the participant search alone does not find them.
+     */
+    public static final String ENCOUNTER_BY_MEMBER_SUBJECTS_AND_TYPES_QUERY =
+            "Encounter?subject=%s&identifier=%s&_sort=-date&_count=%s";
     /** Max members per member-history Encounter search for the PO/FO dashboard (bounds URL length). */
     public static final int DASHBOARD_MEMBER_HISTORY_BATCH_SIZE = 50;
     /** Error code (error_messages.properties) returned when a caller requests a PO/FO dashboard they may not see. */
@@ -1342,8 +1349,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ANC_LOWERCASE = "anc";
     public static final String PREGNANCYOUTCOME_LOWERCASE = "pregnancyoutcome";
     public static final String PNC_MOTHER_LOWERCASE = "pnc_mother";
+    /** Compact encounter-type slug the device dashboard also accepts for a mother PNC visit. */
+    public static final String PNC_MOTHER_COMPACT_LOWERCASE = "pncmother";
     public static final String CHILDHOOD_VISIT_LOWERCASE = "childhood_visit";
     public static final String FAMILY_PLANNING_LOWERCASE = "family_planning";
+    /** Compact encounter-type slug the device dashboard also accepts for family planning. */
+    public static final String FAMILY_PLANNING_COMPACT_LOWERCASE = "familyplanning";
+    /** Map-key prefix for an NCD row that names no household member, so it cannot join another row. */
+    public static final String DASHBOARD_UNLINKED_MEMBER_KEY_PREFIX = "unlinked-encounter:";
     public static final String EYE_CARE_LOWERCASE = "eye_care";
     public static final String CATARACT_LOWERCASE = "cataract";
     public static final String OTHER_SERVICES_LOWERCASE = "other_services";
@@ -1355,6 +1368,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String REFERRED_FOR_OPERATION_TAG = "REFERRED_FOR_OPERATION";
     public static final int INT_THREE = 3;
     public static final int INT_FOUR = 4;
+    /**
+     * Whole seconds from delivery through which a PNC mother visit still counts as within 72 hours.
+     * A visit at exactly this many seconds counts as within. Matches Room {@code elapsedSeconds <= (72 * 60 * 60)}.
+     */
+    public static final long PNC_WITHIN_WINDOW_SECONDS = 72L * 60L * 60L;
     public static final int INT_FORTY_FIVE = 45;
     /** Encounters where the household member is a RelatedPerson participant (single member). */
     public static final String ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY =

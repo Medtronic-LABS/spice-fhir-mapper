@@ -37,8 +37,11 @@ public class SkDashboardServiceCountDTO {
     /** Mobile: ancCount ('anc' encounters). */
     private long ancServices;
 
-    /** Mobile: pwIdentifiedFirst4MonthsWithAncCount. */
-    private long pregnancyWomenIdentifiedLessThan4MonthsAndGotAnc;
+    /**
+     * Mobile: {@code pwIdentifiedFirst4MonthsWithAncCount}. One open pregnancy with an in-range
+     * ANC visit on a local day from the last menstrual period through four calendar months later.
+     */
+    private long pwRegisteredWithIn3AndReceivedAnc;
 
     /** Mobile: anc3PlusCount. */
     private long threeOrMoreAncServices;
@@ -46,8 +49,18 @@ public class SkDashboardServiceCountDTO {
     /** Mobile: pregnancyOutcomeCount ('pregnancyoutcome' encounters). */
     private long pregnancyOutcome;
 
-    /** Mobile: pncCount ('pnc_mother' encounters only, per the mobile dashboard SQL). */
-    private long pncServices;
+    /**
+     * Mobile: {@code pncWithin72HoursCount}. In-range {@code pnc_mother} visits whose delivery was
+     * at most 72 hours earlier, including a visit at exactly 72 hours.
+     */
+    private long pncWithin72Hours;
+
+    /**
+     * Mobile: {@code pncAfter72HoursCount}. Every other in-range {@code pnc_mother} visit, including
+     * one with no usable delivery time. Together with {@link #pncWithin72Hours} this is the old
+     * {@code pncServices} count.
+     */
+    private long pncAfter72Hours;
 
     /** Mobile: highRiskPregnantWomenCount ('anc' encounters tagged HIGH_RISK_PW*). */
     private long highriskPregnantWomen;
@@ -67,13 +80,13 @@ public class SkDashboardServiceCountDTO {
     /** Mobile: familyPlanningCount ('family_planning' encounters). */
     private long familyPlanningCounselled;
 
-    /** Mobile: ncdScreeningFirstServiceCount (member's first-ever NCD-type encounter). */
+    /** Mobile: ncdScreeningFirstServiceCount (first in-range 'ncd' encounter; cataract-camp is excluded). */
     private long ncdScreening;
 
-    /** Mobile: ncdFollowUpReferralCount (NCD-type encounters referred). */
+    /** Mobile: ncdFollowUpReferralCount ('ncd' or cataract-camp encounters with an ACTIVE referral). */
     private long ncdReferred;
 
-    /** Mobile: ncdFollowUpAssessmentCount (NCD-type encounters after the member's first). */
+    /** Mobile: ncdFollowUpAssessmentCount (later 'ncd' encounters; cataract-camp is excluded). */
     private long ncdFollowUpAssessment;
 
     /** Mobile: totalNcdServicesCount ('ncd' + cataract-in-camp-tagged 'cataract' encounters). */

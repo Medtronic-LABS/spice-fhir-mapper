@@ -1,5 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.service.impl;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Comparator;
@@ -13,6 +19,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -113,6 +120,13 @@ import java.util.Date;
  */
 @Service
 public class ScreeningServiceImpl implements ScreeningService {
+
+    /**
+     * UTC clock format produced by {@link DateUtil#getISOString(Calendar)}. The SK dashboard
+     * re-reads those strings as UTC instants and then converts them to the caller's calendar day.
+     */
+    private static final DateTimeFormatter SK_DASHBOARD_UTC_FORMAT = DateTimeFormatter.ofPattern(
+            com.mdtlabs.coreplatform.commonservice.common.Constants.FHIR_DATE_TIME_FORMAT);
 
     private final FhirUtils fhirUtils;
     private final RestApiUtil restApiUtil;
@@ -1376,6 +1390,21 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
+     * Timezone offset used to turn visit instants into calendar days, matching the mobile SQL's
+     * {@code datetime(visitDate, 'localtime')}. Falls back to Bangladesh when the caller has none.
+     * </p>
+     */
+    private static String resolveCallerTimezoneOffset() {
+        UserContextDTO caller = UserContextHolder.getUserDto();
+        if (Objects.isNull(caller) || Objects.isNull(caller.getTimezone())
+                || StringUtils.isBlank(caller.getTimezone().getOffset())) {
+            return Constants.BD_TIMEZONE_OFFSET;
+        }
+        return caller.getTimezone().getOffset();
+    }
+
+    /**
+     * <p>
      * Method to get every metric shown on the SK App Dashboard for a user within a date range,
      * optionally scoped to a single SS (Shasthya Shebika), computed live from the FHIR store.
      * Mirrors the mobile app's local {@code getDashboardCounts}/{@code getMaternalDashboardCounts}
@@ -1401,6 +1430,15 @@ public class ScreeningServiceImpl implements ScreeningService {
         Map<String, String> dateRange = getDateFilter(requestDTO);
         String userId = requestDTO.getUserId();
         Long ssId = requestDTO.getSsId();
+        // The app keeps a row when date(datetime(visitDate, 'localtime')) falls on an inclusive
+        // calendar day of the requested range. A custom range names those days by the UTC date
+        // prefix of each bound (the mobile dashboard's take(10)); a preset range's bounds are
+        // already the caller's local-day instants. FHIR date=ge/le is an instant comparison, so
+        // the search is widened by one day and then reduced to those local days.
+        String callerOffset = resolveCallerTimezoneOffset();
+        LocalDateWindow requestedDays = Objects.isNull(requestDTO.getSortField())
+                ? LocalDateWindow.fromSelectedCalendarDates(dateRange, callerOffset)
+                : LocalDateWindow.fromUtcRange(dateRange, callerOffset);
 
         SkDashboardServiceCountDTO response = new SkDashboardServiceCountDTO();
         response.setUserId(userId);
@@ -1412,7 +1450,10 @@ public class ScreeningServiceImpl implements ScreeningService {
         // Raw, unfiltered-by-practitioner fetch: the mobile SQL's linkedToCareCount subquery scopes
         // its own `e` (enrollment) rows only by date range + sub-village, never by practitioner, so
         // `enrollments` below must NOT go through the practitioner filter that `recordsInRange` does.
-        List<SkAssessmentRecord> allRecordsInRange = fetchSkAssessmentRecords(subVillageIds, dateRange);
+        List<SkAssessmentRecord> allRecordsInRange = fetchSkAssessmentRecords(subVillageIds,
+                requestedDays.widenedSearchRange()).stream()
+                .filter(assessmentRecord -> requestedDays.contains(assessmentRecord.visitDate()))
+                .toList();
         List<SkAssessmentRecord> recordsInRange = allRecordsInRange.stream()
                 .filter(assessmentRecord -> Objects.isNull(assessmentRecord.practitionerId())
                         || userId.equals(assessmentRecord.practitionerId()))
@@ -1423,8 +1464,8 @@ public class ScreeningServiceImpl implements ScreeningService {
         Map<String, List<SkAssessmentRecord>> ncdHistoryByMember = fetchNcdHistoryByMember(subVillageIds);
 
         computeEncounterBasedCounts(recordsInRange, enrollments, ncdHistoryByMember, userId, response);
-        response.setHouseHoldsRegistered(fetchSkHouseholdRegisteredCount(subVillageIds, dateRange));
-        computePregnancyBasedCounts(recordsInRange, response);
+        response.setHouseHoldsRegistered(fetchSkHouseholdRegisteredCount(subVillageIds, requestedDays));
+        computePregnancyBasedCounts(recordsInRange, response, requestedDays.zoneOffset());
         return response;
     }
 
@@ -1621,8 +1662,13 @@ public class ScreeningServiceImpl implements ScreeningService {
             List<SkAssessmentRecord> recordsInRange, List<SkAssessmentRecord> enrollments) {
         Set<String> memberIds = new LinkedHashSet<>();
         recordsInRange.stream().filter(ScreeningServiceImpl::isNcdTypeRecord)
-                .forEach(assessmentRecord -> memberIds.add(assessmentRecord.memberId()));
-        enrollments.forEach(assessmentRecord -> memberIds.add(assessmentRecord.memberId()));
+                .map(ScreeningServiceImpl::dashboardMemberKey)
+                .filter(StringUtils::isNotBlank)
+                .forEach(memberIds::add);
+        enrollments.stream()
+                .map(ScreeningServiceImpl::dashboardMemberKey)
+                .filter(StringUtils::isNotBlank)
+                .forEach(memberIds::add);
         List<String> memberIdList = new ArrayList<>(memberIds);
         String typeIdentifiers = FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
                 + Constants.NCD_LOWERCASE + Constants.COMMA
@@ -1888,7 +1934,16 @@ public class ScreeningServiceImpl implements ScreeningService {
         return new SkAssessmentRecord(item.getEncounterId(), item.getHouseholdMemberId(),
                 item.getServiceProvided().toLowerCase(Locale.ROOT), item.getVisitDate(),
                 Objects.nonNull(item.getCustomStatus()) ? item.getCustomStatus() : List.of(),
-                StringUtils.isNotBlank(item.getReferralStatus()), item.getPractitionerId());
+                StringUtils.isNotBlank(item.getReferralStatus()), item.getPractitionerId(),
+                item.getHouseholdMemberId(), episodeIdOf(item));
+    }
+
+    private static String episodeIdOf(AssessmentHistoryItemDTO item) {
+        if (Objects.isNull(item.getObservations())) {
+            return null;
+        }
+        String episodeId = item.getObservations().get(Constants.PREGNANCY_EPISODE_ID);
+        return StringUtils.isBlank(episodeId) ? null : episodeId;
     }
 
     /**
@@ -1947,7 +2002,12 @@ public class ScreeningServiceImpl implements ScreeningService {
         Map<String, List<SkAssessmentRecord>> byMember = new HashMap<>();
         for (SkAssessmentRecord assessmentRecord : records) {
             if (isNcdTypeRecord(assessmentRecord)) {
-                byMember.computeIfAbsent(assessmentRecord.memberId(), key -> new ArrayList<>()).add(assessmentRecord);
+                String memberKey = dashboardMemberKey(assessmentRecord);
+                // A row with no household member cannot match any other row, like a null local memberId on the device.
+                if (Objects.isNull(memberKey)) {
+                    memberKey = Constants.DASHBOARD_UNLINKED_MEMBER_KEY_PREFIX + assessmentRecord.encounterId();
+                }
+                byMember.computeIfAbsent(memberKey, key -> new ArrayList<>()).add(assessmentRecord);
             }
         }
         byMember.values().forEach(list -> list.sort(NCD_HISTORY_ORDER));
@@ -1990,15 +2050,15 @@ public class ScreeningServiceImpl implements ScreeningService {
      * and read for {@code HouseholdDTO.createdAt}, an epoch-millis {@code Long} mirroring the mobile
      * {@code Household.created_at} column. A Group with no parseable {@code created-at} predates that
      * tagging and is excluded, matching the conservative behavior of a SQL {@code WHERE} clause that
-     * can't be satisfied by a NULL column.
+     * can't be satisfied by a NULL column. The kept rows are those whose created-at falls on an
+     * inclusive local calendar day of {@code requestedDays}, the same predicate as
+     * {@code date(datetime(created_at / 1000, 'unixepoch', 'localtime'))}.
      * </p>
      */
-    private long fetchSkHouseholdRegisteredCount(List<Long> subVillageIds, Map<String, String> dateRange) {
+    private long fetchSkHouseholdRegisteredCount(List<Long> subVillageIds, LocalDateWindow requestedDays) {
         if (subVillageIds.isEmpty()) {
             return 0;
         }
-        Date startDate = DateUtil.formatDate(dateRange.get(Constants.START_DATE));
-        Date endDate = DateUtil.formatDate(dateRange.get(Constants.END_DATE));
         String url = String.format(Constants.GROUP_BY_VILLAGE_QUERY,
                 buildVillageIdentifiers(subVillageIds), Constants.SK_DASHBOARD_COUNT_PAGE_SIZE);
         Logger.logInfo("The url to fetch SK dashboard household registration count is: " + url);
@@ -2012,8 +2072,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                 .filter(Group.class::isInstance)
                 .map(Group.class::cast)
                 .map(ScreeningServiceImpl::extractGroupCreatedAt)
-                .filter(Objects::nonNull)
-                .filter(createdAt -> !createdAt.before(startDate) && !createdAt.after(endDate))
+                .filter(requestedDays::contains)
                 .count();
     }
 
@@ -2088,19 +2147,48 @@ public class ScreeningServiceImpl implements ScreeningService {
      */
     private SkAssessmentRecord toAssessmentRecord(Encounter encounter,
                                                   Map<String, List<ServiceRequest>> serviceRequestsByEncounterId) {
-        String memberId = extractSkEncounterSubjectId(encounter);
+        String subjectId = extractSkEncounterSubjectId(encounter);
         String serviceType = extractSkEncounterType(encounter);
         Date visitDate = encounter.hasPeriod() && encounter.getPeriod().hasStart()
                 ? encounter.getPeriod().getStart() : null;
-        if (Objects.isNull(memberId) || Objects.isNull(serviceType) || Objects.isNull(visitDate)) {
+        if (Objects.isNull(subjectId) || Objects.isNull(serviceType) || Objects.isNull(visitDate)) {
             return null;
         }
         List<String> customStatus = extractSkEncounterCustomStatus(encounter);
         boolean referred = isSkEncounterReferred(
                 serviceRequestsByEncounterId.getOrDefault(encounter.getIdElement().getIdPart(), List.of()));
         String practitionerId = extractSkEncounterPractitionerId(encounter);
-        return new SkAssessmentRecord(encounter.getIdElement().getIdPart(), memberId,
-                serviceType.toLowerCase(Locale.ROOT), visitDate, customStatus, referred, practitionerId);
+        return new SkAssessmentRecord(encounter.getIdElement().getIdPart(), subjectId,
+                serviceType.toLowerCase(Locale.ROOT), visitDate, customStatus, referred, practitionerId,
+                householdMemberId(encounter, subjectId), extractPregnancyEpisodeId(encounter));
+    }
+
+    /**
+     * Household member the device stores as {@code memberFhirId} (the member-assessment-history
+     * {@code householdMemberId}, which is the RelatedPerson participant). A RelatedPerson participant
+     * wins; a RelatedPerson subject is the older shape. A Patient or Group subject with no RelatedPerson
+     * is not a household member, because {@code Encounter.subject} falls back to the household Group
+     * and is not one-to-one with members.
+     */
+    private String householdMemberId(Encounter encounter, String subjectId) {
+        String relatedPersonId = extractRelatedPersonId(encounter);
+        if (StringUtils.isNotBlank(relatedPersonId)) {
+            return relatedPersonId;
+        }
+        return isRelatedPersonSubject(encounter) ? subjectId : null;
+    }
+
+    private static boolean isRelatedPersonSubject(Encounter encounter) {
+        return encounter.hasSubject() && encounter.getSubject().hasReference()
+                && encounter.getSubject().getReference().contains(String.valueOf(ResourceType.RelatedPerson));
+    }
+
+    /**
+     * Canonical dashboard member key: the household member (RelatedPerson) id, the same id the device
+     * matches on. Null when the encounter names no household member.
+     */
+    private static String dashboardMemberKey(SkAssessmentRecord assessmentRecord) {
+        return StringUtils.isBlank(assessmentRecord.relatedPersonId()) ? null : assessmentRecord.relatedPersonId();
     }
 
     /**
@@ -2121,6 +2209,25 @@ public class ScreeningServiceImpl implements ScreeningService {
                         && Objects.nonNull(participant.getIndividual().getReference())
                         && participant.getIndividual().getReference().contains(String.valueOf(ResourceType.Practitioner)))
                 .map(participant -> fhirUtils.getIdFromReference(participant.getIndividual().getReference()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * The household member. Pregnancy vitals are stored against this RelatedPerson. On community
+     * assessments the encounter subject is the Patient, so the subject id is not the member id.
+     */
+    private String extractRelatedPersonId(Encounter encounter) {
+        if (!encounter.hasParticipant()) {
+            return null;
+        }
+        return encounter.getParticipant().stream()
+                .filter(participant -> Objects.nonNull(participant.getIndividual())
+                        && Objects.nonNull(participant.getIndividual().getReference())
+                        && participant.getIndividual().getReference().contains(
+                                String.valueOf(ResourceType.RelatedPerson)))
+                .map(participant -> fhirUtils.getIdFromReference(participant.getIndividual().getReference()))
+                .filter(StringUtils::isNotBlank)
                 .findFirst()
                 .orElse(null);
     }
@@ -2175,17 +2282,15 @@ public class ScreeningServiceImpl implements ScreeningService {
      * {@link #fetchSkHouseholdRegisteredCount}.
      * </p>
      * <p>
-     * {@code ncdReferred} mirrors the SQL's {@code h.referralStatus = 'Referred' OR h.referralStatus
-     * LIKE 'Referred To%'} via {@link #isSkEncounterReferred}, which checks {@code
-     * ServiceRequest.status == ACTIVE}. These are equivalent for data produced by the current sync
-     * pipeline: {@code PatientServiceImpl.applyReferralAndFollowUp} is the only place
-     * {@code referralStatus} gets written from FHIR, and it always writes the plain literal {@code
-     * Constants.REFERRED} ("Referred") when {@code ServiceRequest.status == ACTIVE} — never a
-     * pre-formatted {@code "Referred To <facility>"} string (the facility now lives in a separate
-     * {@code referralFacilityType} field/column on both sides). The SQL's {@code LIKE 'Referred To%'}
-     * branch exists only to keep matching legacy rows synced before that field split
-     * ({@code AssessmentUtil.legacyReferredLocationFromStatus} on the mobile side), which the FHIR
-     * store cannot produce, so there is nothing to replicate there.
+     * {@code ncdReferred} mirrors the device SQL's {@code ncdFollowUpReferralCount}: each household
+     * member's earliest qualifying referral across all NCD-type history ({@code ncd}, or {@code
+     * cataract} tagged {@code NCD_SERVICE_IN_CATARACT_CAMP}), counted only when that visit is one of
+     * {@code recordsInRange}. An earlier referral outside the range suppresses every later one (see
+     * {@link #countFirstQualifyingNcdReferrals}). A referral is an {@code ACTIVE} ServiceRequest
+     * ({@link #isSkEncounterReferred}), which is exactly when the history sync writes {@code
+     * referralStatus = "Referred"}; the SQL's {@code LIKE 'Referred To%'} branch only matches legacy
+     * device rows the FHIR store cannot produce. A follow-up ticket written as {@code ONHOLD} or
+     * {@code UNKNOWN} is not a referral, and two active tickets on one encounter still count once.
      * </p>
      */
     private void computeEncounterBasedCounts(List<SkAssessmentRecord> recordsInRange,
@@ -2193,17 +2298,18 @@ public class ScreeningServiceImpl implements ScreeningService {
                                              Map<String, List<SkAssessmentRecord>> ncdHistoryByMember,
                                              String userId,
                                              SkDashboardServiceCountDTO response) {
-        computeEncounterBasedCounts(recordsInRange, enrollments, ncdHistoryByMember, userId, response, false);
+        computeEncounterBasedCounts(recordsInRange, enrollments, ncdHistoryByMember, userId, response, true);
     }
 
     /**
      * <p>
      * Same as the five-argument overload, with {@code ncdOnlyFirstContact} choosing how the NCD
-     * first-contact / follow-up split treats cataract-camp NCD services: {@code false} keeps the SK
-     * dashboard's validated (UHIS-2425) behaviour of counting them in the member's NCD history;
-     * {@code true} restricts that split to {@code ncd} records only, as the mobile SQL's
-     * {@code ncdScreeningFirstServiceCount}/{@code ncdFollowUpAssessmentCount} do. Only the PO/FO
-     * dashboards opt in, so this change cannot alter the SK dashboard's numbers.
+     * first-contact / follow-up split treats cataract-camp NCD services. {@code true} restricts that
+     * split to {@code ncd} records only, matching {@code ncdScreeningFirstServiceCount} and
+     * {@code ncdFollowUpAssessmentCount}. Cataract-camp rows stay in {@code totalNcdServices},
+     * {@code ncdReferred}, and {@code ncdServicesInCataractCampCount}. The SK and PO/FO dashboards
+     * both use that split. UHIS-2425 kept camp rows inside the SK history; the device SQL and the
+     * SK dashboard cards do not, so the SK path no longer does either.
      * </p>
      */
     private void computeEncounterBasedCounts(List<SkAssessmentRecord> recordsInRange,
@@ -2213,15 +2319,18 @@ public class ScreeningServiceImpl implements ScreeningService {
                                              SkDashboardServiceCountDTO response,
                                              boolean ncdOnlyFirstContact) {
         tallyServiceTypeCounts(recordsInRange, response);
+        applyPncHourCounts(recordsInRange, response);
         tallyNcdScreeningCounts(recordsInRange, ncdHistoryByMember, response, ncdOnlyFirstContact);
+        response.setNcdReferred(countFirstQualifyingNcdReferrals(ncdHistoryByMember, recordsInRange));
         response.setLinkedToCare(countLinkedToCare(enrollments, ncdHistoryByMember, userId));
     }
 
     /**
      * <p>
-     * Tallies every simple per-service-type count plus the overall NCD referred/total counts from a
-     * single pass over {@code recordsInRange}, mirroring the per-type {@code CASE WHEN}s in the
-     * mobile SQL's {@code getDashboardCounts}.
+     * Tallies every simple per-service-type count plus the total NCD count from a single pass over
+     * {@code recordsInRange}, mirroring the per-type {@code CASE WHEN}s in the mobile SQL's
+     * {@code getDashboardCounts}. NCD referred is not tallied here; it is the first qualifying
+     * referral per member.
      * </p>
      */
     private void tallyServiceTypeCounts(List<SkAssessmentRecord> recordsInRange, SkDashboardServiceCountDTO response) {
@@ -2243,7 +2352,6 @@ public class ScreeningServiceImpl implements ScreeningService {
         private long pregnancyRegistration;
         private long ancServices;
         private long pregnancyOutcome;
-        private long pncServices;
         private long highRiskPregnantWomen;
         private long under2ChildrenCounselled;
         private long familyPlanningCounselled;
@@ -2251,7 +2359,6 @@ public class ScreeningServiceImpl implements ScreeningService {
         private long cataractCount;
         private long glassesSold;
         private long otherServices;
-        private long ncdReferred;
         private long totalNcdServices;
         private long ncdServicesInCataractCamp;
         private long patientsReferredForOperation;
@@ -2263,9 +2370,6 @@ public class ScreeningServiceImpl implements ScreeningService {
             accumulateServiceType(assessmentRecord);
             if (isNcdType) {
                 totalNcdServices++;
-                if (assessmentRecord.referred()) {
-                    ncdReferred++;
-                }
             }
         }
 
@@ -2274,9 +2378,9 @@ public class ScreeningServiceImpl implements ScreeningService {
                 case Constants.PWPROFILE_LOWERCASE -> pregnancyRegistration++;
                 case Constants.ANC_LOWERCASE -> accumulateAnc(assessmentRecord);
                 case Constants.PREGNANCYOUTCOME_LOWERCASE -> pregnancyOutcome++;
-                case Constants.PNC_MOTHER_LOWERCASE -> pncServices++;
                 case Constants.CHILDHOOD_VISIT_LOWERCASE -> under2ChildrenCounselled++;
-                case Constants.FAMILY_PLANNING_LOWERCASE -> familyPlanningCounselled++;
+                case Constants.FAMILY_PLANNING_LOWERCASE, Constants.FAMILY_PLANNING_COMPACT_LOWERCASE ->
+                        familyPlanningCounselled++;
                 case Constants.EYE_CARE_LOWERCASE -> eyeCareCount++;
                 case Constants.CATARACT_LOWERCASE -> accumulateCataract(assessmentRecord);
                 case Constants.OTHER_SERVICES_LOWERCASE -> otherServices++;
@@ -2305,7 +2409,6 @@ public class ScreeningServiceImpl implements ScreeningService {
             response.setPregnancyRegistration(pregnancyRegistration);
             response.setAncServices(ancServices);
             response.setPregnancyOutcome(pregnancyOutcome);
-            response.setPncServices(pncServices);
             response.setHighriskPregnantWomen(highRiskPregnantWomen);
             response.setUnder2childrenCounselled(under2ChildrenCounselled);
             response.setFamilyPlanningCounselled(familyPlanningCounselled);
@@ -2313,11 +2416,225 @@ public class ScreeningServiceImpl implements ScreeningService {
             response.setCataractCount(cataractCount);
             response.setGlassesSold(glassesSold);
             response.setOtherServices(otherServices);
-            response.setNcdReferred(ncdReferred);
             response.setTotalNcdServices(totalNcdServices);
             response.setNcdServicesInCataractCampCount(ncdServicesInCataractCamp);
             response.setPatientsReferredForOperationCount(patientsReferredForOperation);
         }
+    }
+
+    /**
+     * <p>
+     * Splits in-range {@code pnc_mother} visits into {@code pncWithin72Hours} and
+     * {@code pncAfter72Hours}. Each visit is counted once. Elapsed time is whole seconds from the
+     * delivery to the visit. Delivery is the date on the latest pregnancy-outcome visit for the
+     * PNC visit's own episode when that date is on or before the visit; otherwise it is the latest
+     * such date for the member on or before the visit. Exactly 72 hours counts as within. A visit
+     * with no usable delivery counts as after. Neonate PNC stays excluded, matching the previous
+     * single {@code pncServices} count.
+     * </p>
+     */
+    private void applyPncHourCounts(List<SkAssessmentRecord> recordsInRange, SkDashboardServiceCountDTO response) {
+        List<SkAssessmentRecord> pncVisits = recordsInRange.stream()
+                .filter(ScreeningServiceImpl::isMotherPncVisit)
+                .toList();
+        if (pncVisits.isEmpty()) {
+            return;
+        }
+        Set<String> memberIds = new LinkedHashSet<>();
+        pncVisits.forEach(pncVisit -> memberIds.add(pregnancyMemberId(pncVisit)));
+        Map<String, List<EpisodeDelivery>> deliveriesByMember = fetchEpisodeDeliveries(memberIds);
+        long within72Hours = 0;
+        long after72Hours = 0;
+        for (SkAssessmentRecord pncVisit : pncVisits) {
+            if (isPncWithin72Hours(pncVisit, deliveriesByMember.getOrDefault(pregnancyMemberId(pncVisit), List.of()))) {
+                within72Hours++;
+            } else {
+                after72Hours++;
+            }
+        }
+        response.setPncWithin72Hours(within72Hours);
+        response.setPncAfter72Hours(after72Hours);
+    }
+
+    /** Mother PNC visit under either slug the device dashboard accepts ({@code pnc_mother}, {@code pncmother}). */
+    private static boolean isMotherPncVisit(SkAssessmentRecord assessmentRecord) {
+        return Constants.PNC_MOTHER_LOWERCASE.equals(assessmentRecord.serviceType())
+                || Constants.PNC_MOTHER_COMPACT_LOWERCASE.equals(assessmentRecord.serviceType());
+    }
+
+    /**
+     * <p>
+     * Latest pregnancy-outcome visit per member and episode, including outcomes outside the
+     * dashboard dates. An outcome with no episode id is ignored, matching the Room history filter.
+     * </p>
+     */
+    private Map<String, List<EpisodeDelivery>> fetchEpisodeDeliveries(Set<String> memberIds) {
+        if (memberIds.isEmpty()) {
+            return Map.of();
+        }
+        String typeIdentifiers = FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                + Constants.PREGNANCYOUTCOME + Constants.COMMA
+                + FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + Constants.VERTICAL_BAR
+                + Constants.PREGNANCYOUTCOME_LOWERCASE;
+        List<String> memberIdList = new ArrayList<>(memberIds);
+        Map<String, OutcomeVisit> visitsByEncounterId = new LinkedHashMap<>();
+        for (int offset = 0; offset < memberIdList.size(); offset += Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE) {
+            String memberRefs = memberIdList
+                    .subList(offset, Math.min(offset + Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE, memberIdList.size()))
+                    .stream()
+                    .map(memberId -> ResourceType.RelatedPerson + Constants.FORWARD_SLASH + memberId)
+                    .collect(Collectors.joining(Constants.COMMA));
+            mergeOutcomeVisits(restApiUtil.getAllPagesForCurrentUser(String.format(
+                    Constants.ENCOUNTER_BY_MEMBERS_AND_TYPES_QUERY, memberRefs, typeIdentifiers,
+                    Constants.SK_DASHBOARD_COUNT_PAGE_SIZE)), visitsByEncounterId);
+            mergeOutcomeVisits(restApiUtil.getAllPagesForCurrentUser(String.format(
+                    Constants.ENCOUNTER_BY_MEMBER_SUBJECTS_AND_TYPES_QUERY, memberRefs, typeIdentifiers,
+                    Constants.SK_DASHBOARD_COUNT_PAGE_SIZE)), visitsByEncounterId);
+        }
+        Map<String, Date> deliveryByEncounter = fetchDeliveryDates(visitsByEncounterId.keySet());
+        return latestDeliveryByMember(visitsByEncounterId.values(), deliveryByEncounter);
+    }
+
+    private void mergeOutcomeVisits(Bundle bundle, Map<String, OutcomeVisit> visitsByEncounterId) {
+        if (Objects.isNull(bundle) || !bundle.hasEntry()) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (!(entry.getResource() instanceof Encounter encounter)) {
+                continue;
+            }
+            OutcomeVisit visit = toOutcomeVisit(encounter);
+            if (Objects.nonNull(visit)) {
+                visitsByEncounterId.putIfAbsent(visit.encounterId(), visit);
+            }
+        }
+    }
+
+    private OutcomeVisit toOutcomeVisit(Encounter encounter) {
+        String serviceType = extractSkEncounterType(encounter);
+        Date visitDate = encounter.hasPeriod() && encounter.getPeriod().hasStart()
+                ? encounter.getPeriod().getStart() : null;
+        String episodeId = extractPregnancyEpisodeId(encounter);
+        String memberId = registrationMemberId(encounter);
+        if (Objects.isNull(serviceType)
+                || !Constants.PREGNANCYOUTCOME_LOWERCASE.equals(serviceType.toLowerCase(Locale.ROOT))
+                || Objects.isNull(visitDate) || StringUtils.isBlank(episodeId) || StringUtils.isBlank(memberId)) {
+            return null;
+        }
+        return new OutcomeVisit(encounter.getIdElement().getIdPart(), memberId, episodeId, visitDate);
+    }
+
+    private Map<String, Date> fetchDeliveryDates(Set<String> encounterIds) {
+        if (encounterIds.isEmpty()) {
+            return Map.of();
+        }
+        List<String> encounterIdList = new ArrayList<>(encounterIds);
+        Map<String, Date> deliveryByEncounter = new HashMap<>();
+        for (int offset = 0; offset < encounterIdList.size(); offset += Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE) {
+            List<String> chunk = encounterIdList.subList(offset,
+                    Math.min(offset + Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE, encounterIdList.size()));
+            String encounterRefs = chunk.stream()
+                    .map(encounterId -> ResourceType.Encounter + Constants.FORWARD_SLASH + encounterId)
+                    .collect(Collectors.joining(Constants.COMMA));
+            mergeDeliveryDates(restApiUtil.getAllPagesForCurrentUser(
+                    String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs)), deliveryByEncounter);
+        }
+        return deliveryByEncounter;
+    }
+
+    private void mergeDeliveryDates(Bundle bundle, Map<String, Date> deliveryByEncounter) {
+        if (Objects.isNull(bundle) || !bundle.hasEntry()) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            recordDeliveryDate(entry, deliveryByEncounter);
+        }
+    }
+
+    private void recordDeliveryDate(Bundle.BundleEntryComponent entry, Map<String, Date> deliveryByEncounter) {
+        if (!(entry.getResource() instanceof Observation observation) || !isDateOfDeliveryObservation(observation)) {
+            return;
+        }
+        Date deliveryDate = observation.hasValueDateTimeType() ? observation.getValueDateTimeType().getValue() : null;
+        String encounterId = encounterIdOf(observation);
+        if (Objects.isNull(deliveryDate) || StringUtils.isBlank(encounterId)) {
+            return;
+        }
+        deliveryByEncounter.putIfAbsent(encounterId, deliveryDate);
+    }
+
+    private static boolean isDateOfDeliveryObservation(Observation observation) {
+        if (observation.hasStatus() && Observation.ObservationStatus.CANCELLED.equals(observation.getStatus())) {
+            return false;
+        }
+        return observation.hasCode() && observation.getCode().hasText()
+                && Constants.DATE_OF_DELIVERY.equals(observation.getCode().getText());
+    }
+
+    private static Map<String, List<EpisodeDelivery>> latestDeliveryByMember(Iterable<OutcomeVisit> visits,
+                                                                             Map<String, Date> deliveryByEncounter) {
+        Map<String, OutcomeVisit> latestByEpisode = new HashMap<>();
+        for (OutcomeVisit visit : visits) {
+            String key = visit.memberId() + Constants.VERTICAL_BAR + visit.episodeId();
+            OutcomeVisit current = latestByEpisode.get(key);
+            if (Objects.isNull(current) || isLaterOutcome(visit, current)) {
+                latestByEpisode.put(key, visit);
+            }
+        }
+        Map<String, List<EpisodeDelivery>> deliveriesByMember = new HashMap<>();
+        for (OutcomeVisit visit : latestByEpisode.values()) {
+            deliveriesByMember.computeIfAbsent(visit.memberId(), key -> new ArrayList<>())
+                    .add(new EpisodeDelivery(visit.episodeId(), visit.visitDate(),
+                            deliveryByEncounter.get(visit.encounterId())));
+        }
+        return deliveriesByMember;
+    }
+
+    private static boolean isLaterOutcome(OutcomeVisit candidate, OutcomeVisit current) {
+        int byVisit = candidate.visitDate().compareTo(current.visitDate());
+        if (byVisit != 0) {
+            return byVisit > 0;
+        }
+        return candidate.encounterId().compareTo(current.encounterId()) > 0;
+    }
+
+    private static boolean isPncWithin72Hours(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries) {
+        Date deliveryDate = selectDeliveryDate(pncVisit, deliveries);
+        if (Objects.isNull(deliveryDate) || Objects.isNull(pncVisit.visitDate())) {
+            return false;
+        }
+        long elapsedMillis = pncVisit.visitDate().getTime() - deliveryDate.getTime();
+        if (elapsedMillis < 0) {
+            return false;
+        }
+        return TimeUnit.MILLISECONDS.toSeconds(elapsedMillis) <= Constants.PNC_WITHIN_WINDOW_SECONDS;
+    }
+
+    /**
+     * Own-episode delivery when that date is on or before the visit. Otherwise the latest delivery
+     * date for the member that is still on or before the visit.
+     */
+    private static Date selectDeliveryDate(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries) {
+        if (StringUtils.isNotBlank(pncVisit.pregnancyEpisodeId())) {
+            for (EpisodeDelivery delivery : deliveries) {
+                if (pncVisit.pregnancyEpisodeId().equals(delivery.episodeId())
+                        && isOnOrBefore(delivery.deliveryDate(), pncVisit.visitDate())) {
+                    return delivery.deliveryDate();
+                }
+            }
+        }
+        Date latestOnOrBeforeVisit = null;
+        for (EpisodeDelivery delivery : deliveries) {
+            if (isOnOrBefore(delivery.deliveryDate(), pncVisit.visitDate())
+                    && (Objects.isNull(latestOnOrBeforeVisit) || delivery.deliveryDate().after(latestOnOrBeforeVisit))) {
+                latestOnOrBeforeVisit = delivery.deliveryDate();
+            }
+        }
+        return latestOnOrBeforeVisit;
+    }
+
+    private static boolean isOnOrBefore(Date deliveryDate, Date visitDate) {
+        return Objects.nonNull(deliveryDate) && Objects.nonNull(visitDate) && !deliveryDate.after(visitDate);
     }
 
     /**
@@ -2361,6 +2678,35 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
+     * Mirrors the device SQL's {@code ncdFollowUpReferralCount}: the earliest referred NCD-type visit
+     * per household member, counted only when that visit is one of {@code recordsInRange} (in range
+     * and practitioner-scoped). Each member's history is already ordered by visit date, then numeric
+     * encounter id, so a referral before the range suppresses later referrals inside it, and
+     * further referrals of the same member never add to the count. A row with no household member
+     * is skipped, matching the SQL's {@code memberId IS NOT NULL OR memberFhirId <> ''} guard.
+     * </p>
+     */
+    private static long countFirstQualifyingNcdReferrals(Map<String, List<SkAssessmentRecord>> ncdHistoryByMember,
+                                                         List<SkAssessmentRecord> recordsInRange) {
+        Set<String> encounterIdsInRange = recordsInRange.stream()
+                .map(SkAssessmentRecord::encounterId)
+                .collect(Collectors.toSet());
+        long count = 0;
+        for (List<SkAssessmentRecord> history : ncdHistoryByMember.values()) {
+            SkAssessmentRecord firstReferral = history.stream()
+                    .filter(assessmentRecord -> Objects.nonNull(dashboardMemberKey(assessmentRecord))
+                            && assessmentRecord.referred())
+                    .findFirst()
+                    .orElse(null);
+            if (Objects.nonNull(firstReferral) && encounterIdsInRange.contains(firstReferral.encounterId())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * <p>
      * Mirrors the SQL's {@code linkedToCareCount} subquery: for each enrolled member (counted at
      * most once), finds the single latest NCD-type record on/before the enrollment date across ALL
      * practitioners, then requires that specific record's practitioner to be {@code userId} — with
@@ -2373,10 +2719,11 @@ public class ScreeningServiceImpl implements ScreeningService {
         long linkedToCare = 0;
         Set<String> alreadyLinkedMembers = new HashSet<>();
         for (SkAssessmentRecord enrollment : enrollments) {
-            if (alreadyLinkedMembers.contains(enrollment.memberId())) {
+            String memberKey = dashboardMemberKey(enrollment);
+            if (Objects.isNull(memberKey) || alreadyLinkedMembers.contains(memberKey)) {
                 continue;
             }
-            List<SkAssessmentRecord> memberNcdHistory = ncdHistoryByMember.getOrDefault(enrollment.memberId(), List.of());
+            List<SkAssessmentRecord> memberNcdHistory = ncdHistoryByMember.getOrDefault(memberKey, List.of());
             SkAssessmentRecord latestNcdOnOrBeforeEnrollment = memberNcdHistory.stream()
                     .filter(ncd -> !ncd.visitDate().after(enrollment.visitDate()))
                     .reduce((earlier, later) -> later)
@@ -2385,7 +2732,7 @@ public class ScreeningServiceImpl implements ScreeningService {
                     && userId.equals(latestNcdOnOrBeforeEnrollment.practitionerId());
             if (linkedByUser) {
                 linkedToCare++;
-                alreadyLinkedMembers.add(enrollment.memberId());
+                alreadyLinkedMembers.add(memberKey);
             }
         }
         return linkedToCare;
@@ -2393,91 +2740,289 @@ public class ScreeningServiceImpl implements ScreeningService {
 
     /**
      * <p>
-     * Replicates the mobile dashboard's {@code getMaternalDashboardCounts} SQL: for each member's
-     * current (open) pregnancy, checks whether an ANC visit inside the requested date range also
-     * falls within 4 months of the pregnancy's LMP, and whether the pregnancy has reached its 3rd (or
-     * later) ANC visit.
+     * Replicates the mobile dashboard's {@code getMaternalDashboardCounts} SQL. {@code
+     * threeOrMoreAncServices} is {@code COUNT(DISTINCT memberFhirId)} of in-range ANC encounters whose
+     * {@code ancVisitNumber} observation is exactly 3. {@code pwRegisteredWithIn3AndReceivedAnc}
+     * is one per open pregnancy that has an in-range ANC visit on a local calendar day from the
+     * last menstrual period through four calendar months later. The pregnancy is loaded for the
+     * RelatedPerson participant, which is who the vitals name as performer. The 3/3+ count is keyed
+     * on the same household member (RelatedPerson), matching the device's {@code memberFhirId}.
      * </p>
      */
     private void computePregnancyBasedCounts(List<SkAssessmentRecord> recordsInRange,
-                                             SkDashboardServiceCountDTO response) {
+                                             SkDashboardServiceCountDTO response,
+                                             ZoneOffset zoneOffset) {
         Set<String> memberIds = new HashSet<>();
+        List<SkAssessmentRecord> ancRecords = new ArrayList<>();
         Map<String, List<SkAssessmentRecord>> ancByMember = new HashMap<>();
         for (SkAssessmentRecord assessmentRecord : recordsInRange) {
-            memberIds.add(assessmentRecord.memberId());
+            String pregnancyMemberId = pregnancyMemberId(assessmentRecord);
+            memberIds.add(pregnancyMemberId);
             if (Constants.ANC_LOWERCASE.equals(assessmentRecord.serviceType())) {
-                ancByMember.computeIfAbsent(assessmentRecord.memberId(), key -> new ArrayList<>()).add(assessmentRecord);
+                ancRecords.add(assessmentRecord);
+                ancByMember.computeIfAbsent(pregnancyMemberId, key -> new ArrayList<>()).add(assessmentRecord);
             }
         }
+        response.setThreeOrMoreAncServices(countDistinctMembersOnThirdAncVisit(ancRecords));
         if (memberIds.isEmpty()) {
             return;
         }
         Map<String, PregnancyInfo> primaryPregnancyByMember =
                 patientService.getPrimaryPregnancyInfoFromPatientVitals(new ArrayList<>(memberIds));
-        Date staleEddCutoff = addDays(new Date(), -Constants.INT_FORTY_FIVE);
-
-        long identifiedWithinFourMonthsAndGotAnc = 0;
-        long threeOrMoreAncServices = 0;
+        if (Objects.isNull(primaryPregnancyByMember)) {
+            return;
+        }
+        long registeredAndReceivedAnc = 0;
         for (Map.Entry<String, PregnancyInfo> entry : primaryPregnancyByMember.entrySet()) {
-            PregnancyContribution contribution = evaluateOpenPregnancy(entry.getValue(),
-                    ancByMember.getOrDefault(entry.getKey(), List.of()), staleEddCutoff);
-            if (contribution.identifiedWithinFourMonthsAndGotAnc()) {
-                identifiedWithinFourMonthsAndGotAnc++;
-            }
-            if (contribution.threeOrMoreAncServices()) {
-                threeOrMoreAncServices++;
+            if (isOpenPregnancyWithAncInFirstFourMonths(entry.getValue(),
+                    ancByMember.getOrDefault(entry.getKey(), List.of()), zoneOffset)) {
+                registeredAndReceivedAnc++;
             }
         }
-        response.setPregnancyWomenIdentifiedLessThan4MonthsAndGotAnc(identifiedWithinFourMonthsAndGotAnc);
-        response.setThreeOrMoreAncServices(threeOrMoreAncServices);
+        response.setPwRegisteredWithIn3AndReceivedAnc(registeredAndReceivedAnc);
     }
 
-    private record PregnancyContribution(boolean identifiedWithinFourMonthsAndGotAnc, boolean threeOrMoreAncServices) {
-        private static final PregnancyContribution NONE = new PregnancyContribution(false, false);
+    /**
+     * RelatedPerson participant when the profile names one. Otherwise a RelatedPerson subject,
+     * which older fixtures record directly as the member. A Patient or Group subject is not the
+     * member the pregnancy vitals are stored against.
+     */
+    private String registrationMemberId(Encounter encounter) {
+        String relatedPersonId = extractRelatedPersonId(encounter);
+        if (StringUtils.isNotBlank(relatedPersonId)) {
+            return relatedPersonId;
+        }
+        if (!encounter.hasSubject() || !encounter.getSubject().hasReference()
+                || !encounter.getSubject().getReference().contains(String.valueOf(ResourceType.RelatedPerson))) {
+            return null;
+        }
+        return extractSkEncounterSubjectId(encounter);
+    }
+
+    private static String extractPregnancyEpisodeId(Encounter encounter) {
+        return encounter.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.PREGNANCY_EPISODE_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * RelatedPerson participant when the encounter has one. Otherwise the subject id, which the
+     * older fixtures record directly as the member.
+     */
+    private static String pregnancyMemberId(SkAssessmentRecord assessmentRecord) {
+        return StringUtils.isNotBlank(assessmentRecord.relatedPersonId())
+                ? assessmentRecord.relatedPersonId() : assessmentRecord.memberId();
     }
 
     /**
      * <p>
-     * Evaluates a single member's primary pregnancy against the maternal dashboard's two counted
-     * conditions: whether it is currently open (no delivery recorded, and not a stale EDD) and, if
-     * so, whether it got an in-range ANC visit within 4 months of its LMP, and whether it has reached
-     * its 3rd (or later) ANC visit. Returns {@link PregnancyContribution#NONE} for a member with no
-     * usable pregnancy or one that is not open.
+     * Counts distinct members who have an in-range ANC encounter numbered exactly 3. The visit number
+     * is read from that encounter's {@code ancVisitNumber} observation, not from the pregnancy's latest
+     * {@code ancVisitNo}. A closed pregnancy still counts. A 4th visit does not. Two visit-3 encounters
+     * for the same household member (RelatedPerson) count once, even under different Patient subjects;
+     * an encounter with no household member is not counted. Observations are loaded with a dedicated search because
+     * revinclude truncates.
      * </p>
      */
-    private PregnancyContribution evaluateOpenPregnancy(PregnancyInfo pregnancyInfo,
-                                                        List<SkAssessmentRecord> memberAncRecords,
-                                                        Date staleEddCutoff) {
-        if (Objects.isNull(pregnancyInfo) || Objects.isNull(pregnancyInfo.getLastMenstrualPeriod())) {
-            return PregnancyContribution.NONE;
+    private long countDistinctMembersOnThirdAncVisit(List<SkAssessmentRecord> ancRecords) {
+        if (ancRecords.isEmpty()) {
+            return 0;
         }
-        boolean isOpenPregnancy = Objects.isNull(pregnancyInfo.getDateOfDelivery())
-                && (Objects.isNull(pregnancyInfo.getEstimatedDeliveryDate())
-                        || pregnancyInfo.getEstimatedDeliveryDate().after(staleEddCutoff));
-        if (!isOpenPregnancy) {
-            return PregnancyContribution.NONE;
+        Map<String, Integer> visitNumberByEncounter = fetchAncVisitNumbers(ancRecords);
+        Set<String> membersOnThirdVisit = new HashSet<>();
+        for (SkAssessmentRecord ancRecord : ancRecords) {
+            Integer visitNumber = visitNumberByEncounter.get(ancRecord.encounterId());
+            String memberKey = dashboardMemberKey(ancRecord);
+            if (Objects.nonNull(visitNumber) && visitNumber.intValue() == Constants.INT_THREE
+                    && Objects.nonNull(memberKey)) {
+                membersOnThirdVisit.add(memberKey);
+            }
         }
-        Date lastMenstrualPeriod = pregnancyInfo.getLastMenstrualPeriod();
-        Date fourMonthsAfterLmp = addMonths(lastMenstrualPeriod, Constants.INT_FOUR);
-        boolean gotAncWithinWindow = memberAncRecords.stream()
-                .anyMatch(anc -> !anc.visitDate().before(lastMenstrualPeriod) && !anc.visitDate().after(fourMonthsAfterLmp));
-        boolean threeOrMoreAncServices = Objects.nonNull(pregnancyInfo.getAncVisitNo())
-                && pregnancyInfo.getAncVisitNo() >= Constants.INT_THREE;
-        return new PregnancyContribution(gotAncWithinWindow, threeOrMoreAncServices);
+        return membersOnThirdVisit.size();
     }
 
-    private static Date addMonths(Date date, int months) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(date);
-        calendar.add(Calendar.MONTH, months);
-        return calendar.getTime();
+    /**
+     * <p>
+     * Loads {@code ancVisitNumber} for the given ANC encounters, in batches small enough for the
+     * observation search URL. A cancelled observation is ignored. When one encounter has several
+     * visit-number observations, a value of 3 wins so a later non-3 cannot hide the counted visit.
+     * </p>
+     */
+    private Map<String, Integer> fetchAncVisitNumbers(List<SkAssessmentRecord> ancRecords) {
+        List<String> encounterIds = ancRecords.stream()
+                .map(SkAssessmentRecord::encounterId)
+                .distinct()
+                .toList();
+        Map<String, Integer> visitNumberByEncounter = new HashMap<>();
+        for (int offset = 0; offset < encounterIds.size(); offset += Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE) {
+            List<String> chunk = encounterIds.subList(offset,
+                    Math.min(offset + Constants.DASHBOARD_MEMBER_HISTORY_BATCH_SIZE, encounterIds.size()));
+            String encounterRefs = chunk.stream()
+                    .map(encounterId -> ResourceType.Encounter + Constants.FORWARD_SLASH + encounterId)
+                    .collect(Collectors.joining(Constants.COMMA));
+            Bundle bundle = restApiUtil.getAllPagesForCurrentUser(
+                    String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
+            mergeAncVisitNumbers(bundle, visitNumberByEncounter);
+        }
+        return visitNumberByEncounter;
     }
 
-    private static Date addDays(Date date, int days) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(date);
-        calendar.add(Calendar.DATE, days);
-        return calendar.getTime();
+    private void mergeAncVisitNumbers(Bundle bundle, Map<String, Integer> visitNumberByEncounter) {
+        if (Objects.isNull(bundle) || !bundle.hasEntry()) {
+            return;
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            recordAncVisitNumber(entry, visitNumberByEncounter);
+        }
+    }
+
+    private void recordAncVisitNumber(Bundle.BundleEntryComponent entry, Map<String, Integer> visitNumberByEncounter) {
+        if (!(entry.getResource() instanceof Observation observation) || !isAncVisitNumberObservation(observation)) {
+            return;
+        }
+        Integer visitNumber = readObservationInteger(observation);
+        String encounterId = encounterIdOf(observation);
+        if (Objects.isNull(visitNumber) || StringUtils.isBlank(encounterId)) {
+            return;
+        }
+        if (visitNumber.intValue() == Constants.INT_THREE) {
+            visitNumberByEncounter.put(encounterId, visitNumber);
+        } else {
+            visitNumberByEncounter.putIfAbsent(encounterId, visitNumber);
+        }
+    }
+
+    private static boolean isAncVisitNumberObservation(Observation observation) {
+        if (observation.hasStatus() && Observation.ObservationStatus.CANCELLED.equals(observation.getStatus())) {
+            return false;
+        }
+        return observation.hasCode() && observation.getCode().hasText()
+                && Constants.ANC_VISIT_NUMBER.equals(observation.getCode().getText());
+    }
+
+    private String encounterIdOf(Observation observation) {
+        if (!observation.hasEncounter() || !observation.getEncounter().hasReference()) {
+            return null;
+        }
+        return fhirUtils.getIdFromReference(observation.getEncounter().getReference());
+    }
+
+    private static Integer readObservationInteger(Observation observation) {
+        if (observation.hasValueIntegerType() && Objects.nonNull(observation.getValueIntegerType().getValue())) {
+            return observation.getValueIntegerType().getValue();
+        }
+        if (!observation.hasValueStringType() || StringUtils.isBlank(observation.getValueStringType().getValue())) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(observation.getValueStringType().getValue().trim());
+        } catch (NumberFormatException _) {
+            return null;
+        }
+    }
+
+    /**
+     * <p>
+     * Open pregnancy with an in-range ANC visit whose local calendar day is on or after the last
+     * menstrual period and on or before that day plus four calendar months. Open means no delivery
+     * date, and an estimated delivery date that is absent or strictly after the local calendar day
+     * 45 days ago. Comparisons are calendar days in {@code zoneOffset}, so a visit later on the
+     * window's last day still counts.
+     * </p>
+     */
+    private static boolean isOpenPregnancyWithAncInFirstFourMonths(PregnancyInfo pregnancyInfo,
+                                                                   List<SkAssessmentRecord> memberAncRecords,
+                                                                   ZoneOffset zoneOffset) {
+        if (Objects.isNull(pregnancyInfo) || Objects.isNull(pregnancyInfo.getLastMenstrualPeriod())
+                || !isOpenPregnancy(pregnancyInfo, zoneOffset)) {
+            return false;
+        }
+        LocalDate lmpDay = toLocalDate(pregnancyInfo.getLastMenstrualPeriod(), zoneOffset);
+        LocalDate windowEnd = lmpDay.plusMonths(Constants.INT_FOUR);
+        return memberAncRecords.stream()
+                .anyMatch(anc -> isVisitOnLocalDays(anc.visitDate(), lmpDay, windowEnd, zoneOffset));
+    }
+
+    private static boolean isOpenPregnancy(PregnancyInfo pregnancyInfo, ZoneOffset zoneOffset) {
+        if (Objects.nonNull(pregnancyInfo.getDateOfDelivery())) {
+            return false;
+        }
+        if (Objects.isNull(pregnancyInfo.getEstimatedDeliveryDate())) {
+            return true;
+        }
+        LocalDate staleCutoff = LocalDate.now(zoneOffset).minusDays(Constants.INT_FORTY_FIVE);
+        return toLocalDate(pregnancyInfo.getEstimatedDeliveryDate(), zoneOffset).isAfter(staleCutoff);
+    }
+
+    private static boolean isVisitOnLocalDays(Date visitDate, LocalDate startDay, LocalDate endDay,
+                                              ZoneOffset zoneOffset) {
+        if (Objects.isNull(visitDate)) {
+            return false;
+        }
+        LocalDate visitDay = toLocalDate(visitDate, zoneOffset);
+        return !visitDay.isBefore(startDay) && !visitDay.isAfter(endDay);
+    }
+
+    private static LocalDate toLocalDate(Date instant, ZoneOffset zoneOffset) {
+        return instant.toInstant().atOffset(zoneOffset).toLocalDate();
+    }
+
+    private static Instant parseUtcInstant(String utcIso) {
+        return LocalDateTime.parse(utcIso, SK_DASHBOARD_UTC_FORMAT).toInstant(ZoneOffset.UTC);
+    }
+
+    private static String formatUtcInstant(Instant instant) {
+        return SK_DASHBOARD_UTC_FORMAT.format(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+    }
+
+    /**
+     * Inclusive calendar days of a dashboard range, plus the one-day-wider FHIR search strings that
+     * make sure a visit on those days is fetched before the local-day filter. Visit instants are
+     * converted with {@code zoneOffset}, the same conversion as {@code datetime(visitDate, 'localtime')}.
+     */
+    private record LocalDateWindow(LocalDate startDay, LocalDate endDay, ZoneOffset zoneOffset,
+                                   Instant rangeStart, Instant rangeEnd) {
+
+        /**
+         * Preset ranges ({@code today}, {@code yesterday}, {@code this week}, {@code this month}).
+         * Their bounds are already the caller's local-day instants, so the inclusive days are those
+         * instants' dates in {@code offset}.
+         */
+        private static LocalDateWindow fromUtcRange(Map<String, String> utcRange, String offset) {
+            ZoneOffset zone = ZoneOffset.of(offset);
+            Instant start = parseUtcInstant(utcRange.get(Constants.START_DATE));
+            Instant end = parseUtcInstant(utcRange.get(Constants.END_DATE));
+            return new LocalDateWindow(start.atOffset(zone).toLocalDate(), end.atOffset(zone).toLocalDate(),
+                    zone, start, end);
+        }
+
+        /**
+         * Custom ranges. The client sends each selected day as a UTC timestamp, and the mobile
+         * dashboard keeps that string's date prefix ({@code take(10)}). Those UTC dates are the
+         * inclusive days. Using the end-of-day UTC instant's date in a positive offset would roll
+         * the end day forward and count the whole of the next local day.
+         */
+        private static LocalDateWindow fromSelectedCalendarDates(Map<String, String> utcRange, String offset) {
+            ZoneOffset zone = ZoneOffset.of(offset);
+            Instant start = parseUtcInstant(utcRange.get(Constants.START_DATE));
+            Instant end = parseUtcInstant(utcRange.get(Constants.END_DATE));
+            return new LocalDateWindow(start.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    end.atOffset(ZoneOffset.UTC).toLocalDate(), zone, start, end);
+        }
+
+        private boolean contains(Date instant) {
+            return isVisitOnLocalDays(instant, startDay, endDay, zoneOffset);
+        }
+
+        private Map<String, String> widenedSearchRange() {
+            Map<String, String> widened = new HashMap<>();
+            widened.put(Constants.START_DATE, formatUtcInstant(rangeStart.minus(1, ChronoUnit.DAYS)));
+            widened.put(Constants.END_DATE, formatUtcInstant(rangeEnd.plus(1, ChronoUnit.DAYS)));
+            return widened;
+        }
     }
 
     /**
@@ -2486,6 +3031,15 @@ public class ScreeningServiceImpl implements ScreeningService {
      * {@code AssessmentHistoryItemDTO} pipeline.
      */
     private record SkAssessmentRecord(String encounterId, String memberId, String serviceType, Date visitDate,
-                                      List<String> customStatus, boolean referred, String practitionerId) {
+                                      List<String> customStatus, boolean referred, String practitionerId,
+                                      String relatedPersonId, String pregnancyEpisodeId) {
+    }
+
+    /** A pregnancy-outcome encounter, before its delivery-date observation is joined. */
+    private record OutcomeVisit(String encounterId, String memberId, String episodeId, Date visitDate) {
+    }
+
+    /** The latest pregnancy-outcome visit for one episode, with that visit's delivery date. */
+    private record EpisodeDelivery(String episodeId, Date visitDate, Date deliveryDate) {
     }
 }

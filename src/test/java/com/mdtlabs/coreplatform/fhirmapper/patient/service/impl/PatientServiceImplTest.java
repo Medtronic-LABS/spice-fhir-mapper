@@ -16,10 +16,13 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import ca.uhn.fhir.context.FhirContext;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CodeableConcept;
@@ -60,6 +63,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -237,7 +241,6 @@ class PatientServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(patientService, "fhirContext", FhirContext.forR4());
         ReflectionTestUtils.setField(patientService, "restApiUtil", restApiUtil);
         ReflectionTestUtils.setField(patientService, "fhirBundlePoster", fhirBundlePoster);
         ReflectionTestUtils.setField(patientService, "patientConverter", patientConverter);
@@ -2036,6 +2039,60 @@ class PatientServiceImplTest {
         Map<String, PatientDetailsDTO> response = patientService.listNcdPatients(requestDTO);
         assertNotNull(response);
         assertEquals(1, response.size());
+    }
+
+    @Test
+    void listNcdPatients_logsSearchTypeNotSearchText() {
+        Bundle bundle = new Bundle();
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(TestDataProvider.getPatient()));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        PatientRequestDTO phoneSearch = TestDataProvider.getPatientRequestDTO();
+        phoneSearch.setId(TestConstants.TWO_STR);
+        phoneSearch.setSearchText("01712345678");
+        PatientRequestDTO nameSearch = TestDataProvider.getPatientRequestDTO();
+        nameSearch.setId(TestConstants.TWO_STR);
+        nameSearch.setSearchText("Rahima");
+
+        List<ILoggingEvent> logs = new ArrayList<>();
+        captureCommonLogs(logs, () -> patientService.listNcdPatients(phoneSearch));
+        captureCommonLogs(logs, () -> patientService.listNcdPatients(nameSearch));
+
+        assertLogged(logs, Level.INFO, "Search the patient by phone number");
+        assertLogged(logs, Level.INFO, "Search the patient by name");
+        assertNoPersonalDataLogged(logs, "01712345678", "Rahima");
+    }
+
+    @Test
+    void listNcdPatients_mixedNationalIdSearch_doesNotLogSearchText() {
+        Bundle bundle = new Bundle();
+        bundle.getEntry().add(new Bundle.BundleEntryComponent().setResource(TestDataProvider.getPatient()));
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+
+        PatientRequestDTO nationalIdSearch = TestDataProvider.getPatientRequestDTO();
+        nationalIdSearch.setId(TestConstants.TWO_STR);
+        nationalIdSearch.setSearchText("BD1990123456");
+
+        List<ILoggingEvent> logs = new ArrayList<>();
+        Map<String, PatientDetailsDTO> response = captureCommonLogs(logs,
+                () -> patientService.listNcdPatients(nationalIdSearch));
+
+        assertNotNull(response);
+        assertNoPersonalDataLogged(logs, "BD1990123456");
+    }
+
+    @Test
+    void searchPatients_noMatch_logsWithoutSearchText() {
+        PatientRequestDTO patientRequestDTO = TestDataProvider.getPatientRequestDTO();
+        patientRequestDTO.setSearchText("1990123456789");
+        patientRequestDTO.setSkip(TestConstants.INT_ONE);
+        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+
+        List<ILoggingEvent> logs = new ArrayList<>();
+        captureCommonLogs(logs, () -> patientService.searchPatients(patientRequestDTO));
+
+        assertLogged(logs, Level.INFO, "No mapping related person found for the search");
+        assertNoPersonalDataLogged(logs, "1990123456789");
     }
 
     @Test
@@ -5489,7 +5546,21 @@ class PatientServiceImplTest {
         when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
                 .thenReturn(patientDetails);
 
-        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+        List<ILoggingEvent> logs = new ArrayList<>();
+        ResponseListDTO<FollowUpListDTO> response = captureCommonLogs(logs,
+                () -> patientService.getFollowUpListByUnionIds(request));
+
+        // UHIS-3144: the RelatedPerson/ServiceRequest rows are logged by id at DEBUG, never as JSON.
+        assertLogged(logs, Level.DEBUG, "[getFollowUpListByUnionIds] RelatedPerson id=498764");
+        assertLogged(logs, Level.DEBUG, "[getFollowUpListByUnionIds] ServiceRequest id=498807 memberId=498764");
+        assertNoPersonalDataLogged(logs, "Tia", "0550008870029", TestConstants.PHONE_NUMBER, "json=",
+                "\"resourceType\"");
+
+        // With DEBUG off (the prod default) the per-row lines are not written at all.
+        List<ILoggingEvent> infoLogs = new ArrayList<>();
+        captureCommonLogs(infoLogs, Level.INFO, () -> patientService.getFollowUpListByUnionIds(request));
+        assertNoPersonalDataLogged(infoLogs, "[getFollowUpListByUnionIds] RelatedPerson id=",
+                "[getFollowUpListByUnionIds] ServiceRequest id=", "json=");
 
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals(1, response.getData().size());
@@ -6167,7 +6238,12 @@ class PatientServiceImplTest {
         });
         when(fhirUtils.getIdFromReference("RelatedPerson/498764")).thenReturn("498764");
 
-        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+        List<ILoggingEvent> logs = new ArrayList<>();
+        ResponseListDTO<FollowUpListDTO> response = captureCommonLogs(logs,
+                () -> patientService.getFollowUpListByUnionIds(request));
+
+        assertNoPersonalDataLogged(logs, "Tia", "0550008870029", TestConstants.PHONE_NUMBER, "json=",
+                "\"resourceType\"");
 
         Assertions.assertEquals(1L, response.getTotalCount());
         Assertions.assertEquals(1, response.getData().size());
@@ -9436,6 +9512,47 @@ class PatientServiceImplTest {
             }
             return new Bundle();
         });
+    }
+
+    /**
+     * Runs the action with DEBUG enabled on the shared common-service "Logger" and collects its events.
+     */
+    private <T> T captureCommonLogs(List<ILoggingEvent> sink, Supplier<T> action) {
+        return captureCommonLogs(sink, Level.DEBUG, action);
+    }
+
+    /**
+     * Runs the action with the shared common-service "Logger" at the given level and collects its events.
+     */
+    private <T> T captureCommonLogs(List<ILoggingEvent> sink, Level level, Supplier<T> action) {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(
+                com.mdtlabs.coreplatform.commonservice.common.Constants.LOGGER);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(level);
+        try {
+            return action.get();
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            sink.addAll(appender.list);
+        }
+    }
+
+    private void assertLogged(List<ILoggingEvent> logs, Level level, String text) {
+        assertTrue(logs.stream().anyMatch(event -> event.getLevel() == level
+                && event.getFormattedMessage().contains(text)), "Expected " + level + " log containing: " + text);
+    }
+
+    private void assertNoPersonalDataLogged(List<ILoggingEvent> logs, String... values) {
+        for (ILoggingEvent event : logs) {
+            for (String value : values) {
+                assertFalse(event.getFormattedMessage().contains(value),
+                        "Log must not contain '" + value + "': " + event.getFormattedMessage());
+            }
+        }
     }
 }
 

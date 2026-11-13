@@ -32,7 +32,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import ca.uhn.fhir.context.FhirContext;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -280,12 +279,9 @@ public class PatientServiceImpl implements PatientService {
     @Autowired
     private RestApiUtil restApiUtil;
 
-    private final FhirContext fhirContext;
-
-    public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirContext fhirContext, FhirMapper fhirMapper,
+    public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirMapper fhirMapper,
             CommonConverter commonConverter) {
         this.fhirBundlePoster = fhirBundlePoster;
-        this.fhirContext = fhirContext;
         this.fhirMapper = fhirMapper;
         this.commonConverter = commonConverter;
     }
@@ -4737,7 +4733,7 @@ public class PatientServiceImpl implements PatientService {
                 }
             }
             if (searchPersonDetails.isEmpty()) {
-                Logger.logInfo("No mapping related person found for search Id" + requestDTO.getSearchText());
+                Logger.logInfo("No mapping related person found for the search");
             }
         }
         response.put(Constants.PATIENT_LIST, searchPersonDetails);
@@ -4827,11 +4823,11 @@ public class PatientServiceImpl implements PatientService {
         if (Objects.nonNull(requestDTO.getSearchText()) && !requestDTO.getSearchText().isEmpty()) {
             requestDTO.setSearchText(requestDTO.getSearchText().replace(Constants.EMPTY_SPACE, Constants.EMPTY_STRING));
             if (CommonUtil.isAllNumeric(requestDTO.getSearchText())) {
-                Logger.logInfo("Search the patient with phone number" + requestDTO.getSearchText());
+                Logger.logInfo("Search the patient by phone number");
                 url = StringUtil.concatString(url, Constants.SP_NATIONAL_ID_VIRTUAL_ID_PHONE,
                         Constants.PARAMQUALIFIER_STRING_CONTAINS);
             } else if (CommonUtil.isAllAlphabetic(requestDTO.getSearchText())) {
-                Logger.logInfo("Search the patient with name" + requestDTO.getSearchText());
+                Logger.logInfo("Search the patient by name");
                 url = StringUtil.concatString(url, Constants.SP_NAME_NATIONAL_ID,
                         Constants.PARAMQUALIFIER_STRING_CONTAINS);
             } else {
@@ -8739,7 +8735,7 @@ public class PatientServiceImpl implements PatientService {
         Bundle searchBundle = fetchFollowUpRelatedPersons(patientRequestDTO, isTeleSupportFollowUp,
                 searchFetchSize, Constants.ZERO);
         Map<String, FollowUpListDTO> batch =
-                mapRelatedPersonsToFollowUpList(searchBundle, fhirContext);
+                mapRelatedPersonsToFollowUpList(searchBundle);
         if (Objects.nonNull(metrics)) {
             metrics.candidateCount += batch.size();
             metrics.pageCount++;
@@ -8844,10 +8840,9 @@ public class PatientServiceImpl implements PatientService {
     private Map<String, FollowUpListDTO> mapFollowUpPrimaryPage(Bundle pageBundle,
             PatientRequestDTO patientRequestDTO, FollowUpPrimaryMode primaryMode) {
         return switch (primaryMode) {
-            case SERVICE_REQUEST -> mapServiceRequestFirstBundle(pageBundle, patientRequestDTO.getFollowUpType(),
-                    fhirContext);
-            case APPOINTMENT -> mapAppointmentFirstBundle(pageBundle, fhirContext);
-            case RELATED_PERSON -> mapRelatedPersonsToFollowUpList(pageBundle, fhirContext);
+            case SERVICE_REQUEST -> mapServiceRequestFirstBundle(pageBundle, patientRequestDTO.getFollowUpType());
+            case APPOINTMENT -> mapAppointmentFirstBundle(pageBundle);
+            case RELATED_PERSON -> mapRelatedPersonsToFollowUpList(pageBundle);
         };
     }
 
@@ -8857,8 +8852,7 @@ public class PatientServiceImpl implements PatientService {
         if (followUpByMemberId.isEmpty()) {
             return;
         }
-        enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), fhirContext,
-                primaryMode);
+        enrichFollowUpListByType(followUpByMemberId, patientRequestDTO.getFollowUpType(), primaryMode);
         enrichFollowUpListWithCvdRiskFromEncounters(followUpByMemberId);
         if (isTeleSupportFollowUp) {
             enrichFollowUpListWithLatestAssessmentCvd(followUpByMemberId, patientRequestDTO);
@@ -8974,8 +8968,7 @@ public class PatientServiceImpl implements PatientService {
      * RelatedPerson id. Picks the preferred ServiceRequest per member using the same rules as the
      * legacy enrichment path.
      */
-    private Map<String, FollowUpListDTO> mapServiceRequestFirstBundle(Bundle bundle, String followUpType,
-            FhirContext fhirContext) {
+    private Map<String, FollowUpListDTO> mapServiceRequestFirstBundle(Bundle bundle, String followUpType) {
         Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return followUpByMemberId;
@@ -9000,7 +8993,7 @@ public class PatientServiceImpl implements PatientService {
         bestServiceRequestByMember.forEach((memberId, serviceRequest) -> {
             RelatedPerson relatedPerson = relatedPersonById.get(memberId);
             FollowUpListDTO followUp = mapRelatedPersonToFollowUpList(relatedPerson);
-            applyServiceRequestToFollowUp(serviceRequest, followUp, fhirContext);
+            applyServiceRequestToFollowUp(serviceRequest, followUp);
             followUpByMemberId.put(memberId, followUp);
         });
         return followUpByMemberId;
@@ -9011,7 +9004,7 @@ public class PatientServiceImpl implements PatientService {
      * RelatedPerson id. Uses first-seen medical-review start under {@code _sort=-_lastUpdated}
      * (same as legacy {@code putIfAbsent}).
      */
-    private Map<String, FollowUpListDTO> mapAppointmentFirstBundle(Bundle bundle, FhirContext fhirContext) {
+    private Map<String, FollowUpListDTO> mapAppointmentFirstBundle(Bundle bundle) {
         Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return followUpByMemberId;
@@ -9033,11 +9026,8 @@ public class PatientServiceImpl implements PatientService {
                         followUp = mapRelatedPersonToFollowUpList(relatedPerson);
                         followUp.setNextMedicalReviewDate(appointment.getStart());
                         followUpByMemberId.put(memberId, followUp);
-                        String relatedPersonJson = fhirContext.newJsonParser()
-                                .encodeResourceToString(relatedPerson);
-                        Logger.logInfo(StringUtil.concatString(
-                                "[getFollowUpListByUnionIds] Appointment-first RelatedPerson id=",
-                                memberId, Constants.JSON_EQUALS, relatedPersonJson));
+                        Logger.logDebug(StringUtil.concatString(
+                                "[getFollowUpListByUnionIds] Appointment-first RelatedPerson id=", memberId));
                     }
                 });
         return followUpByMemberId;
@@ -9260,8 +9250,7 @@ public class PatientServiceImpl implements PatientService {
         return StringUtil.concatString(url, String.format(Constants.IDENTIFIER_QUERY, villageIdentifier));
     }
 
-    private Map<String, FollowUpListDTO> mapRelatedPersonsToFollowUpList(Bundle relatedPersonBundle,
-            FhirContext fhirContext) {
+    private Map<String, FollowUpListDTO> mapRelatedPersonsToFollowUpList(Bundle relatedPersonBundle) {
         Map<String, FollowUpListDTO> followUpByMemberId = new LinkedHashMap<>();
         if (Objects.isNull(relatedPersonBundle.getEntry())) {
             return followUpByMemberId;
@@ -9273,21 +9262,20 @@ public class PatientServiceImpl implements PatientService {
                 .forEach(relatedPerson -> {
                     FollowUpListDTO followUp = mapRelatedPersonToFollowUpList(relatedPerson);
                     followUpByMemberId.put(relatedPerson.getIdElement().getIdPart(), followUp);
-                    String relatedPersonJson = fhirContext.newJsonParser().encodeResourceToString(relatedPerson);
-                    Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson id=",
-                            relatedPerson.getIdElement().getIdPart(), Constants.JSON_EQUALS, relatedPersonJson));
+                    Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson id=",
+                            relatedPerson.getIdElement().getIdPart()));
                 });
         return followUpByMemberId;
     }
 
     private void enrichFollowUpListByType(Map<String, FollowUpListDTO> followUpByMemberId, String followUpType,
-            FhirContext fhirContext, FollowUpPrimaryMode primaryMode) {
+            FollowUpPrimaryMode primaryMode) {
         if (followUpByMemberId.isEmpty()) {
             return;
         }
         if (isServiceRequestBasedFollowUpType(followUpType)
                 && primaryMode != FollowUpPrimaryMode.SERVICE_REQUEST) {
-            enrichFollowUpListWithServiceRequests(followUpByMemberId, followUpType, fhirContext);
+            enrichFollowUpListWithServiceRequests(followUpByMemberId, followUpType);
         }
         if (isAppointmentBasedFollowUpType(followUpType)
                 && primaryMode != FollowUpPrimaryMode.APPOINTMENT) {
@@ -9536,7 +9524,7 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void enrichFollowUpListWithServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,
-            String followUpType, FhirContext fhirContext) {
+            String followUpType) {
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
         int chunkSize = 25;
         for (int index = 0; index < memberIds.size(); index += chunkSize) {
@@ -9571,7 +9559,7 @@ public class PatientServiceImpl implements PatientService {
                     });
 
             bestServiceRequestByMember.forEach((memberId, serviceRequest) ->
-                    applyServiceRequestToFollowUp(serviceRequest, followUpByMemberId.get(memberId), fhirContext));
+                    applyServiceRequestToFollowUp(serviceRequest, followUpByMemberId.get(memberId)));
         }
         enrichReferralSiteNames(followUpByMemberId);
     }
@@ -9633,8 +9621,7 @@ public class PatientServiceImpl implements PatientService {
         return Objects.isNull(currentDate);
     }
 
-    private void applyServiceRequestToFollowUp(ServiceRequest serviceRequest, FollowUpListDTO followUp,
-            FhirContext fhirContext) {
+    private void applyServiceRequestToFollowUp(ServiceRequest serviceRequest, FollowUpListDTO followUp) {
         if (Objects.isNull(followUp)) {
             return;
         }
@@ -9662,10 +9649,8 @@ public class PatientServiceImpl implements PatientService {
             followUp.setScreeningLogId(parseLongSafely(encounterId));
         }
 
-        String serviceRequestJson = fhirContext.newJsonParser().encodeResourceToString(serviceRequest);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest id=",
-                serviceRequest.getIdElement().getIdPart(), " memberId=", followUp.getMemberId(),
-                Constants.JSON_EQUALS, serviceRequestJson));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest id=",
+                serviceRequest.getIdElement().getIdPart(), " memberId=", followUp.getMemberId()));
     }
 
     private List<String> parseReferredReasons(String patientInstruction) {

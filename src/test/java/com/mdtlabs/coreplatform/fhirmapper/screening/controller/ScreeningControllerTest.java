@@ -1,6 +1,11 @@
 package com.mdtlabs.coreplatform.fhirmapper.screening.controller;
 
+import java.util.List;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -9,9 +14,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
@@ -41,6 +48,62 @@ class ScreeningControllerTest {
         when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
         BioDataDTO responseValue = screeningController.processScreeningLog(screeningLogRequestDTO);
         Assertions.assertNotNull(responseValue);
+    }
+
+    @Test
+    void processScreeningLog_logsReferencesNotPersonalData() throws Exception {
+        ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
+        BioDataDTO response = new BioDataDTO();
+        response.setFirstName("Rahima");
+        response.setLastName("Begum");
+        response.setPhoneNumber("01712345678");
+        response.setNationalId("1990123456789");
+        response.setIdentityValue("1990123456789");
+        response.setLandmark("Near Narayanganj market");
+        response.setMemberReference("883640");
+        response.setPatientReference("883641");
+        when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(response);
+
+        List<ILoggingEvent> logs = processScreeningLogCapturingInfoLogs(screeningLogRequestDTO);
+
+        Assertions.assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage()
+                .contains("memberReference=883640 patientReference=883641")));
+        for (ILoggingEvent event : logs) {
+            for (String personalData : List.of("Rahima", "Begum", "01712345678", "1990123456789", "Narayanganj")) {
+                Assertions.assertFalse(event.getFormattedMessage().contains(personalData));
+            }
+        }
+    }
+
+    @Test
+    void processScreeningLog_nullReferences_logsNullWithoutFailing() throws Exception {
+        ScreeningLogRequestDTO screeningLogRequestDTO = TestDataProvider.getScreeningRequest();
+        when(screeningService.processScreeningLog(screeningLogRequestDTO)).thenReturn(new BioDataDTO());
+
+        List<ILoggingEvent> logs = processScreeningLogCapturingInfoLogs(screeningLogRequestDTO);
+
+        Assertions.assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage()
+                .contains("memberReference=null patientReference=null")));
+    }
+
+    /**
+     * Calls processScreeningLog with the shared common-service "Logger" at INFO and returns what it logged.
+     */
+    private List<ILoggingEvent> processScreeningLogCapturingInfoLogs(ScreeningLogRequestDTO request)
+            throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(Constants.LOGGER);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.INFO);
+        try {
+            Assertions.assertNotNull(screeningController.processScreeningLog(request));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+        return appender.list;
     }
 
 

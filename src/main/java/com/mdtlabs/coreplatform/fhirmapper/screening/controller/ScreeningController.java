@@ -49,7 +49,8 @@ public class ScreeningController {
     @PostMapping("/create")
     public BioDataDTO processScreeningLog(@RequestBody ScreeningLogRequestDTO request) throws Exception {
         BioDataDTO response = screeningService.processScreeningLog(request);
-        Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + response.toString());
+        Logger.logInfo(MessageConstants.CREATED_SCREENED_LOG + "memberReference=" + response.getMemberReference()
+                + " patientReference=" + response.getPatientReference());
         return response;
     }
 

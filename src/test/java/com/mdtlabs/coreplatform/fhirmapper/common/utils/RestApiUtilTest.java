@@ -8,7 +8,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import ca.uhn.fhir.context.FhirContext;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.Patient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -26,7 +31,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,6 +46,8 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
+import com.mdtlabs.coreplatform.commonservice.common.exception.DataNotFoundException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
 import com.mdtlabs.coreplatform.fhirmapper.common.config.FhirClientProperties;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FhirResponseDTO;
 import org.junit.jupiter.api.AfterEach;
@@ -54,6 +64,11 @@ import org.junit.jupiter.api.AfterEach;
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 public class RestApiUtilTest {
+
+    private static final String PERSON_NAME = "Rahima";
+    private static final String PERSON_FAMILY = "Begum";
+    private static final String PHONE_NUMBER = "01712345678";
+    private static final String NATIONAL_ID = "1990123456789";
 
     @Mock
     private RestTemplate restTemplate;
@@ -144,6 +159,119 @@ public class RestApiUtilTest {
         HttpEntity requestEntity = restApiUtil.constructRequestEntity(new Bundle());
         TestDataProvider.cleanUp();
         assertNotNull(requestEntity);
+    }
+
+    @Test
+    void constructRequestEntity_logsCountsNotBundleJson() {
+        Bundle bundle = bundleWithPersonalData();
+        List<HttpEntity<?>> entities = new ArrayList<>();
+
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.DEBUG,
+                () -> entities.add(restApiUtil.constructRequestEntity(bundle)));
+
+        String body = (String) entities.getFirst().getBody();
+        assertTrue(body.contains(PERSON_NAME));
+        assertEquals(1, logs.size());
+        assertEquals(Level.DEBUG, logs.getFirst().getLevel());
+        assertEquals("FHIR bundle entries=1 chars=" + body.length(), logs.getFirst().getFormattedMessage());
+        assertNoneContain(logs, PERSON_NAME, PERSON_FAMILY, PHONE_NUMBER, NATIONAL_ID);
+    }
+
+    @Test
+    void constructRequestEntity_debugOff_logsNothing() {
+        Bundle bundle = bundleWithPersonalData();
+
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.INFO,
+                () -> restApiUtil.constructRequestEntity(bundle));
+
+        assertTrue(logs.isEmpty());
+    }
+
+    @Test
+    void getBatchRequest_logsAndPermitErrorsCarryNoSearchValues() {
+        String searchUrl = "RelatedPerson?national-id-virtual-id-phone-search:contains=" + PHONE_NUMBER + "&_count=10";
+        List<ServicesException> timeouts = new ArrayList<>();
+
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.INFO, () -> {
+            ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+            stubExchangeResponse("{\"resourceType\":\"Bundle\",\"entry\":[]}");
+            restApiUtil.getBatchRequest(searchUrl);
+
+            // A permit wait that times out must not carry the search value into the exception message.
+            FhirClientProperties properties = new FhirClientProperties();
+            properties.setAcquireTimeoutMs(1);
+            ReflectionTestUtils.setField(restApiUtil, "fhirClientProperties", properties);
+            ReflectionTestUtils.setField(restApiUtil, "inFlightLimiter", new Semaphore(0));
+            timeouts.add(assertThrows(ServicesException.class, () -> restApiUtil.getBatchRequest(searchUrl)));
+        });
+
+        assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR GET -> ")
+                && event.getFormattedMessage().contains(
+                        "RelatedPerson?national-id-virtual-id-phone-search:contains=***&_count=***")));
+        assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR responded 200")));
+        assertNoneContain(logs, PHONE_NUMBER);
+        String timeoutMessage = timeouts.getFirst().getMessage();
+        assertTrue(timeoutMessage.contains("national-id-virtual-id-phone-search:contains=***"));
+        assertFalse(timeoutMessage.contains(PHONE_NUMBER));
+    }
+
+    @Test
+    void getBatchRequest_notFound_logsRedactedUrl() {
+        String searchUrl = "RelatedPerson?name-national-id-search:contains=" + PERSON_NAME;
+        List<Bundle> responses = new ArrayList<>();
+
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.INFO, () -> {
+            ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+            when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                    .thenThrow(DataNotFoundException.class);
+            responses.add(restApiUtil.getBatchRequest(searchUrl));
+        });
+
+        assertTrue(responses.getFirst().getEntry().isEmpty());
+        assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR returned 404")
+                && event.getFormattedMessage().contains("name-national-id-search:contains=***")));
+        assertNoneContain(logs, PERSON_NAME);
+    }
+
+    private static Bundle bundleWithPersonalData() {
+        Patient patient = new Patient();
+        patient.addName().setFamily(PERSON_FAMILY).addGiven(PERSON_NAME);
+        patient.addTelecom().setValue(PHONE_NUMBER);
+        patient.addIdentifier().setValue(NATIONAL_ID);
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(patient);
+        return bundle;
+    }
+
+    /**
+     * Runs the action with the RestApiUtil logger at the given level and returns what it logged.
+     */
+    private List<ILoggingEvent> captureRestApiUtilLogs(Level level, Runnable action) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(RestApiUtil.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(level);
+        try {
+            TestDataProvider.init();
+            TestDataProvider.getStaticMock();
+            action.run();
+        } finally {
+            TestDataProvider.cleanUp();
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+        return appender.list;
+    }
+
+    private static void assertNoneContain(List<ILoggingEvent> logs, String... values) {
+        for (ILoggingEvent event : logs) {
+            for (String value : values) {
+                assertFalse(event.getFormattedMessage().contains(value), event.getFormattedMessage());
+            }
+        }
     }
 
     @Test

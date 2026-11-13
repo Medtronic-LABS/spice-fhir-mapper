@@ -184,6 +184,15 @@ public class RestApiUtil {
     }
 
     /**
+     * Returns the URL with every query value replaced by {@code ***}, keeping the path and the
+     * parameter names. Search URLs carry patient phone numbers, names and national ids in their
+     * values, so only this form may be logged or put into an exception message (UHIS-3144).
+     */
+    private static String redactQueryValues(String url) {
+        return url.replaceAll("=[^&]*", "=***");
+    }
+
+    /**
      * Runs {@code action} while holding a permit from {@link #inFlightLimiter}, blocking up to
      * {@code fhir.client.acquire-timeout-ms} for one to free up.
      */
@@ -504,13 +513,14 @@ public class RestApiUtil {
     }
 
     private Bundle fetchBundle(String requestUri, boolean bypassSearchCache) {
-        log.info("[getBatchRequest] FHIR GET -> {}", requestUri);
+        String loggableUri = redactQueryValues(requestUri);
+        log.info("[getBatchRequest] FHIR GET -> {}", loggableUri);
         HttpHeaders headers = buildHeaders();
         if (bypassSearchCache) {
             headers.setCacheControl(CacheControl.noCache().getHeaderValue());
         }
         HttpEntity<?> requestEntity = new HttpEntity<>(headers);
-        return withFhirClientPermit("getBatchRequest " + requestUri, () -> {
+        return withFhirClientPermit("getBatchRequest " + loggableUri, () -> {
             long startedAt = System.currentTimeMillis();
             try {
                 HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
@@ -518,7 +528,7 @@ public class RestApiUtil {
                 Bundle bundle = fhirContext.newJsonParser().parseResource(Bundle.class, res.getBody());
                 int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
                 log.info("[getBatchRequest] FHIR responded 200, entry count={}, durationMs={}, url={}",
-                        entryCount, System.currentTimeMillis() - startedAt, requestUri);
+                        entryCount, System.currentTimeMillis() - startedAt, loggableUri);
                 return bundle;
             } catch (DataNotFoundException e) {
                 // The shared RestTemplate's error handler (RestTemplateResponseErrorHandler) remaps a 404
@@ -526,7 +536,7 @@ public class RestApiUtil {
                 // type that is actually thrown. Only a genuine 404 is treated as "no resources"; any other
                 // ServicesException (BadRequest, conflict, etc.) is left to propagate so callers cannot
                 // mistake a real FHIR failure for an empty result.
-                log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, message={}", requestUri, e.getMessage());
+                log.warn("[getBatchRequest] FHIR returned 404 (no resources at offset), treating as empty bundle. url={}, message={}", loggableUri, e.getMessage());
                 return new Bundle();
             }
         });
@@ -599,6 +609,10 @@ public class RestApiUtil {
      * {@link CommonUtil}), and sets the content type to JSON. This {@link HttpEntity} is suitable for
      * sending FHIR resources to a server via POST requests.
      * </p>
+     * <p>
+     * Only the entry count and the serialized length are logged, at DEBUG. The bundle JSON carries
+     * patient personal data (name, phone, DOB, address, national id) and is never logged (UHIS-3144).
+     * </p>
      *
      * @param bundle The FHIR {@link Bundle} to be serialized and sent in the request body.
      * @return An {@link HttpEntity} containing the serialized FHIR {@link Bundle} and necessary headers.
@@ -606,7 +620,7 @@ public class RestApiUtil {
     public HttpEntity constructRequestEntity(Bundle bundle) {
         IParser parser = fhirContext.newJsonParser();
         String bundleDto = parser.encodeResourceToString(bundle);
-        log.info("FHIR bundle: {}", bundleDto);
+        log.debug("FHIR bundle entries={} chars={}", bundle.getEntry().size(), bundleDto.length());
         return new HttpEntity<>(bundleDto, buildHeaders());
     }
 

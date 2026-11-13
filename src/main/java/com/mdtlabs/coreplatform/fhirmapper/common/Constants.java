@@ -738,7 +738,6 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String LOINC_URL = "http://loinc.org";
     public static final String EMPTY_SPACE = " ";
     public static final String EMPTY_STRING = "";
-    public static final String JSON_EQUALS = " json=";
     public static final String UNDER_SCORE = "_";
     public static final String NUMBER_OF_LIVING_CHILDREN = "numberOfLivingChildren";
     public static final String META_CODE_DETAILS_REDIS_KEY = "metaCodeDetails";

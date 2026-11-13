@@ -133,6 +133,12 @@ public class HouseholdServiceImplTest {
     @Mock
     private FhirAssessmentMapper fhirAssessmentMapper;
 
+    private static final String HOUSEHOLD_ID_TEST = "1036645";
+    private static final String LOCATION_ID_TEST = "1036642";
+    private static final String MEMBER_ID_TEST = "1036643";
+    private static final String STALE_MEMBER_ID_TEST = "999";
+    private static final String PATIENT_ID_TEST = "039014237358523";
+
     @BeforeEach
     @SuppressWarnings("unchecked")
     void clearMemberDiscoveryCache() {
@@ -656,6 +662,77 @@ public class HouseholdServiceImplTest {
         TestDataProvider.cleanUp();
         Assertions.assertNotNull(response);
         Assertions.assertEquals(response, householdDTO);
+    }
+
+    @Test
+    void updateHouseholdKeepsSentMemberIdWhenPatientIdIsMissing() {
+        HouseholdMemberDTO member = getExistingMemberForUpdate(null);
+        HouseholdDTO householdDTO = getHouseholdForMemberIdTest(member);
+        stubHouseholdUpdateWithLocationAndMember();
+
+        HouseholdDTO response = householdService.updateHousehold(householdDTO);
+
+        Assertions.assertEquals(MEMBER_ID_TEST, response.getHouseholdMembers().getFirst().getId());
+        Assertions.assertEquals(HOUSEHOLD_ID_TEST, response.getHouseholdMembers().getFirst().getHouseholdId());
+    }
+
+    @Test
+    void updateHouseholdStillResolvesMemberIdByPatientId() {
+        HouseholdMemberDTO member = getExistingMemberForUpdate(PATIENT_ID_TEST);
+        member.setId(STALE_MEMBER_ID_TEST);
+        HouseholdDTO householdDTO = getHouseholdForMemberIdTest(member);
+        stubHouseholdUpdateWithLocationAndMember();
+
+        HouseholdDTO response = householdService.updateHousehold(householdDTO);
+
+        Assertions.assertEquals(MEMBER_ID_TEST, response.getHouseholdMembers().getFirst().getId());
+    }
+
+    private HouseholdMemberDTO getExistingMemberForUpdate(String patientId) {
+        HouseholdMemberDTO member = new HouseholdMemberDTO();
+        member.setId(MEMBER_ID_TEST);
+        member.setPatientId(patientId);
+        member.setName(TestConstants.NAME);
+        member.setDateOfBirth(new Date());
+        member.setProvenance(TestDataProvider.getProvenance());
+        return member;
+    }
+
+    private HouseholdDTO getHouseholdForMemberIdTest(HouseholdMemberDTO member) {
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setId(HOUSEHOLD_ID_TEST);
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHouseholdMembers(List.of(member));
+        return householdDTO;
+    }
+
+    /**
+     * Stored household Group as fhir-mapper creates it: a Location characteristic without a code and a
+     * member characteristic whose code text is the member's patientId.
+     */
+    private void stubHouseholdUpdateWithLocationAndMember() {
+        Group group = new Group();
+        group.addCharacteristic().setValue(new Reference(StringUtil.concatString(
+                String.valueOf(ResourceType.Location), Constants.FORWARD_SLASH, LOCATION_ID_TEST)));
+        group.addCharacteristic().setCode(new CodeableConcept().setText(PATIENT_ID_TEST))
+                .setValue(new Reference(StringUtil.concatString(
+                        String.valueOf(ResourceType.RelatedPerson), Constants.FORWARD_SLASH, MEMBER_ID_TEST)));
+        Bundle groupBundle = new Bundle();
+        groupBundle.addEntry().setResource(group);
+
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(MEMBER_ID_TEST);
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(relatedPerson);
+
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Group?_id")), any()))
+                .thenReturn(groupBundle);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("RelatedPerson?_id")), any()))
+                .thenReturn(memberBundle);
+        when(fhirMapper.setGroup(any(), any())).thenReturn(group);
+        when(fhirBundlePoster.post(any(Bundle.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
     }
 
     @Test

@@ -212,6 +212,22 @@ public class HouseholdServiceImpl implements HouseholdService {
      * @return householdDTO - with FHIR id
      */
     private HouseholdDTO constructHouseholdResponse(HouseholdDTO householdDTO, FhirResponseDTO fhirResponseDTO) {
+        return constructHouseholdResponse(householdDTO, fhirResponseDTO, false);
+    }
+
+    /**
+     * Same as {@link #constructHouseholdResponse(HouseholdDTO, FhirResponseDTO)}. With
+     * {@code keepSentMemberIds} (household update) a member sent with its id but without a patientId keeps
+     * that id: member characteristics are keyed by patientId, so a null key would otherwise resolve to the
+     * household Location characteristic, which has no code, and return the Location id as the member id.
+     *
+     * @param householdDTO      HouseHold and member Details
+     * @param fhirResponseDTO   Fhir household Response
+     * @param keepSentMemberIds true on update, to keep the id of a member sent without a patientId
+     * @return householdDTO - with FHIR id
+     */
+    private HouseholdDTO constructHouseholdResponse(HouseholdDTO householdDTO, FhirResponseDTO fhirResponseDTO,
+                                                    boolean keepSentMemberIds) {
         if (Objects.isNull(householdDTO.getId())) {
             householdDTO.setId(getIdFromFhirResponse(fhirResponseDTO, String.valueOf(ResourceType.Group)));
         }
@@ -229,7 +245,11 @@ public class HouseholdServiceImpl implements HouseholdService {
         });
         if (Objects.nonNull(householdDTO.getHouseholdMembers())) {
             householdDTO.getHouseholdMembers().forEach(member -> {
-                member.setId(memberMap.get(member.getPatientId()));
+                boolean keepSentId = keepSentMemberIds && Objects.isNull(member.getPatientId())
+                        && StringUtils.isNotBlank(member.getId());
+                if (!keepSentId) {
+                    member.setId(memberMap.get(member.getPatientId()));
+                }
                 member.setHouseholdId(householdDTO.getId());
             });
         }
@@ -505,7 +525,7 @@ public class HouseholdServiceImpl implements HouseholdService {
                     householdDTO.getProvenance());
         });
         ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
-        constructHouseholdResponse(householdDTO, responseEntity.getBody());
+        constructHouseholdResponse(householdDTO, responseEntity.getBody(), true);
         return householdDTO;
     }
 

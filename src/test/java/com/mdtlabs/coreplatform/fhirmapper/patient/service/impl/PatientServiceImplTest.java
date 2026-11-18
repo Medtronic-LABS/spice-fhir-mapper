@@ -3736,6 +3736,17 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void validateDuplicateNudge_phoneLookupUsesExactMatch() {
+        BioDataDTO bioData = new BioDataDTO();
+        bioData.setFullName("Tetrra Rao");
+        bioData.setPhoneNumber(" 01349434694 ");
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+        verify(restApiUtil).getBatchRequest("RelatedPerson?phone-search:exact=01349434694&active=true&_count=50");
+    }
+
+    @Test
     void validateDuplicateNudge_whenNameAndNationalIdMatch_returnsPatientDetails() {
         BioDataDTO bioData = new BioDataDTO();
         bioData.setFullName("Tetrra Rao");

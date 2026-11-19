@@ -76,6 +76,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -3786,10 +3787,23 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
+    }
+
+    @Test
+    void validateDuplicateNudge_phoneLookupUsesExactMatch() {
+        BioDataDTO bioData = new BioDataDTO();
+        bioData.setFullName("Tetrra Rao");
+        bioData.setPhoneNumber(" 01349434694 ");
+        doReturn(new Bundle()).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+
+        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+        verify(restApiUtil).getBatchRequestForCurrentUser("RelatedPerson?phone-search:exact=01349434694&active=true&_count=50");
+        // UHIS-3529: never the cross-partition (_ALL) read
+        verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 
     @Test
@@ -3804,7 +3818,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
@@ -3822,7 +3836,7 @@ class PatientServiceImplTest {
         relatedPerson.setActive(true);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
@@ -3840,7 +3854,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }
@@ -3857,7 +3871,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("false");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
@@ -3874,7 +3888,7 @@ class PatientServiceImplTest {
         relatedPerson.addTelecom().setValue("01349434694");
         relatedPerson.setActive(false);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }
@@ -3885,7 +3899,7 @@ class PatientServiceImplTest {
         bioData.setFullName("Tetrra Rao");
         bioData.setPhoneNumber("01349434694");
         Bundle bundle = new Bundle();
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }

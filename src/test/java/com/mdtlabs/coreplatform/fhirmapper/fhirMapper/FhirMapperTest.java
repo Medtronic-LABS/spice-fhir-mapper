@@ -95,9 +95,41 @@ class FhirMapperTest {
         Assertions.assertEquals(String.valueOf(householdDTO.getShasthyaShebikaId()), group.getIdentifier().stream()
                 .filter(i -> FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL.equals(i.getSystem()))
                 .findFirst().map(Identifier::getValue).orElse(null));
+        // UHIS-3362: an update never changes a saved household number.
+        String savedHouseholdNo = householdDTO.getHouseholdNo();
         householdDTO.setHouseholdNo(TestConstants.ONE_STR);
         Group updatedGroup = underTest.setGroup(householdDTO, group);
-        Assertions.assertEquals(householdDTO.getHouseholdNo(), updatedGroup.getIdentifier().getFirst().getValue());
+        Assertions.assertEquals(savedHouseholdNo, getHouseholdNo(updatedGroup));
+    }
+
+    @Test
+    void setGroup_update_addsHouseholdNoWhenGroupHasNone() {
+        Group group = new Group();
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL).setValue("REGULAR");
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setHouseholdNo("HH47");
+
+        Group updatedGroup = underTest.setGroup(householdDTO, group);
+
+        Assertions.assertEquals("HH47", getHouseholdNo(updatedGroup));
+    }
+
+    @Test
+    void setGroup_update_keepsHouseholdNoWhenRequestHasNone() {
+        HouseholdDTO householdDTO = TestDataProvider.getHouseholdData();
+        householdDTO.setHouseholdNo("HH47");
+        Group group = underTest.setGroup(householdDTO, new Group());
+        householdDTO.setHouseholdNo(null);
+
+        Group updatedGroup = underTest.setGroup(householdDTO, group);
+
+        Assertions.assertEquals("HH47", getHouseholdNo(updatedGroup));
+    }
+
+    private static String getHouseholdNo(Group group) {
+        return group.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL.equals(i.getSystem()))
+                .findFirst().map(Identifier::getValue).orElse(null);
     }
 
 

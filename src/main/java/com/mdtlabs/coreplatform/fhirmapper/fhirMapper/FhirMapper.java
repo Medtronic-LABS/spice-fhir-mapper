@@ -163,7 +163,11 @@ public class FhirMapper {
             if (group.getIdentifier().stream().noneMatch(i -> FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL.equals(i.getSystem()))) {
                 addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
             }
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
+            // UHIS-3362: a saved household number never changes - an update only fills it in when
+            // the household has none yet.
+            if (StringUtils.isBlank(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL))) {
+                setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
+            }
             FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
                     householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());

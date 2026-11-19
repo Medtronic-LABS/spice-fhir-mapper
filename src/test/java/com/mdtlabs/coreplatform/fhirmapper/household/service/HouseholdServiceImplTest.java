@@ -27,6 +27,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
@@ -148,8 +151,14 @@ public class HouseholdServiceImplTest {
         }
     }
 
-    @Test
-    void createHousehold() {
+    /**
+     * UHIS-3362: a household number sent by the caller is saved as is; only a request without one
+     * is numbered from the village household sequence.
+     */
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"HH47", "H0123"})
+    void createHousehold(String sentHouseholdNo) {
         //given
         TestDataProvider.init();
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -158,7 +167,7 @@ public class HouseholdServiceImplTest {
 //        householdDTO.setId(TestConstants.STRING_THREE);
         householdDTO.setName(TestConstants.NAME);
         householdDTO.setNoOfPeople(TestConstants.INT_THREE);
-        householdDTO.setHouseholdNo(TestConstants.STRING_THREE);
+        householdDTO.setHouseholdNo(sentHouseholdNo);
         householdDTO.setVillage(TestConstants.NAME);
         householdDTO.setLatitude(TestConstants.ONE_DOUBLE);
         householdDTO.setLongitude(TestConstants.ONE_DOUBLE);
@@ -308,8 +317,12 @@ public class HouseholdServiceImplTest {
         when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(response);
 
         //then
-        householdService.createHousehold(householdDTO);
+        HouseholdDTO created = householdService.createHousehold(householdDTO);
         TestDataProvider.cleanUp();
+        boolean sentNumber = sentHouseholdNo != null && !sentHouseholdNo.isBlank();
+        Assertions.assertEquals(sentNumber ? sentHouseholdNo : TestConstants.ONE_STR, created.getHouseholdNo());
+        verify(adminServiceApiInterface, times(sentNumber ? 0 : 1))
+                .getHouseholdSequenceByVillageId(eq(TestConstants.BEARER_TEST), eq(TestConstants.ADMIN), any(SearchRequestDTO.class));
     }
 
     @Test

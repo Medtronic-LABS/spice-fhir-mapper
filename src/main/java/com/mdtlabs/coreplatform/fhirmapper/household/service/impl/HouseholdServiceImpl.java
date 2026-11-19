@@ -179,8 +179,13 @@ public class HouseholdServiceImpl implements HouseholdService {
     public HouseholdDTO createHousehold(HouseholdDTO householdDTO) {
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
         String uuid = fhirUtils.getUniqueId();
-        householdDTO.setHouseholdNo(String.valueOf(adminServiceApiInterface.getHouseholdSequenceByVillageId(CommonUtil.getAuthToken(),
-                CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(householdDTO.getVillageId())))));
+        // UHIS-3362: save the household number the caller sent (the app's own, or mHealth's on
+        // migration) so the number shown on the device is the number in the database. Only a
+        // request without one is numbered from the village household sequence.
+        if (StringUtils.isBlank(householdDTO.getHouseholdNo())) {
+            householdDTO.setHouseholdNo(String.valueOf(adminServiceApiInterface.getHouseholdSequenceByVillageId(CommonUtil.getAuthToken(),
+                    CommonUtil.getClient(), new SearchRequestDTO(Long.valueOf(householdDTO.getVillageId())))));
+        }
         Group group = fhirMapper.setGroup(householdDTO, new Group());
         String locationUrl = postBundleLocation(uuid, householdDTO, bundle);
         group.getCharacteristic().add(new Group.GroupCharacteristicComponent().setValue(new Reference(locationUrl)));

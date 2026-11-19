@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -54,11 +53,14 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Validated
 public class PatientController {
 
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private FhirMapper fhirMapper;
+    private final FhirMapper fhirMapper;
+
+    public PatientController(PatientService patientService, FhirMapper fhirMapper) {
+        this.patientService = patientService;
+        this.fhirMapper = fhirMapper;
+    }
 
     /**
      * Creates a new patient resource in the FHIR server.

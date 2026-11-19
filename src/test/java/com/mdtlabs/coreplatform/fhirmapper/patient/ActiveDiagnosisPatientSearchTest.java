@@ -62,8 +62,8 @@ class ActiveDiagnosisPatientSearchTest {
             Assertions.assertFalse(url.contains("participant="));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
-            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
-            Assertions.assertTrue(url.contains(Constants.NCD));
+            Assertions.assertFalse(url.contains(Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER));
+            Assertions.assertFalse(url.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL));
         }
         Assertions.assertTrue(hypertension.contains(diagnosisClause(Constants.HYPERTENSION)));
         Assertions.assertFalse(hypertension.contains(diagnosisClause(Constants.DIABETES)));
@@ -95,7 +95,7 @@ class ActiveDiagnosisPatientSearchTest {
             Assertions.assertTrue(url.contains("&enrollment-at=le2026-10-31T23:59:59"));
             Assertions.assertTrue(url.endsWith(Constants.AND + Constants.TOTAL_COUNT_PARAM));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
-            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
+            Assertions.assertFalse(url.contains(Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER));
             Assertions.assertTrue(url.contains("active-diagnosis"));
             Assertions.assertFalse(url.contains("_has:Condition:subject:date"));
             Assertions.assertFalse(url.contains("participant="));
@@ -114,6 +114,21 @@ class ActiveDiagnosisPatientSearchTest {
         Assertions.assertFalse(ActiveDiagnosisPatientSearch
                 .diagnosisPatientCountUrl(villages, Constants.BOTH_LOWERCASE, null, "2026-10-31T23:59:59")
                 .contains("enrollment-at"));
+    }
+
+    @Test
+    void diagnosisCountUrlWithoutADateRangeOmitsTheEncounterGate() {
+        List<Long> villages = List.of(11L);
+
+        for (String condition : List.of(Constants.HYPERTENSION_LOWERCASE, Constants.DIABETES_LOWERCASE,
+                Constants.BOTH_LOWERCASE)) {
+            String url = ActiveDiagnosisPatientSearch.diagnosisPatientCountUrl(villages, condition, null, null);
+
+            Assertions.assertFalse(url.contains(Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER));
+            Assertions.assertFalse(url.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL));
+            Assertions.assertTrue(url.contains("active-diagnosis"));
+            Assertions.assertTrue(url.endsWith(Constants.AND + Constants.TOTAL_COUNT_PARAM));
+        }
     }
 
     @Test

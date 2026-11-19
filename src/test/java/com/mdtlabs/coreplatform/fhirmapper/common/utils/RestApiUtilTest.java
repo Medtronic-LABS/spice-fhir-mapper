@@ -27,6 +27,7 @@ import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -208,6 +209,44 @@ public class RestApiUtilTest {
             assertNotNull(response);
             org.mockito.Mockito.verify(restTemplate).exchange(
                     org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/Observation?_count=1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
+    }
+
+    @Test
+    void getRelatedPerson_scopesRequestUriToCurrentUsersDistrict() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("52");
+        UserContextHolder.setUserDto(userDto);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNull(restApiUtil.getRelatedPerson("RelatedPerson?identifier=x|1"));
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/52/RelatedPerson?identifier=x|1"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+        }
+    }
+
+    @Test
+    void getSiteDetails_scopesRequestUriToCurrentUsersDistrict() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO userDto = new UserContextDTO();
+        userDto.setDistrictCode("52");
+        UserContextHolder.setUserDto(userDto);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            restApiUtil.getSiteDetails("Patient/1");
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.startsWith("http://fhirserver:8091/fhir/52/"),
                     any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
         }
     }

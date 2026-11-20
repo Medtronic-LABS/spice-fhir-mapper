@@ -1301,8 +1301,7 @@ class ScreeningServiceTest {
             Assertions.assertTrue(url.contains(Constants.PATIENT_ENROLLMENT_AT + "le2026-01-31T23:59:59+00:00"));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
-            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
-            Assertions.assertTrue(url.contains(Constants.NCD));
+            Assertions.assertFalse(url.contains(Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER));
             Assertions.assertTrue(url.contains("active-diagnosis"));
             Assertions.assertFalse(url.contains("participant="));
         });
@@ -1478,6 +1477,7 @@ class ScreeningServiceTest {
         capturedUrls().stream().filter(this::isPatientCount).forEach(url -> {
             Assertions.assertTrue(url.contains("active-diagnosis"));
             Assertions.assertFalse(url.contains("clinical-status"));
+            Assertions.assertFalse(url.contains("_has:Encounter"));
         });
     }
 
@@ -1569,8 +1569,7 @@ class ScreeningServiceTest {
             Assertions.assertFalse(url.contains("clinical-status"));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "11"));
             Assertions.assertTrue(url.contains(FhirIdentifierConstants.UNION_SYSTEM_URL + Constants.VERTICAL_BAR + "22"));
-            Assertions.assertTrue(url.contains(Constants.ENROLLMENT));
-            Assertions.assertTrue(url.contains(Constants.NCD));
+            Assertions.assertFalse(url.contains(Constants.HAS_ENCOUNTER_TYPE_IDENTIFIER));
         }
     }
 

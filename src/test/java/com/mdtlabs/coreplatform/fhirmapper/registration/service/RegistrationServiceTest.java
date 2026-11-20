@@ -633,7 +633,7 @@ public class RegistrationServiceTest {
         request.setIdentityValue(TestConstants.NATIONAL_ID);
         request.setMemberReference(TestConstants.ONE_STR);
 
-        when(restApiUtil.getBatchRequest(any())).thenReturn(new Bundle());
+        when(restApiUtil.getBatchRequestForCurrentUser(any())).thenReturn(new Bundle());
 
         PatientValidationResponseDTO response = registrationService.validatePatient(request);
         Assertions.assertNotNull(response);
@@ -683,7 +683,7 @@ public class RegistrationServiceTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(relatedPersonBundle);
 
         //then
         PatientValidationResponseDTO response = registrationService.isPatientPresentInRelatedPerson(request);
@@ -706,7 +706,7 @@ public class RegistrationServiceTest {
                 .setMethod(Bundle.HTTPVerb.PUT);
 
         //when
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(relatedPersonBundle);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(relatedPersonBundle);
         assertThrows(Validation.class, () -> registrationService.isPatientPresentInRelatedPerson(request));
     }
 

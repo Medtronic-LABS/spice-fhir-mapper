@@ -1434,16 +1434,14 @@ public class PatientServiceImpl implements PatientService {
 
         Bundle mergedBundle = new Bundle();
         if (StringUtils.isNotBlank(phoneNumber)) {
-            // Intentionally cross-district (UHIS-2180 follow-up): this phone duplicate-nudge check
-            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
-            Bundle phoneBundle = restApiUtil.getBatchRequest(
+            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+            Bundle phoneBundle = restApiUtil.getBatchRequestForCurrentUser(
                     String.format(Constants.GET_RELATED_PERSON_BY_PHONE_COUNT, phoneNumber));
             mergeRelatedPersons(phoneBundle, mergedBundle);
         }
         if (StringUtils.isNotBlank(nationalId)) {
-            // Intentionally cross-district (UHIS-2180 follow-up): this national-id duplicate-nudge check
-            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
-            Bundle nationalIdBundle = restApiUtil.getBatchRequest(String.format(
+            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+            Bundle nationalIdBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                     Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
                     FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
             mergeRelatedPersons(nationalIdBundle, mergedBundle);

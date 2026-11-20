@@ -758,9 +758,8 @@ public class RestApiUtil {
      * Get Site related Organization details of a Patient.
      * </p>
      * <p>
-     * Intentionally cross-district (UHIS-2180 follow-up): its only caller resolves a member found by
-     * a national-id/name/phone identity lookup that is itself cross-district, so the patient fetched
-     * here has to be searched across partitions too.
+     * Scoped to the calling user's district (UHIS-3529): its only caller resolves a member found by
+     * a national-id/name/phone identity lookup that is itself limited to the caller's district.
      * </p>
      *
      * @param memberId {@link String} - Patient Member ID
@@ -771,7 +770,7 @@ public class RestApiUtil {
         if (Objects.nonNull(memberId)) {
             String url = String.format(Constants.GET_PATIENT_BY_PATIENT_REFERENCE, memberId)
                     .concat(Constants.INCLUDE_PATIENT_ORGANIZATION).concat(Constants.PATIENT_ACTIVE_STATUS);
-            Bundle bundle = getBatchRequest(url);
+            Bundle bundle = getBatchRequestForCurrentUser(url);
             Patient patient = null;
             Organization organization = null;
             if (!bundle.getEntry().isEmpty()) {
@@ -795,9 +794,8 @@ public class RestApiUtil {
      * Get Related person details based on the given URL.
      * </p>
      * <p>
-     * Searches every district partition (UHIS-2180 follow-up): used for identity lookups that must
-     * see a member registered in any district. For a per-user lookup use
-     * {@link #getBatchRequestForCurrentUser(String)} instead.
+     * Scoped to the calling user's district (UHIS-3529): used for the identity duplicate lookup, which
+     * must not search across district partitions.
      * </p>
      *
      * @param url - A {@link String} variable with FHIR url.
@@ -805,7 +803,7 @@ public class RestApiUtil {
      */
     public RelatedPerson getRelatedPerson(String url) {
         RelatedPerson relatedPersonbyId = null;
-        Bundle bundle = getBatchRequest(url);
+        Bundle bundle = getBatchRequestForCurrentUser(url);
         if (Objects.nonNull(bundle.getEntry()) && !bundle.getEntry().isEmpty()) {
             relatedPersonbyId = (RelatedPerson) bundle.getEntry().getFirst().getResource();
         }

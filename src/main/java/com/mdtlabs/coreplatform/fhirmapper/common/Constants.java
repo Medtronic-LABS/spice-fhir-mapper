@@ -1053,7 +1053,14 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String GET_PATIENT_BY_ID = "Patient?identifier=%s|%s";
     public static final String GET_PATIENTS_BY_IDENTIFIERS = "Patient?_count=" + FHIR_SEARCH_PAGE_SIZE + PATIENT_IDENTIFIER;
     public static final String GET_PATIENT_BY_IDENTIFIER_COUNT_ONE = "Patient?identifier=%s|%s&_count=1";
-    public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search=%s&active=true&_count=50";
+    /**
+     * {@code :exact} is required for performance (UHIS-3516), not just semantics: a plain string search is a
+     * {@code LIKE 'value%'} prefix match, and HAPI's prefix hash covers only the first character - every phone
+     * starts with "0", and the non-C DB collation can't range-scan the LIKE - so it reads every phone row in
+     * every partition (this query runs on {@code _ALL}) and hits the statement timeout under load.
+     * {@code :exact} is an equality lookup on the {@code hash_exact} index instead.
+     */
+    public static final String GET_RELATED_PERSON_BY_PHONE_COUNT = "RelatedPerson?phone-search:exact=%s&active=true&_count=50";
     public static final String GET_RELATED_PERSON_BY_IDENTIFIER_COUNT = "RelatedPerson?identifier=%s|%s&active=true&_count=50";
     /**
      * {@code _id} is appended as a secondary sort key purely to make {@code _getpagesoffset} paging

@@ -8494,9 +8494,10 @@ public class PatientServiceImpl implements PatientService {
      * <p>
      * Eligibility for SCREENED / REFERRED / tele-support is decided after FHIR fetch. RelatedPersons
      * are scanned in pages, filtered, then {@code skip}/{@code limit} are applied on the eligible
-     * set. The scan runs to the end of the result (bounded by the safety cap) so {@code totalCount}
-     * is the whole list, not the first page. A date sort is applied to that full set before the
-     * page is sliced.
+     * set. The scan stops once {@code skip + limit + 1} eligible members are found, so
+     * {@code totalCount} is a lookahead, not the full list size: {@code skip + rows returned}, plus
+     * one when another page exists. Mobile pages while loaded &lt; totalCount, so this keeps paging
+     * working without the cost of counting everything. A date sort orders only the rows scanned.
      * </p>
      */
     @Override
@@ -8530,7 +8531,9 @@ public class PatientServiceImpl implements PatientService {
             FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
             logFollowUpQueryMetrics(patientRequestDTO, limit, skip, metrics, eligibleByMemberId.size(),
                     followUpList.size(), System.currentTimeMillis() - totalStartMs);
-            return new ResponseListDTO<>(followUpList, (long) allEligible.size());
+            boolean hasMore = allEligible.size() > skip + limit;
+            long totalCount = (long) skip + followUpList.size() + (hasMore ? Constants.ONE : Constants.ZERO);
+            return new ResponseListDTO<>(followUpList, totalCount);
         } finally {
             FOLLOW_UP_QUERY_METRICS.remove();
         }
@@ -8781,7 +8784,11 @@ public class PatientServiceImpl implements PatientService {
 
     private boolean shouldContinueFollowUpScan(PatientRequestDTO patientRequestDTO,
             Map<String, FollowUpListDTO> eligibleByMemberId, int neededEligible, int page, long scanStartMs) {
-        // Stopping at skip + limit made totalCount equal the first page. The page is sliced later.
+        // One row past skip + limit is enough: it tells the caller another page exists. No exact
+        // total is computed, so the scan never walks the whole list.
+        if (eligibleByMemberId.size() > neededEligible) {
+            return false;
+        }
         if (page >= Constants.FOLLOW_UP_BACKFILL_MAX_PAGES) {
             Logger.logError(StringUtil.concatString(
                     "[getFollowUpListByUnionIds] Backfill scan hit the safety cap of ",

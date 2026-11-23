@@ -651,6 +651,13 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String AND = "&";
     public static final String LOCATION = "location";
     public static final String AUTHORIZATION = "Authorization";
+
+    /**
+     * Upazila (chiefdom) id a TeleCounsellor request is scoped to, set by spice-service from the
+     * request payload. Resolved by {@code TelecounselorUpazilaScopeFilter} to the Upazila's district
+     * FHIR partition, so the request does not search {@code _ALL}.
+     */
+    public static final String HEADER_UPAZILA_ID = "X-Upazila-Id";
     public static final String TODAY = "today";
     public static final String YESTERDAY = "yesterday";
     public static final String THIS_WEEK = "week";

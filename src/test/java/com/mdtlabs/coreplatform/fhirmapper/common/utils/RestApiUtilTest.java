@@ -153,6 +153,35 @@ public class RestApiUtilTest {
         org.junit.jupiter.api.Assertions.assertEquals("http://fhirserver:8091/fhir/52/", restApiUtil.getReadBaseUrl("52"));
     }
 
+    /**
+     * TeleCounsellor follow-up list: once {@code DistrictPartitionResolver.scopeTelecounselorToUpazila}
+     * has set the Upazila's district on the user context, every current-user read (single page and
+     * paged) targets that one partition, never {@code _ALL}.
+     */
+    @Test
+    void currentUserReads_withScopedDistrict_targetOnlyThatPartition() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        UserContextDTO user = new UserContextDTO();
+        user.setDistrictCode("52");
+        UserContextHolder.setUserDto(user);
+        List<String> requestedUrls = new java.util.ArrayList<>();
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenAnswer(invocation -> {
+                    requestedUrls.add(invocation.getArgument(0));
+                    return new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+                });
+
+        restApiUtil.getBatchRequestForCurrentUser("RelatedPerson?_count=10");
+        restApiUtil.getAllPagesForCurrentUser("Encounter?_count=10");
+
+        org.junit.jupiter.api.Assertions.assertEquals(2, requestedUrls.size());
+        for (String url : requestedUrls) {
+            org.junit.jupiter.api.Assertions.assertTrue(url.startsWith("http://fhirserver:8091/fhir/52/"), url);
+            org.junit.jupiter.api.Assertions.assertFalse(url.contains("_ALL"), url);
+        }
+    }
+
     @Test
     void constructRequestEntity() {
         TestDataProvider.init();

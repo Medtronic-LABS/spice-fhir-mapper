@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -10,7 +11,13 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.RoleDTO;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.ChiefdomDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
@@ -30,6 +37,14 @@ public class DistrictPartitionResolver {
     private static final String CACHE_KEY_PREFIX = "district-partition:";
     private static final String USER_DISTRICT_CACHE_KEY_PREFIX = "user-district:";
     private static final String DISTRICT_ID_CACHE_KEY_PREFIX = "district-id-code:";
+    private static final String UPAZILA_DISTRICT_CACHE_KEY_PREFIX = "upazila-district:";
+
+    /** Message codes (error_messages.properties) for an Upazila that cannot be routed to a partition. */
+    public static final int UPAZILA_NOT_FOUND_CODE = 20502;
+    public static final int UPAZILA_PARTITION_UNRESOLVED_CODE = 20503;
+    public static final int UPAZILA_REQUIRED_CODE = 20501;
+    public static final int UPAZILA_NOT_ASSIGNED_CODE = 20504;
+    public static final int SINGLE_UPAZILA_REQUIRED_CODE = 20505;
     private static final long CACHE_TTL_HOURS = 1L;
 
     private final HealthFacilityDistrictRepository healthFacilityDistrictRepository;
@@ -37,6 +52,8 @@ public class DistrictPartitionResolver {
     private final UserDistrictRepository userDistrictRepository;
 
     private final DistrictCodeRepository districtCodeRepository;
+
+    private final ChiefdomDistrictRepository chiefdomDistrictRepository;
 
     private final RedisTemplate<String, String> districtPartitionRedisTemplate;
 
@@ -118,6 +135,106 @@ public class DistrictPartitionResolver {
         districtPartitionRedisTemplate.opsForValue().set(cacheKey, Objects.nonNull(resolved) ? resolved : "");
         districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
         return resolved;
+    }
+
+    /**
+     * Resolves an Upazila (chiefdom) id to its district and that district's FHIR partition code, for
+     * TeleCounsellor requests scoped to a single Upazila. The Upazila -&gt; district id step is cached for an
+     * hour like the other lookups here; the district id -&gt; code step reuses
+     * {@link #resolveDistrictCodeByDistrictId(Long)} and its cache.
+     * <p>
+     * Unlike the other lookups this never returns a "fall back to {@code _ALL}" result: an Upazila that
+     * cannot be routed to exactly one partition is rejected, since a cross-partition search is precisely
+     * what this scoping exists to avoid.
+     * </p>
+     *
+     * @param upazilaId chiefdom table id
+     * @return the Upazila's district id and partition code
+     * @throws BadRequestException if the Upazila is unknown, has no district, or the district has no code
+     */
+    public UpazilaDistrict resolveDistrictByUpazilaId(Long upazilaId) {
+        if (Objects.isNull(upazilaId)) {
+            throw new BadRequestException(UPAZILA_NOT_FOUND_CODE, String.valueOf(upazilaId));
+        }
+        Long districtId = resolveDistrictIdByUpazilaId(upazilaId);
+        if (Objects.isNull(districtId)) {
+            throw new BadRequestException(UPAZILA_PARTITION_UNRESOLVED_CODE, String.valueOf(upazilaId));
+        }
+        String districtCode = resolveDistrictCodeByDistrictId(districtId);
+        if (StringUtils.isBlank(districtCode)) {
+            throw new BadRequestException(UPAZILA_PARTITION_UNRESOLVED_CODE, String.valueOf(upazilaId));
+        }
+        return new UpazilaDistrict(districtId, districtCode);
+    }
+
+    /**
+     * @return the Upazila's district id, or {@code null} if the Upazila is unknown or has no district
+     * (negative results are cached too, as the empty string).
+     */
+    private Long resolveDistrictIdByUpazilaId(Long upazilaId) {
+        String cacheKey = UPAZILA_DISTRICT_CACHE_KEY_PREFIX + upazilaId;
+        String cached = districtPartitionRedisTemplate.opsForValue().get(cacheKey);
+        if (Objects.nonNull(cached)) {
+            return StringUtils.isBlank(cached) ? null : Long.valueOf(cached);
+        }
+        Long resolved = chiefdomDistrictRepository.findDistrictIdByUpazilaId(upazilaId).orElse(null);
+        districtPartitionRedisTemplate.opsForValue().set(cacheKey, Objects.nonNull(resolved) ? String.valueOf(resolved) : "");
+        districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
+        return resolved;
+    }
+
+    /**
+     * <p>
+     * Scopes the current TeleCounsellor request to the district partition of the single Upazila the
+     * client sent, instead of the cross-partition {@code _ALL} search TeleCounsellors otherwise get
+     * (they log in with no ambient district, UHIS-1969). Sets {@link UserContextDTO#getDistrictCode()}
+     * for this request only, so every {@code RestApiUtil.*ForCurrentUser} read that follows targets
+     * {@code /{districtCode}/}. {@link UserContextDTO} is deserialized fresh per request, so this cannot
+     * leak into other requests.
+     * </p>
+     * <p>
+     * No-op for every other role. There is deliberately no fallback to {@code _ALL} for TeleCounsellors.
+     * </p>
+     *
+     * @param upazilaIds Upazila (chiefdom) ids from the request payload
+     * @throws BadRequestException if a TeleCounsellor sent no Upazila, more than one, or one that cannot
+     *                             be resolved to a district partition
+     * @throws ForbiddenException  if the Upazila's district is not assigned to the TeleCounsellor
+     */
+    public void scopeTelecounselorToUpazila(List<Long> upazilaIds) {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        if (!isTelecounselor(userDto)) {
+            return;
+        }
+        List<Long> ids = Objects.isNull(upazilaIds) ? List.of()
+                : upazilaIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            throw new BadRequestException(UPAZILA_REQUIRED_CODE);
+        }
+        if (ids.size() > 1) {
+            throw new BadRequestException(SINGLE_UPAZILA_REQUIRED_CODE);
+        }
+        Long upazilaId = ids.getFirst();
+        UpazilaDistrict district = resolveDistrictByUpazilaId(upazilaId);
+        if (Objects.isNull(userDto.getId())
+                || !userDistrictRepository.isDistrictAssignedToUser(userDto.getId(), district.districtId())) {
+            throw new ForbiddenException(UPAZILA_NOT_ASSIGNED_CODE, String.valueOf(upazilaId));
+        }
+        userDto.setDistrictCode(district.districtCode());
+    }
+
+    private boolean isTelecounselor(UserContextDTO userDto) {
+        return Objects.nonNull(userDto) && userDto.getRoles().stream()
+                .filter(Objects::nonNull)
+                .map(RoleDTO::getName)
+                .filter(Objects::nonNull)
+                .anyMatch(Constants.TELECOUNSELOR_ROLES::contains);
+    }
+
+    /**
+     * An Upazila's district: its id (for assignment checks) and its code (the HAPI FHIR partition name).
+     */
+    public record UpazilaDistrict(Long districtId, String districtCode) {
     }
 
     private String resolveDistrictCodeForUserUncached(Long userId) {

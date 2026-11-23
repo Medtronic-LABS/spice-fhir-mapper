@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.DistrictPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -57,9 +58,13 @@ public class PatientController {
 
     private final FhirMapper fhirMapper;
 
-    public PatientController(PatientService patientService, FhirMapper fhirMapper) {
+    private final DistrictPartitionResolver districtPartitionResolver;
+
+    public PatientController(PatientService patientService, FhirMapper fhirMapper,
+            DistrictPartitionResolver districtPartitionResolver) {
         this.patientService = patientService;
         this.fhirMapper = fhirMapper;
+        this.districtPartitionResolver = districtPartitionResolver;
     }
 
     /**
@@ -123,12 +128,19 @@ public class PatientController {
     /**
      * Retrieves RelatedPerson resources for the given union ids.
      *
+     * <p>
+     * TeleCounsellor requests are scoped to the district partition of the single Upazila in
+     * {@code patientFilter.upazilaIds}, instead of a cross-partition ({@code _ALL}) search.
+     * </p>
+     *
      * @param patientRequestDTO request containing unionId list, skip, and limit
      * @return paginated household members mapped from RelatedPerson
      */
     @PostMapping("/followup-list")
     public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(
             @RequestBody PatientRequestDTO patientRequestDTO) {
+        districtPartitionResolver.scopeTelecounselorToUpazila(Objects.isNull(patientRequestDTO.getPatientFilter())
+                ? null : patientRequestDTO.getPatientFilter().getUpazilaIds());
         return patientService.getFollowUpListByUnionIds(patientRequestDTO);
     }
 

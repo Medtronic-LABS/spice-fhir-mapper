@@ -16,6 +16,9 @@ import org.springframework.data.redis.core.ValueOperations;
 
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ServicesException;
+import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
+import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.ChiefdomDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
@@ -43,6 +46,9 @@ class DistrictPartitionResolverTest {
 
     @Mock
     private DistrictCodeRepository districtCodeRepository;
+
+    @Mock
+    private ChiefdomDistrictRepository chiefdomDistrictRepository;
 
     @Mock
     private RedisTemplate<String, String> districtPartitionRedisTemplate;
@@ -188,5 +194,201 @@ class DistrictPartitionResolverTest {
         Assertions.assertEquals(DISTRICT_CODE, districtPartitionResolver.resolveDistrictCodeByDistrictId(7L));
         verify(valueOperations).set("district-id-code:7", DISTRICT_CODE);
         Assertions.assertNull(districtPartitionResolver.resolveDistrictCodeByDistrictId(null));
+    }
+
+    // ---- Upazila -> district partition (TeleCounsellor scoping) ----
+
+    /** Backs the mocked Redis value ops with a map, so cache writes are visible to later reads. */
+    private java.util.Map<String, String> useInMemoryCache() {
+        java.util.Map<String, String> cache = new java.util.HashMap<>();
+        when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(any())).thenAnswer(invocation -> cache.get(invocation.<String>getArgument(0)));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            cache.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(valueOperations).set(any(), any());
+        return cache;
+    }
+
+    @Test
+    void upazila_resolvesToItsDistrictIdAndPartitionCode() {
+        useInMemoryCache();
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(123L)).thenReturn(Optional.of(45L));
+        when(districtCodeRepository.findCodeById(45L)).thenReturn(Optional.of(DISTRICT_CODE));
+
+        DistrictPartitionResolver.UpazilaDistrict result = districtPartitionResolver.resolveDistrictByUpazilaId(123L);
+
+        Assertions.assertEquals(45L, result.districtId());
+        Assertions.assertEquals(DISTRICT_CODE, result.districtCode());
+    }
+
+    @Test
+    void upazilasInDifferentDistricts_resolveToTheirOwnPartitions() {
+        useInMemoryCache();
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(123L)).thenReturn(Optional.of(45L));
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(456L)).thenReturn(Optional.of(46L));
+        when(districtCodeRepository.findCodeById(45L)).thenReturn(Optional.of("52"));
+        when(districtCodeRepository.findCodeById(46L)).thenReturn(Optional.of("27"));
+
+        Assertions.assertEquals("52", districtPartitionResolver.resolveDistrictByUpazilaId(123L).districtCode());
+        Assertions.assertEquals("27", districtPartitionResolver.resolveDistrictByUpazilaId(456L).districtCode());
+    }
+
+    @Test
+    void upazila_secondLookupIsServedFromCache() {
+        java.util.Map<String, String> cache = useInMemoryCache();
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(123L)).thenReturn(Optional.of(45L));
+        when(districtCodeRepository.findCodeById(45L)).thenReturn(Optional.of(DISTRICT_CODE));
+
+        districtPartitionResolver.resolveDistrictByUpazilaId(123L);
+        districtPartitionResolver.resolveDistrictByUpazilaId(123L);
+
+        Assertions.assertEquals("45", cache.get("upazila-district:123"));
+        verify(chiefdomDistrictRepository, org.mockito.Mockito.times(1)).findDistrictIdByUpazilaId(123L);
+        verify(districtCodeRepository, org.mockito.Mockito.times(1)).findCodeById(45L);
+    }
+
+    @Test
+    void unknownUpazila_isRejectedAndNegativeResultCached() {
+        java.util.Map<String, String> cache = useInMemoryCache();
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(999L)).thenReturn(Optional.empty());
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.resolveDistrictByUpazilaId(999L));
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.resolveDistrictByUpazilaId(999L));
+        Assertions.assertEquals("", cache.get("upazila-district:999"));
+        verify(chiefdomDistrictRepository, org.mockito.Mockito.times(1)).findDistrictIdByUpazilaId(999L);
+        verify(districtCodeRepository, never()).findCodeById(any());
+    }
+
+    @Test
+    void upazilaWhoseDistrictHasNoCode_isRejected() {
+        useInMemoryCache();
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(123L)).thenReturn(Optional.of(45L));
+        when(districtCodeRepository.findCodeById(45L)).thenReturn(Optional.empty());
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.resolveDistrictByUpazilaId(123L));
+    }
+
+    @Test
+    void nullUpazila_isRejected() {
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.resolveDistrictByUpazilaId(null));
+        verify(chiefdomDistrictRepository, never()).findDistrictIdByUpazilaId(any());
+    }
+
+    // ---- scopeTelecounselorToUpazila (follow-up list) ----
+
+    private UserContextDTO loginAs(String roleName, String districtCode) {
+        UserContextDTO user = new UserContextDTO();
+        user.setId(USER_ID);
+        com.mdtlabs.coreplatform.commonservice.common.model.entity.Role role =
+                new com.mdtlabs.coreplatform.commonservice.common.model.entity.Role();
+        role.setName(roleName);
+        user.setRoles(new java.util.ArrayList<>(java.util.List.of(role)));
+        user.setDistrictCode(districtCode);
+        com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.setUserDto(user);
+        return user;
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearUserContext() {
+        com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.clear();
+    }
+
+    private void upazilaInDistrict(Long upazilaId, Long districtId, String code, boolean assigned) {
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(upazilaId)).thenReturn(Optional.of(districtId));
+        when(districtCodeRepository.findCodeById(districtId)).thenReturn(Optional.of(code));
+        when(userDistrictRepository.isDistrictAssignedToUser(USER_ID, districtId)).thenReturn(assigned);
+    }
+
+    @Test
+    void scope_telecounselorWithAssignedUpazila_setsDistrictPartition() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", true);
+
+        districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(4L));
+
+        Assertions.assertEquals("52", login.getDistrictCode());
+    }
+
+    @Test
+    void scope_differentUpazilas_resolveToTheirOwnPartitions() {
+        useInMemoryCache();
+        upazilaInDistrict(4L, 45L, "52", true);
+        upazilaInDistrict(9L, 46L, "27", true);
+
+        UserContextDTO first = loginAs(Constants.ROLE_NON_TECHNICAL_TELECOUNSELOR, null);
+        districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(4L));
+        UserContextDTO second = loginAs(Constants.ROLE_NON_TECHNICAL_TELECOUNSELOR, null);
+        districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(9L));
+
+        Assertions.assertEquals("52", first.getDistrictCode());
+        Assertions.assertEquals("27", second.getDistrictCode());
+    }
+
+    @Test
+    void scope_telecounselorWithoutUpazila_isRejected() {
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(null));
+        java.util.List<Long> noUpazilas = java.util.List.of();
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(noUpazilas));
+        Assertions.assertNull(login.getDistrictCode());
+    }
+
+    @Test
+    void scope_telecounselorWithSeveralUpazilas_isRejected() {
+        loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+
+        java.util.List<Long> severalUpazilas = java.util.List.of(4L, 9L);
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(severalUpazilas));
+        verify(chiefdomDistrictRepository, never()).findDistrictIdByUpazilaId(any());
+    }
+
+    @Test
+    void scope_unmappedUpazila_isRejected() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(999L)).thenReturn(Optional.empty());
+
+        java.util.List<Long> unmappedUpazila = java.util.List.of(999L);
+        Assertions.assertThrows(BadRequestException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(unmappedUpazila));
+        Assertions.assertNull(login.getDistrictCode());
+    }
+
+    @Test
+    void scope_districtNotAssignedToTelecounselor_isForbidden() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", false);
+
+        java.util.List<Long> unassignedUpazila = java.util.List.of(4L);
+        Assertions.assertThrows(com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(unassignedUpazila));
+        Assertions.assertNull(login.getDistrictCode());
+    }
+
+    @Test
+    void scope_otherRoles_keepTheirExistingPartitionBehaviour() {
+        UserContextDTO login = loginAs("NURSE", "27");
+
+        districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(4L, 9L));
+        districtPartitionResolver.scopeTelecounselorToUpazila(null);
+
+        Assertions.assertEquals("27", login.getDistrictCode());
+        verify(chiefdomDistrictRepository, never()).findDistrictIdByUpazilaId(any());
+    }
+
+    @Test
+    void scope_noUserContext_isNoOp() {
+        Assertions.assertDoesNotThrow(() -> districtPartitionResolver.scopeTelecounselorToUpazila(null));
     }
 }

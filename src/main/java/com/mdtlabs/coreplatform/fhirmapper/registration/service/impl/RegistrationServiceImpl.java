@@ -567,9 +567,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     @Override
     public PatientValidationResponseDTO isPatientPresentInRelatedPerson(BioDataDTO request) {
         String url =String.format(GET_MEMBER_BY_IDENTITY_TYPE_AND_VALUE, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getIdentityValue());
-        // Intentionally cross-district (UHIS-2180 follow-up): this national-id duplicate check
-        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
-        Bundle bundle = restApiUtil.getBatchRequest(url);
+        // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (!bundle.getEntry().isEmpty()) {
             RelatedPerson relatedPerson = (RelatedPerson) bundle.getEntry().getFirst().getResource();
             if(relatedPerson.getIdentifier().stream().anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED))) {
@@ -587,9 +586,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             throw new DataNotAcceptableException(20100);
         }
         PatientValidationResponseDTO patientValidationResponse = new PatientValidationResponseDTO();
-        // Intentionally cross-district (UHIS-2180 follow-up): this name/phone/country duplicate check
-        // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
-        Bundle basicDetailBundle = restApiUtil.getBatchRequest(String.format(
+        // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+        Bundle basicDetailBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
                 Constants.FHIR_RESOURCE_MEMBER + Constants.NAME_AND_TELECOM_PARAM + Constants.PATIENT_IDENTIFIER
                         + Constants.VERTICAL_BAR + Constants.STRING_FORMAT_SPECIFIER, request.getFirstName(),
                 request.getLastName(), request.getPhoneNumber(), FhirIdentifierConstants.COUNTRY_ID_SYSTEM_URL,
@@ -636,9 +634,8 @@ public class RegistrationServiceImpl implements RegistrationService {
             String relatedPersonIds = relatedPersonList.keySet().stream()
                     .map(Constants.RELATED_PERSON::concat)
                     .collect(Collectors.joining(Constants.COMMA));
-            // Intentionally cross-district (UHIS-2180 follow-up): this lookup of encounters for members matched by the identity check above
-            // must see matches registered in ANY district, so this stays on the unscoped (_ALL) read.
-            Bundle encounterBundle = restApiUtil.getBatchRequest(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
+            // UHIS-3529: the matched members are from the caller's district, so their encounters are read from it too.
+            Bundle encounterBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(Constants.GET_ENCOUNTER_BY_MEMBER_ID,
                     FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, FhirConstants.SCREENING, relatedPersonIds));
             if (Objects.nonNull(encounterBundle) && !encounterBundle.getEntry().isEmpty()) {
                 String memberIdAsString = fhirUtils.getRelatedPersonIdFromEncounter(

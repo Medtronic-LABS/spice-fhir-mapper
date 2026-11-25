@@ -68,6 +68,9 @@ class PatientControllerTest {
     @Mock
     private FhirMapper fhirMapper;
 
+    @Mock
+    private com.mdtlabs.coreplatform.fhirmapper.common.utils.DistrictPartitionResolver districtPartitionResolver;
+
     @Test
     void createPatientByPatientId() {
         //given
@@ -444,4 +447,40 @@ class PatientControllerTest {
         Assertions.assertEquals("498764", response.getData().get(0).getMemberId());
     }
 
+    @Test
+    void getFollowUpListByUnionIds_scopesTelecounselorToPayloadUpazilaBeforeQuerying() {
+        PatientRequestDTO request = new PatientRequestDTO();
+        com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterRequestDTO filter =
+                new com.mdtlabs.coreplatform.fhirmapper.common.dto.PatientFilterRequestDTO();
+        filter.setUpazilaIds(List.of(4L));
+        request.setPatientFilter(filter);
+        when(patientService.getFollowUpListByUnionIds(request)).thenReturn(new ResponseListDTO<>(List.of(), 0L));
+
+        patientController.getFollowUpListByUnionIds(request);
+
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(districtPartitionResolver, patientService);
+        inOrder.verify(districtPartitionResolver).scopeTelecounselorToUpazila(List.of(4L));
+        inOrder.verify(patientService).getFollowUpListByUnionIds(request);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_withoutFilter_passesNoUpazila() {
+        PatientRequestDTO request = new PatientRequestDTO();
+        when(patientService.getFollowUpListByUnionIds(request)).thenReturn(new ResponseListDTO<>(List.of(), 0L));
+
+        patientController.getFollowUpListByUnionIds(request);
+
+        org.mockito.Mockito.verify(districtPartitionResolver).scopeTelecounselorToUpazila(null);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_scopeRejected_doesNotQueryFhir() {
+        PatientRequestDTO request = new PatientRequestDTO();
+        org.mockito.Mockito.doThrow(new com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException(20504))
+                .when(districtPartitionResolver).scopeTelecounselorToUpazila(org.mockito.ArgumentMatchers.any());
+
+        Assertions.assertThrows(com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException.class,
+                () -> patientController.getFollowUpListByUnionIds(request));
+        org.mockito.Mockito.verify(patientService, org.mockito.Mockito.never()).getFollowUpListByUnionIds(request);
+    }
 }

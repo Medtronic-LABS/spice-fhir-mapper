@@ -596,7 +596,8 @@ public interface PatientService {
      * Fetches RelatedPerson resources from FHIR for the given union ids.
      *
      * @param patientRequestDTO request containing unionId list, skip, and limit
-     * @return paginated household members mapped from RelatedPerson
+     * @return paginated household members mapped from RelatedPerson; {@code totalCount} is
+     *         {@code skip + rows returned}, plus one when another page exists (not the full total)
      */
     ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(PatientRequestDTO patientRequestDTO);
 

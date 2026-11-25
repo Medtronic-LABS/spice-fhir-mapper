@@ -48,4 +48,14 @@ public interface UserDistrictRepository extends JpaRepository<User, Long> {
     @Query("select distinct hf.district.code from HealthFacility hf where hf.id in "
             + "(select o.formDataId from User u join u.organizations o where u.id = :userId)")
     Set<String> findDistrictCodesByUserOrganizations(@Param("userId") Long userId);
+
+    /**
+     * True if {@code districtId} is one of the user's assigned districts ({@code user_district}) -
+     * the assignment TeleCounsellor roles are scoped by, used to stop a TeleCounsellor from
+     * reading another district's FHIR partition by sending an Upazila outside their assignment.
+     */
+    @Query("select case when count(ud) > 0 then true else false end from UserDistrict ud "
+            + "where ud.userId = :userId and ud.districtId = :districtId "
+            + "and ud.isActive = true and ud.isDeleted = false")
+    boolean isDistrictAssignedToUser(@Param("userId") Long userId, @Param("districtId") Long districtId);
 }

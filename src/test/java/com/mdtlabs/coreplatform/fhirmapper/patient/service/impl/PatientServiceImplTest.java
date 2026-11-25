@@ -76,6 +76,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
@@ -3786,10 +3787,23 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
+    }
+
+    @Test
+    void validateDuplicateNudge_phoneLookupUsesExactMatch() {
+        BioDataDTO bioData = new BioDataDTO();
+        bioData.setFullName("Tetrra Rao");
+        bioData.setPhoneNumber(" 01349434694 ");
+        doReturn(new Bundle()).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+
+        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+        verify(restApiUtil).getBatchRequestForCurrentUser("RelatedPerson?phone-search:exact=01349434694&active=true&_count=50");
+        // UHIS-3529: never the cross-partition (_ALL) read
+        verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 
     @Test
@@ -3804,7 +3818,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
@@ -3822,7 +3836,7 @@ class PatientServiceImplTest {
         relatedPerson.setActive(true);
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
@@ -3840,7 +3854,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }
@@ -3857,7 +3871,7 @@ class PatientServiceImplTest {
         relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("false");
         relatedPerson.setActive(true);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
         when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
@@ -3874,7 +3888,7 @@ class PatientServiceImplTest {
         relatedPerson.addTelecom().setValue("01349434694");
         relatedPerson.setActive(false);
         Bundle bundle = getBundle(relatedPerson);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }
@@ -3885,7 +3899,7 @@ class PatientServiceImplTest {
         bioData.setFullName("Tetrra Rao");
         bioData.setPhoneNumber("01349434694");
         Bundle bundle = new Bundle();
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(bundle);
+        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
         Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
     }
@@ -8507,10 +8521,10 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_sortedPagination_scansFullPopulationBeforeSlicing() {
-        // 4 eligible members split across two RelatedPerson pages of 2. With sorting requested, the
-        // scan must not stop after page 1 — otherwise skip=2/limit=2 would silently be missing the
-        // true 3rd/4th-ranked members even though skip+limit (=2) was already satisfied by page 1 alone.
+    void getFollowUpListByUnionIds_sortedPagination_sortsOnlyScannedRowsWithLookaheadCount() {
+        // 4 eligible members split across two RelatedPerson pages of 2. The scan needs skip+limit+1
+        // rows, so limit=2 reads page 2 as well; the date sort orders the rows scanned, and
+        // totalCount is a lookahead (skip + rows + 1 when more exist), not the full total.
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
         request.setLimit(2);
         request.setPatientSort(sortBy(PatientSortRequestDTO::setIsScreeningDueDate, Boolean.TRUE));
@@ -8556,7 +8570,7 @@ class PatientServiceImplTest {
                 .thenReturn(new PatientDetailsDTO());
 
         ResponseListDTO<FollowUpListDTO> firstResponse = patientService.getFollowUpListByUnionIds(request);
-        Assertions.assertEquals(4L, firstResponse.getTotalCount());
+        Assertions.assertEquals(3L, firstResponse.getTotalCount());
         assertMemberOrder(firstResponse, "member-10d", "member-20d");
 
         request.setSkip(2);
@@ -8567,9 +8581,9 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getFollowUpListByUnionIds_noSortRequested_stillCountsMembersOnLaterPages() {
-        // totalCount is the whole eligible list. limit only slices the page, so a later page
-        // is still read even when the first page already fills skip + limit.
+    void getFollowUpListByUnionIds_noSortRequested_readsNextPageOnlyForLookaheadRow() {
+        // Page 1 fills skip + limit (=2) but not the lookahead row, so page 2 is read for it.
+        // totalCount = skip + rows + 1 tells mobile another page exists.
         PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
         request.setLimit(2);
 
@@ -8616,6 +8630,59 @@ class PatientServiceImplTest {
         Assertions.assertEquals(3L, response.getTotalCount());
         Assertions.assertEquals(2, response.getData().size());
         verify(restApiUtil).getNextPage(firstPage);
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_stopsScanOnceLookaheadRowFound() {
+        // Page 1 already holds skip + limit + 1 eligible members, so the next page is never fetched.
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setLimit(2);
+
+        Bundle firstPage = new Bundle();
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-a", "A", "p-a"));
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-b", "B", "p-b"));
+        firstPage.addEntry().setResource(buildFollowUpRelatedPerson("member-c", "C", "p-c"));
+
+        Bundle serviceRequestBundle = new Bundle();
+        Map.of("member-a", 10, "member-b", 20, "member-c", 30).forEach((memberId, daysAgo) -> {
+            ServiceRequest sr = buildFollowUpServiceRequest("sr-" + memberId, memberId,
+                    "enc-" + memberId, "14", FhirConstants.SCREENED, "Screened reason");
+            sr.setAuthoredOn(daysAgo(daysAgo));
+            serviceRequestBundle.addEntry().setResource(sr);
+        });
+
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            if (url.startsWith("RelatedPerson")) {
+                return firstPage;
+            }
+            if (url.startsWith("ServiceRequest")) {
+                return serviceRequestBundle;
+            }
+            if (url.startsWith("Patient?")) {
+                Bundle patientBundle = new Bundle();
+                patientBundle.addEntry().setResource(new Patient());
+                return patientBundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+        when(patientConverter.convertToPatientDetails(any(Patient.class), any(PatientDetailsDTO.class)))
+                .thenReturn(new PatientDetailsDTO());
+
+        ResponseListDTO<FollowUpListDTO> response = patientService.getFollowUpListByUnionIds(request);
+
+        Assertions.assertEquals(2, response.getData().size());
+        Assertions.assertEquals(3L, response.getTotalCount());
+        verify(restApiUtil, never()).getNextPage(any(Bundle.class));
+
+        request.setSkip(2);
+        ResponseListDTO<FollowUpListDTO> lastPage = patientService.getFollowUpListByUnionIds(request);
+        Assertions.assertEquals(1, lastPage.getData().size());
+        Assertions.assertEquals(3L, lastPage.getTotalCount());
     }
 
     @Test

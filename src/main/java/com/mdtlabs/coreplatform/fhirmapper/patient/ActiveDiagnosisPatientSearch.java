@@ -11,8 +11,14 @@ import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 /**
  * Shared Patient-search clauses for an active Hypertension or Diabetes diagnosis.
  * Community My Patients and the nurse dashboard diagnosis counts both use this builder so the
- * identifier system, active-diagnosis SearchParameter, and enrollment/NCD encounter gate stay
- * one implementation.
+ * identifier system and active-diagnosis SearchParameter stay one implementation.
+ * <p>
+ * My Patients applies the enrollment/NCD encounter gate ({@link #appendEncounterTypeFilter(String)}).
+ * The dashboard diagnosis counts ({@link #diagnosisPatientCountUrl}) leave it out on purpose: an active
+ * diagnosis Condition is only written by registration, NCD medical review, confirm-diagnosis and
+ * patient-status flows, so it already implies an enrolled/NCD patient. The {@code _has:Encounter}
+ * reverse join is the most expensive part of the query, and prod measurements gave identical counts
+ * without it.
  */
 public final class ActiveDiagnosisPatientSearch {
 
@@ -107,7 +113,7 @@ public final class ActiveDiagnosisPatientSearch {
      * limited to patients registered inside a date range. The range filters the patient population
      * by registration completion; it never looks at when the diagnosis was recorded. When either
      * bound is null no date clause is added. An empty village set is rejected so the identifier
-     * filter cannot be omitted.
+     * filter cannot be omitted. No enrollment/NCD encounter gate is applied (see the class Javadoc).
      *
      * @param villageIds      chiefdom village ids; required and non-empty
      * @param healthCondition {@code hypertension}, {@code diabetes}, or {@code both}
@@ -127,7 +133,7 @@ public final class ActiveDiagnosisPatientSearch {
         if (diagnosed.equals(scoped)) {
             throw new IllegalArgumentException("Unsupported diagnosis count: " + healthCondition);
         }
-        String eligible = appendEncounterTypeFilter(diagnosed);
+        String eligible = diagnosed;
         if (Objects.nonNull(startDate) && Objects.nonNull(endDate)) {
             eligible = appendEnrollmentDateRange(eligible, startDate, endDate);
         }

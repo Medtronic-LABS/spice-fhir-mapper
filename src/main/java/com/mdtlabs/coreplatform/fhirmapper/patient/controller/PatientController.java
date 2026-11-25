@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.hl7.fhir.r4.model.Bundle;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.DistrictPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.FollowUpDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.ConfirmDiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -54,11 +54,18 @@ import com.mdtlabs.coreplatform.fhirmapper.patient.service.PatientService;
 @Validated
 public class PatientController {
 
-    @Autowired
-    private PatientService patientService;
+    private final PatientService patientService;
 
-    @Autowired
-    private FhirMapper fhirMapper;
+    private final FhirMapper fhirMapper;
+
+    private final DistrictPartitionResolver districtPartitionResolver;
+
+    public PatientController(PatientService patientService, FhirMapper fhirMapper,
+            DistrictPartitionResolver districtPartitionResolver) {
+        this.patientService = patientService;
+        this.fhirMapper = fhirMapper;
+        this.districtPartitionResolver = districtPartitionResolver;
+    }
 
     /**
      * Creates a new patient resource in the FHIR server.
@@ -121,12 +128,19 @@ public class PatientController {
     /**
      * Retrieves RelatedPerson resources for the given union ids.
      *
+     * <p>
+     * TeleCounsellor requests are scoped to the district partition of the single Upazila in
+     * {@code patientFilter.upazilaIds}, instead of a cross-partition ({@code _ALL}) search.
+     * </p>
+     *
      * @param patientRequestDTO request containing unionId list, skip, and limit
      * @return paginated household members mapped from RelatedPerson
      */
     @PostMapping("/followup-list")
     public ResponseListDTO<FollowUpListDTO> getFollowUpListByUnionIds(
             @RequestBody PatientRequestDTO patientRequestDTO) {
+        districtPartitionResolver.scopeTelecounselorToUpazila(Objects.isNull(patientRequestDTO.getPatientFilter())
+                ? null : patientRequestDTO.getPatientFilter().getUpazilaIds());
         return patientService.getFollowUpListByUnionIds(patientRequestDTO);
     }
 

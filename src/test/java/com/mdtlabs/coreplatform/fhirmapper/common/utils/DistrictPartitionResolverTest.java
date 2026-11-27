@@ -331,25 +331,72 @@ class DistrictPartitionResolverTest {
     }
 
     @Test
-    void scope_telecounselorWithoutUpazila_isRejected() {
+    void scope_telecounselorWithoutUpazila_fallsBackToCrossPartitionSearch() {
         UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
 
-        Assertions.assertThrows(BadRequestException.class,
-                () -> districtPartitionResolver.scopeTelecounselorToUpazila(null));
-        java.util.List<Long> noUpazilas = java.util.List.of();
-        Assertions.assertThrows(BadRequestException.class,
-                () -> districtPartitionResolver.scopeTelecounselorToUpazila(noUpazilas));
+        Assertions.assertDoesNotThrow(() -> districtPartitionResolver.scopeTelecounselorToUpazila(null));
+        Assertions.assertDoesNotThrow(() -> districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of()));
+        java.util.List<Long> onlyNulls = new java.util.ArrayList<>();
+        onlyNulls.add(null);
+        Assertions.assertDoesNotThrow(() -> districtPartitionResolver.scopeTelecounselorToUpazila(onlyNulls));
+
+        Assertions.assertNull(login.getDistrictCode());
+        verify(chiefdomDistrictRepository, never()).findDistrictIdByUpazilaId(any());
+    }
+
+    @Test
+    void scope_severalUpazilasSameDistrict_scopesToThatDistrict() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", true);
+        upazilaInDistrict(5L, 45L, "52", true);
+
+        districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(4L, 5L));
+
+        Assertions.assertEquals("52", login.getDistrictCode());
+        // assignment is checked once per distinct district, not once per Upazila
+        verify(userDistrictRepository, org.mockito.Mockito.times(1)).isDistrictAssignedToUser(USER_ID, 45L);
+    }
+
+    @Test
+    void scope_severalUpazilasDifferentDistricts_fallsBackToAllPartitions() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", true);
+        upazilaInDistrict(9L, 46L, "27", true);
+
+        Assertions.assertDoesNotThrow(
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(java.util.List.of(4L, 9L)));
+
+        Assertions.assertNull(login.getDistrictCode());
+        verify(userDistrictRepository).isDistrictAssignedToUser(USER_ID, 45L);
+        verify(userDistrictRepository).isDistrictAssignedToUser(USER_ID, 46L);
+    }
+
+    @Test
+    void scope_severalUpazilas_oneNotAssigned_isForbidden() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", true);
+        upazilaInDistrict(9L, 46L, "27", false);
+
+        java.util.List<Long> upazilas = java.util.List.of(4L, 9L);
+        Assertions.assertThrows(com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException.class,
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(upazilas));
         Assertions.assertNull(login.getDistrictCode());
     }
 
     @Test
-    void scope_telecounselorWithSeveralUpazilas_isRejected() {
-        loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+    void scope_severalUpazilas_oneUnknown_isRejected() {
+        useInMemoryCache();
+        UserContextDTO login = loginAs(Constants.ROLE_TECHNICAL_TELECOUNSELOR, null);
+        upazilaInDistrict(4L, 45L, "52", true);
+        when(chiefdomDistrictRepository.findDistrictIdByUpazilaId(999L)).thenReturn(Optional.empty());
 
-        java.util.List<Long> severalUpazilas = java.util.List.of(4L, 9L);
+        java.util.List<Long> upazilas = java.util.List.of(4L, 999L);
         Assertions.assertThrows(BadRequestException.class,
-                () -> districtPartitionResolver.scopeTelecounselorToUpazila(severalUpazilas));
-        verify(chiefdomDistrictRepository, never()).findDistrictIdByUpazilaId(any());
+                () -> districtPartitionResolver.scopeTelecounselorToUpazila(upazilas));
+        Assertions.assertNull(login.getDistrictCode());
     }
 
     @Test

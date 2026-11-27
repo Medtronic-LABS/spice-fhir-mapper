@@ -1,6 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -42,9 +45,7 @@ public class DistrictPartitionResolver {
     /** Message codes (error_messages.properties) for an Upazila that cannot be routed to a partition. */
     public static final int UPAZILA_NOT_FOUND_CODE = 20502;
     public static final int UPAZILA_PARTITION_UNRESOLVED_CODE = 20503;
-    public static final int UPAZILA_REQUIRED_CODE = 20501;
     public static final int UPAZILA_NOT_ASSIGNED_CODE = 20504;
-    public static final int SINGLE_UPAZILA_REQUIRED_CODE = 20505;
     private static final long CACHE_TTL_HOURS = 1L;
 
     private final HealthFacilityDistrictRepository healthFacilityDistrictRepository;
@@ -185,21 +186,26 @@ public class DistrictPartitionResolver {
 
     /**
      * <p>
-     * Scopes the current TeleCounsellor request to the district partition of the single Upazila the
-     * client sent, instead of the cross-partition {@code _ALL} search TeleCounsellors otherwise get
-     * (they log in with no ambient district, UHIS-1969). Sets {@link UserContextDTO#getDistrictCode()}
-     * for this request only, so every {@code RestApiUtil.*ForCurrentUser} read that follows targets
-     * {@code /{districtCode}/}. {@link UserContextDTO} is deserialized fresh per request, so this cannot
-     * leak into other requests.
+     * Scopes the current TeleCounsellor request to the district partition of the Upazilas the client
+     * sent, instead of the cross-partition {@code _ALL} search TeleCounsellors otherwise get (they log in
+     * with no ambient district, UHIS-1969). Sets {@link UserContextDTO#getDistrictCode()} for this request
+     * only, so every {@code RestApiUtil.*ForCurrentUser} read that follows targets {@code /{districtCode}/}.
+     * {@link UserContextDTO} is deserialized fresh per request, so this cannot leak into other requests.
      * </p>
-     * <p>
-     * No-op for every other role. There is deliberately no fallback to {@code _ALL} for TeleCounsellors.
-     * </p>
+     * <ul>
+     *   <li>Non-TeleCounsellor roles: no-op.</li>
+     *   <li>No Upazila (older clients): no-op, the request keeps the legacy cross-partition {@code _ALL}
+     *       search.</li>
+     *   <li>One or more Upazilas: every Upazila must resolve to a district assigned to the user. If they
+     *       all fall in one district the request is scoped to that partition; if they span several
+     *       districts it keeps {@code _ALL} (HAPI's URL tenant accepts a single partition name only, and
+     *       {@code districtCode} doubles as the write partition, so it must never hold a list).</li>
+     * </ul>
      *
-     * @param upazilaIds Upazila (chiefdom) ids from the request payload
-     * @throws BadRequestException if a TeleCounsellor sent no Upazila, more than one, or one that cannot
-     *                             be resolved to a district partition
-     * @throws ForbiddenException  if the Upazila's district is not assigned to the TeleCounsellor
+     * @param upazilaIds Upazila (chiefdom) ids from the request payload; may be null or empty
+     * @throws BadRequestException if a TeleCounsellor sent an Upazila that cannot be resolved to a
+     *                             district partition
+     * @throws ForbiddenException  if an Upazila's district is not assigned to the TeleCounsellor
      */
     public void scopeTelecounselorToUpazila(List<Long> upazilaIds) {
         UserContextDTO userDto = UserContextHolder.getUserDto();
@@ -209,18 +215,25 @@ public class DistrictPartitionResolver {
         List<Long> ids = Objects.isNull(upazilaIds) ? List.of()
                 : upazilaIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) {
-            throw new BadRequestException(UPAZILA_REQUIRED_CODE);
+            // Backward compatibility: no Upazila (older clients) keeps the legacy cross-partition (_ALL) search.
+            return;
         }
-        if (ids.size() > 1) {
-            throw new BadRequestException(SINGLE_UPAZILA_REQUIRED_CODE);
+        Map<Long, String> districtCodeById = new LinkedHashMap<>();
+        for (Long upazilaId : ids) {
+            UpazilaDistrict district = resolveDistrictByUpazilaId(upazilaId);
+            if (!districtCodeById.containsKey(district.districtId())) {
+                if (Objects.isNull(userDto.getId())
+                        || !userDistrictRepository.isDistrictAssignedToUser(userDto.getId(), district.districtId())) {
+                    throw new ForbiddenException(UPAZILA_NOT_ASSIGNED_CODE, String.valueOf(upazilaId));
+                }
+                districtCodeById.put(district.districtId(), district.districtCode());
+            }
         }
-        Long upazilaId = ids.getFirst();
-        UpazilaDistrict district = resolveDistrictByUpazilaId(upazilaId);
-        if (Objects.isNull(userDto.getId())
-                || !userDistrictRepository.isDistrictAssignedToUser(userDto.getId(), district.districtId())) {
-            throw new ForbiddenException(UPAZILA_NOT_ASSIGNED_CODE, String.valueOf(upazilaId));
+        Set<String> districtCodes = new HashSet<>(districtCodeById.values());
+        if (districtCodes.size() == 1) {
+            userDto.setDistrictCode(districtCodes.iterator().next());
         }
-        userDto.setDistrictCode(district.districtCode());
+        // Several districts: leave districtCode null -> cross-partition (_ALL) search, as before UHIS-3533.
     }
 
     private boolean isTelecounselor(UserContextDTO userDto) {

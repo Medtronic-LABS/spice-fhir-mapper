@@ -129,8 +129,9 @@ public class PatientController {
      * Retrieves RelatedPerson resources for the given union ids.
      *
      * <p>
-     * TeleCounsellor requests are scoped to the district partition of the single Upazila in
-     * {@code patientFilter.upazilaIds}, instead of a cross-partition ({@code _ALL}) search.
+     * TeleCounsellor requests are scoped to the district partition of the Upazilas in
+     * {@code patientFilter.upazilaIds} when they all fall in one district; no Upazila or Upazilas spanning
+     * several districts keep the cross-partition ({@code _ALL}) search.
      * </p>
      *
      * @param patientRequestDTO request containing unionId list, skip, and limit

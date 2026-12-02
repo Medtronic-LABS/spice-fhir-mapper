@@ -169,13 +169,13 @@ class ScreeningServiceImplTest {
     }
 
     /**
-     * Each in-range PNC mother visit is counted once. Exactly 72 hours is within. A later second,
-     * a missing or cancelled delivery, a delivery after the visit, and another episode's closer
-     * delivery do not pull a visit into the within count. Visits outside the range, for another
-     * practitioner, or of neonate type stay out of both counts.
+     * Each in-range PNC mother visit is counted once. Delivery day + 3 is within, whatever the time
+     * of day; the fourth day after, a missing or cancelled delivery, a delivery after the visit,
+     * and another episode's closer delivery do not pull a visit into the within count. Visits
+     * outside the range, for another practitioner, or of neonate type stay out of both counts.
      */
     @Test
-    void pncVisitsSplitAtSeventyTwoHoursFromDelivery() {
+    void pncVisitsSplitAtThreeCalendarDaysFromDelivery() {
         Date delivery = utc("2026-08-01T00:00:00Z");
         Date withinVisit = utc("2026-08-02T00:00:00Z");
         Date exactVisit = utc("2026-08-04T00:00:00Z");
@@ -188,29 +188,42 @@ class ScreeningServiceImplTest {
         Observation cancelledDelivery = deliveryDate("out-cancelled", utc("2026-08-01T00:00:00Z"));
         cancelledDelivery.setStatus(Observation.ObservationStatus.CANCELLED);
 
+        // Local days are +06:00; the shared delivery is 01-Aug 06:00 local.
         stub(bundleOf(
+                // WITHIN: delivery day + 1
                 pncVisit("pnc-before", "m-before", "ep-before", withinVisit),
                 pregnancyOutcome("out-before", "m-before", "ep-before", julyOutcome),
+                // WITHIN: exactly 72 h, delivery day + 3
                 pncVisit("pnc-exact", "m-exact", "ep-exact", exactVisit),
                 pregnancyOutcome("out-exact", "m-exact", "ep-exact", julyOutcome),
+                // WITHIN: 72 h + 1 s, still delivery day + 3
                 pncVisit("pnc-after", "m-after", "ep-after", afterVisit),
                 pregnancyOutcome("out-after", "m-after", "ep-after", julyOutcome),
+                // WITHIN: delivery day + 1 (same member as pnc-two-late, counted separately)
                 pncVisit("pnc-two-early", "m-two", "ep-two", withinVisit),
+                // AFTER: delivery day + 4
                 pncVisit("pnc-two-late", "m-two", "ep-two", laterVisit),
                 pregnancyOutcome("out-two", "m-two", "ep-two", julyOutcome),
+                // AFTER: no delivery for the member
                 pncVisit("pnc-missing", "m-missing", "ep-missing", withinVisit),
+                // AFTER: own episode (ep-a) delivered 10-Aug = day + 10; ep-b's closer 19-Aug is ignored
                 pncVisit("pnc-own", "m-own", "ep-a", ownVisit),
                 pregnancyOutcome("out-own-a", "m-own", "ep-a", julyOutcome),
                 pregnancyOutcome("out-own-b", "m-own", "ep-b", utc("2026-07-02T00:00:00Z")),
+                // WITHIN: own delivery (21-Aug) is after the visit, so falls back to ep-b's 19-Aug = day + 1
                 pncVisit("pnc-fallback", "m-fallback", "ep-a", fallbackVisit),
                 pregnancyOutcome("out-fallback-a", "m-fallback", "ep-a", utc("2026-08-21T00:00:00Z")),
                 pregnancyOutcome("out-fallback-b", "m-fallback", "ep-b", utc("2026-07-03T00:00:00Z")),
+                // AFTER: the only delivery is cancelled
                 pncVisit("pnc-cancelled", "m-cancelled", "ep-cancelled", withinVisit),
                 pregnancyOutcome("out-cancelled", "m-cancelled", "ep-cancelled", julyOutcome),
+                // AFTER: delivery (12-Aug) is after the visit (10-Aug)
                 pncVisit("pnc-future", "m-future", "ep-future", utc("2026-08-10T00:00:00Z")),
                 pregnancyOutcome("out-future", "m-future", "ep-future", utc("2026-08-12T00:00:00Z")),
+                // NOT COUNTED: visit outside the August range
                 pncVisit("pnc-out", "m-out", "ep-out", utc("2026-07-15T00:00:00Z")),
                 pregnancyOutcome("out-out", "m-out", "ep-out", utc("2026-07-14T00:00:00Z")),
+                // NOT COUNTED: another practitioner's visit, and a neonate PNC
                 encounter("pnc-other", "m-other", Constants.PNC_MOTHER, "999999", withinVisit),
                 encounter("pnc-neonate", "m-neo", Constants.PNC_NEONATE, USER_ID, withinVisit)),
                 bundleOf(
@@ -229,8 +242,9 @@ class ScreeningServiceImplTest {
 
         SkDashboardServiceCountDTO response = screeningService.getSkDashboardServiceCount(augustRequest());
 
-        Assertions.assertEquals(4L, response.getPncWithin72Hours());
-        Assertions.assertEquals(6L, response.getPncAfter72Hours());
+        // WITHIN: before, exact, after, two-early, fallback. AFTER: two-late, missing, own, cancelled, future.
+        Assertions.assertEquals(5L, response.getPncWithin72Hours());
+        Assertions.assertEquals(5L, response.getPncAfter72Hours());
         Assertions.assertEquals(10L, response.getPncWithin72Hours() + response.getPncAfter72Hours());
     }
 
@@ -684,11 +698,11 @@ class ScreeningServiceImplTest {
     }
 
     /**
-     * Exactly 72 h and 71 h 59 m are within; 72 h 1 m, a delivery after the visit and a missing
-     * delivery are after. Each visit lands in exactly one of the two cards.
+     * Exactly 72 h, 71 h 59 m and 72 h 1 m all fall on delivery day + 3 and are within; a delivery
+     * after the visit and a missing delivery are after. Each visit lands in exactly one card.
      */
     @Test
-    void compactMotherPncUsesTheSameSeventyTwoHourSplit() {
+    void compactMotherPncUsesTheSameCalendarDaySplit() {
         Date delivery = utc("2026-08-01T00:00:00Z");
         stub(bundleOf(
                 pncVisit("pnc-exact", "m-exact", "ep-exact", utc("2026-08-04T00:00:00Z"),
@@ -714,8 +728,42 @@ class ScreeningServiceImplTest {
 
         SkDashboardServiceCountDTO response = screeningService.getSkDashboardServiceCount(augustRequest());
 
-        Assertions.assertEquals(2L, response.getPncWithin72Hours());
-        Assertions.assertEquals(3L, response.getPncAfter72Hours());
+        Assertions.assertEquals(3L, response.getPncWithin72Hours());
+        Assertions.assertEquals(2L, response.getPncAfter72Hours());
+    }
+
+    /**
+     * UHIS-3636: a migrated PNC visit is stored at 00:00 local on the visit day. On the delivery
+     * day that is before the delivery time, and it must still count as within. Day boundaries are
+     * the caller's +06:00 days: delivery day + 3 at 23:59 local is within, the next local midnight
+     * is after, and a delivery at 18:30 UTC belongs to the next local day.
+     */
+    @Test
+    void pncComparesLocalCalendarDaysNotExactTimes() {
+        stub(bundleOf(
+                // delivery 28-Aug 08:32 local, visit 28-Aug 00:00 local (migrated, same day)
+                pncVisit("pnc-same-day", "m-same", "ep-same", utc("2026-08-27T18:00:00Z")),
+                pregnancyOutcome("out-same", "m-same", "ep-same", utc("2026-07-01T00:00:00Z")),
+                // delivery 10-Aug 08:00 local, visit 13-Aug 23:59 local -> day + 3
+                pncVisit("pnc-last-minute", "m-last", "ep-last", utc("2026-08-13T17:59:00Z")),
+                pregnancyOutcome("out-last", "m-last", "ep-last", utc("2026-07-01T00:00:00Z")),
+                // delivery 10-Aug 08:00 local, visit 14-Aug 00:00 local -> day + 4
+                pncVisit("pnc-next-day", "m-next", "ep-next", utc("2026-08-13T18:00:00Z")),
+                pregnancyOutcome("out-next", "m-next", "ep-next", utc("2026-07-01T00:00:00Z")),
+                // delivery 15-Aug 18:30 UTC = 16-Aug 00:30 local, visit 19-Aug 12:00 local -> day + 3
+                pncVisit("pnc-local-day", "m-local", "ep-local", utc("2026-08-19T06:00:00Z")),
+                pregnancyOutcome("out-local", "m-local", "ep-local", utc("2026-07-01T00:00:00Z"))),
+                bundleOf(
+                        deliveryDate("out-same", utc("2026-08-28T02:32:00Z")),
+                        deliveryDate("out-last", utc("2026-08-10T02:00:00Z")),
+                        deliveryDate("out-next", utc("2026-08-10T02:00:00Z")),
+                        deliveryDate("out-local", utc("2026-08-15T18:30:00Z"))),
+                new Bundle());
+
+        SkDashboardServiceCountDTO response = screeningService.getSkDashboardServiceCount(augustRequest());
+
+        Assertions.assertEquals(3L, response.getPncWithin72Hours());
+        Assertions.assertEquals(1L, response.getPncAfter72Hours());
     }
 
     /** Both PNC slugs follow the inclusive +06:00 local-day window at midnight on either side. */

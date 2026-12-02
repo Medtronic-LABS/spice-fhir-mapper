@@ -50,8 +50,8 @@ public class SkDashboardServiceCountDTO {
     private long pregnancyOutcome;
 
     /**
-     * Mobile: {@code pncWithin72HoursCount}. In-range {@code pnc_mother} visits whose delivery was
-     * at most 72 hours earlier, including a visit at exactly 72 hours.
+     * Mobile: {@code pncWithin72HoursCount}. In-range {@code pnc_mother} visits made on the delivery
+     * day or up to 3 calendar days after it (caller's local days), as in the SK report (UHIS-3636).
      */
     private long pncWithin72Hours;
 

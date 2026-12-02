@@ -4,15 +4,13 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins the PNC 72-hour window and the member encounter searches used by the SK dashboard.
+ * Pins the PNC within-72-hours day window and the member encounter searches used by the SK dashboard.
  */
 class ConstantsTest {
 
     @Test
-    void pncWithinWindowIsSeventyTwoHoursInWholeSeconds() {
-        long expectedSeconds = 72L * 60L * 60L;
-        long actualSeconds = Constants.PNC_WITHIN_WINDOW_SECONDS;
-        Assertions.assertEquals(expectedSeconds, actualSeconds);
+    void pncWithinWindowIsThreeCalendarDaysAfterDelivery() {
+        Assertions.assertEquals(3, Constants.PNC_WITHIN_WINDOW_DAYS);
     }
 
     @Test

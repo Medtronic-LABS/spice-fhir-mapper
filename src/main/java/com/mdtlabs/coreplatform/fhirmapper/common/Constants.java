@@ -1381,10 +1381,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final int INT_THREE = 3;
     public static final int INT_FOUR = 4;
     /**
-     * Whole seconds from delivery through which a PNC mother visit still counts as within 72 hours.
-     * A visit at exactly this many seconds counts as within. Matches Room {@code elapsedSeconds <= (72 * 60 * 60)}.
+     * Calendar days after the delivery day through which a PNC mother visit still counts as within
+     * 72 hours (delivery day + 3). Matches the SK report ({@code event_date <= delivery date + 3})
+     * and the mHealth app (UHIS-3636).
      */
-    public static final long PNC_WITHIN_WINDOW_SECONDS = 72L * 60L * 60L;
+    public static final int PNC_WITHIN_WINDOW_DAYS = 3;
     public static final int INT_FORTY_FIVE = 45;
     /** Encounters where the household member is a RelatedPerson participant (single member). */
     public static final String ENCOUNTER_BY_MEMBER_PARTICIPANT_QUERY =

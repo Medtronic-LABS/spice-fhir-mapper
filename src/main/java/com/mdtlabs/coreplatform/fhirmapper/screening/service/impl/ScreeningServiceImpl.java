@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -1412,6 +1411,14 @@ public class ScreeningServiceImpl implements ScreeningService {
      * user/date-range/SS selection.
      * </p>
      * <p>
+     * Intentional exception (UHIS-3636): {@code pncWithin72Hours}/{@code pncAfter72Hours} compare
+     * delivery and visit as calendar days (delivery day + 3), matching the SK report and the
+     * mHealth app. The Room query (since UHIS-3675) treats a visit timed before the delivery on the
+     * same UTC date as 0 hours, but otherwise still compares exact hours (0 to 72h) on UTC times.
+     * Until the mobile app ships the same calendar-day rule (UHIS-3701), these two counts can
+     * differ from the on-device dashboard (see {@link #applyPncHourCounts}).
+     * </p>
+     * <p>
      * Per-user scoping mirrors the mobile SQL exactly rather than being SK-wide: {@code
      * (practitionerId IS NULL OR practitionerId IS :userId)} is applied to {@code recordsInRange}
      * below (see {@link #fetchSkAssessmentRecords}), and the {@code linkedToCareCount} subquery's
@@ -2425,12 +2432,14 @@ public class ScreeningServiceImpl implements ScreeningService {
     /**
      * <p>
      * Splits in-range {@code pnc_mother} visits into {@code pncWithin72Hours} and
-     * {@code pncAfter72Hours}. Each visit is counted once. Elapsed time is whole seconds from the
-     * delivery to the visit. Delivery is the date on the latest pregnancy-outcome visit for the
-     * PNC visit's own episode when that date is on or before the visit; otherwise it is the latest
-     * such date for the member on or before the visit. Exactly 72 hours counts as within. A visit
-     * with no usable delivery counts as after. Neonate PNC stays excluded, matching the previous
-     * single {@code pncServices} count.
+     * {@code pncAfter72Hours}. Each visit is counted once. Delivery and visit are compared as
+     * calendar days in the caller's timezone, not as exact times, matching the SK report and the
+     * mHealth app (UHIS-3636): a visit is within when it falls on the delivery day or up to
+     * {@link Constants#PNC_WITHIN_WINDOW_DAYS} days after it. Delivery is the date on the latest
+     * pregnancy-outcome visit for the PNC visit's own episode when that day is on or before the
+     * visit day; otherwise it is the latest such date for the member on or before the visit day. A
+     * visit with no usable delivery counts as after. Neonate PNC stays excluded, matching the
+     * previous single {@code pncServices} count.
      * </p>
      */
     private void applyPncHourCounts(List<SkAssessmentRecord> recordsInRange, SkDashboardServiceCountDTO response) {
@@ -2440,13 +2449,15 @@ public class ScreeningServiceImpl implements ScreeningService {
         if (pncVisits.isEmpty()) {
             return;
         }
+        ZoneOffset zoneOffset = ZoneOffset.of(resolveCallerTimezoneOffset());
         Set<String> memberIds = new LinkedHashSet<>();
         pncVisits.forEach(pncVisit -> memberIds.add(pregnancyMemberId(pncVisit)));
         Map<String, List<EpisodeDelivery>> deliveriesByMember = fetchEpisodeDeliveries(memberIds);
         long within72Hours = 0;
         long after72Hours = 0;
         for (SkAssessmentRecord pncVisit : pncVisits) {
-            if (isPncWithin72Hours(pncVisit, deliveriesByMember.getOrDefault(pregnancyMemberId(pncVisit), List.of()))) {
+            if (isPncWithin72Hours(pncVisit, deliveriesByMember.getOrDefault(pregnancyMemberId(pncVisit), List.of()),
+                    zoneOffset)) {
                 within72Hours++;
             } else {
                 after72Hours++;
@@ -2598,34 +2609,43 @@ public class ScreeningServiceImpl implements ScreeningService {
         return candidate.encounterId().compareTo(current.encounterId()) > 0;
     }
 
-    private static boolean isPncWithin72Hours(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries) {
-        Date deliveryDate = selectDeliveryDate(pncVisit, deliveries);
+    /**
+     * Within when the visit day is the delivery day or up to {@link Constants#PNC_WITHIN_WINDOW_DAYS}
+     * days after it, both taken as calendar days in {@code zoneOffset}. A migrated visit stored at
+     * 00:00 on the delivery day is therefore within, as in the SK report and the mHealth app.
+     * Delivery dates are often date-only (00:00 UTC); for a caller with a negative UTC offset that
+     * instant falls on the previous local day, so the delivery day would shift to D-1. Bangladesh
+     * (+06:00) callers are unaffected.
+     */
+    private static boolean isPncWithin72Hours(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries,
+                                              ZoneOffset zoneOffset) {
+        Date deliveryDate = selectDeliveryDate(pncVisit, deliveries, zoneOffset);
         if (Objects.isNull(deliveryDate) || Objects.isNull(pncVisit.visitDate())) {
             return false;
         }
-        long elapsedMillis = pncVisit.visitDate().getTime() - deliveryDate.getTime();
-        if (elapsedMillis < 0) {
-            return false;
-        }
-        return TimeUnit.MILLISECONDS.toSeconds(elapsedMillis) <= Constants.PNC_WITHIN_WINDOW_SECONDS;
+        LocalDate deliveryDay = toLocalDate(deliveryDate, zoneOffset);
+        LocalDate visitDay = toLocalDate(pncVisit.visitDate(), zoneOffset);
+        return !visitDay.isBefore(deliveryDay)
+                && !visitDay.isAfter(deliveryDay.plusDays(Constants.PNC_WITHIN_WINDOW_DAYS));
     }
 
     /**
-     * Own-episode delivery when that date is on or before the visit. Otherwise the latest delivery
-     * date for the member that is still on or before the visit.
+     * Own-episode delivery when its day is on or before the visit day. Otherwise the latest delivery
+     * date for the member whose day is still on or before the visit day.
      */
-    private static Date selectDeliveryDate(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries) {
+    private static Date selectDeliveryDate(SkAssessmentRecord pncVisit, List<EpisodeDelivery> deliveries,
+                                           ZoneOffset zoneOffset) {
         if (StringUtils.isNotBlank(pncVisit.pregnancyEpisodeId())) {
             for (EpisodeDelivery delivery : deliveries) {
                 if (pncVisit.pregnancyEpisodeId().equals(delivery.episodeId())
-                        && isOnOrBefore(delivery.deliveryDate(), pncVisit.visitDate())) {
+                        && isOnOrBeforeDay(delivery.deliveryDate(), pncVisit.visitDate(), zoneOffset)) {
                     return delivery.deliveryDate();
                 }
             }
         }
         Date latestOnOrBeforeVisit = null;
         for (EpisodeDelivery delivery : deliveries) {
-            if (isOnOrBefore(delivery.deliveryDate(), pncVisit.visitDate())
+            if (isOnOrBeforeDay(delivery.deliveryDate(), pncVisit.visitDate(), zoneOffset)
                     && (Objects.isNull(latestOnOrBeforeVisit) || delivery.deliveryDate().after(latestOnOrBeforeVisit))) {
                 latestOnOrBeforeVisit = delivery.deliveryDate();
             }
@@ -2633,8 +2653,9 @@ public class ScreeningServiceImpl implements ScreeningService {
         return latestOnOrBeforeVisit;
     }
 
-    private static boolean isOnOrBefore(Date deliveryDate, Date visitDate) {
-        return Objects.nonNull(deliveryDate) && Objects.nonNull(visitDate) && !deliveryDate.after(visitDate);
+    private static boolean isOnOrBeforeDay(Date deliveryDate, Date visitDate, ZoneOffset zoneOffset) {
+        return Objects.nonNull(deliveryDate) && Objects.nonNull(visitDate)
+                && !toLocalDate(deliveryDate, zoneOffset).isAfter(toLocalDate(visitDate, zoneOffset));
     }
 
     /**

@@ -1424,37 +1424,35 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     @Override
-    public PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData) {
-        if (!isValidDuplicateNudgeRequest(bioData)) {
+    public PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData, String memberId) {
+        if (Objects.isNull(bioData)) {
             throw new DataNotAcceptableException(1018);
         }
-        String fullName = bioData.getFullName();
-        String phoneNumber = StringUtils.trimToEmpty(bioData.getPhoneNumber());
         String nationalId = StringUtils.trimToEmpty(bioData.getIdentityValue());
-
-        Bundle mergedBundle = new Bundle();
-        if (StringUtils.isNotBlank(phoneNumber)) {
-            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
-            Bundle phoneBundle = restApiUtil.getBatchRequestForCurrentUser(
-                    String.format(Constants.GET_RELATED_PERSON_BY_PHONE_COUNT, phoneNumber));
-            mergeRelatedPersons(phoneBundle, mergedBundle);
-        }
-        if (StringUtils.isNotBlank(nationalId)) {
-            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
-            Bundle nationalIdBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
-                    Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
-                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
-            mergeRelatedPersons(nationalIdBundle, mergedBundle);
-        }
-        if (mergedBundle.getEntry().isEmpty()) {
+        if (StringUtils.isBlank(nationalId)) {
             return null;
         }
-        return mergedBundle.getEntry().stream()
+        String currentMemberId = StringUtils.trimToEmpty(memberId);
+        // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
+                Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return null;
+        }
+        List<RelatedPerson> duplicates = bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Objects::nonNull)
                 .filter(resource -> ResourceType.RelatedPerson.equals(resource.getResourceType()))
                 .map(RelatedPerson.class::cast)
-                .filter(relatedPerson -> isMatchingDuplicate(relatedPerson, fullName, phoneNumber, nationalId))
+                .filter(relatedPerson -> isNationalIdDuplicate(relatedPerson, nationalId, currentMemberId))
+                .toList();
+        // Several referred (not enrolled) members can share a national ID, alongside at most one
+        // enrolled one: the enrolled member wins, otherwise the first referred member is returned.
+        return duplicates.stream()
+                .filter(relatedPerson -> !isNonRegisteredRelatedPerson(relatedPerson))
                 .findFirst()
+                .or(() -> duplicates.stream().findFirst())
                 .map(relatedPerson -> searchPersonDetailsConverter.convertToPatientDetails(
                         relatedPerson,
                         new PatientDetailsDTO()))
@@ -1462,91 +1460,26 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Validates if the duplicate nudge request is valid.
+     * Checks if the related person is a duplicate of the member being registered: it is active,
+     * it is not the member itself, and it carries the same national ID.
      *
-     * @param bioData bioData
-     * @return true if the duplicate nudge request is valid, otherwise false
+     * @param relatedPerson related person found by the national ID search
+     * @param nationalId national id being registered
+     * @param currentMemberId id of the member being registered, empty when it is a new member
+     * @return true if the related person is a different member with the same national ID
      */
-    private boolean isValidDuplicateNudgeRequest(BioDataDTO bioData) {
-        return Objects.nonNull(bioData)
-                && StringUtils.isNotBlank(bioData.getFullName())
-                && (StringUtils.isNotBlank(bioData.getPhoneNumber()) || StringUtils.isNotBlank(bioData.getIdentityValue()));
-    }
-
-    /**
-     * Merges the related persons from the source bundle to the target bundle.
-     *
-     * @param sourceBundle source bundle
-     * @param targetBundle target bundle
-     */
-    private void mergeRelatedPersons(Bundle sourceBundle, Bundle targetBundle) {
-        if (Objects.isNull(sourceBundle) || Objects.isNull(sourceBundle.getEntry()) || sourceBundle.getEntry().isEmpty()) {
-            return;
-        }
-        Set<String> existingIds = targetBundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(Objects::nonNull)
-                .map(Resource::getIdElement)
-                .filter(Objects::nonNull)
-                .map(IIdType::getIdPart)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-
-        sourceBundle.getEntry().stream()
-                .filter(entry -> Objects.nonNull(entry.getResource()))
-                .filter(entry -> ResourceType.RelatedPerson.equals(entry.getResource().getResourceType()))
-                .filter(entry -> Objects.nonNull(entry.getResource().getIdElement()))
-                .filter(entry -> StringUtils.isNotBlank(entry.getResource().getIdElement().getIdPart()))
-                .filter(entry -> existingIds.add(entry.getResource().getIdElement().getIdPart()))
-                .forEach(targetBundle::addEntry);
-    }
-
-    /**
-     * Checks if the related person matches the duplicate nudge criteria.
-     *
-     * @param relatedPerson related person
-     * @param fullName full name
-     * @param phoneNumber phone number
-     * @param nationalId national id
-     * @return true if the related person matches the duplicate nudge criteria, otherwise false
-     */
-    private boolean isMatchingDuplicate(RelatedPerson relatedPerson, String fullName, String phoneNumber, String nationalId) {
+    private boolean isNationalIdDuplicate(RelatedPerson relatedPerson, String nationalId, String currentMemberId) {
         if (!relatedPerson.getActive()) {
             return false;
         }
-        if (isNonRegisteredRelatedPerson(relatedPerson)) {
+        if (StringUtils.isNotBlank(currentMemberId)
+                && StringUtils.equals(relatedPerson.getIdElement().getIdPart(), currentMemberId)) {
             return false;
         }
-        String relatedPersonName = extractRelatedPersonName(relatedPerson);
-        boolean nameMatch = StringUtils.equalsIgnoreCase(StringUtils.normalizeSpace(relatedPersonName),
-                StringUtils.normalizeSpace(fullName));
-        boolean phoneMatch = StringUtils.isNotBlank(phoneNumber) && relatedPerson.getTelecom().stream()
-                .filter(telecom -> Objects.nonNull(telecom.getValue()))
-                .anyMatch(telecom -> StringUtils.equals(StringUtils.trim(telecom.getValue()), phoneNumber));
-        boolean nationalIdMatch = StringUtils.isNotBlank(nationalId) && relatedPerson.getIdentifier().stream()
+        return relatedPerson.getIdentifier().stream()
                 .filter(identifier -> Objects.nonNull(identifier.getSystem()) && Objects.nonNull(identifier.getValue()))
                 .anyMatch(identifier -> isNationalIdSystem(identifier.getSystem())
                         && StringUtils.equals(StringUtils.trim(identifier.getValue()), nationalId));
-        return (nameMatch && phoneMatch) || nationalIdMatch;
-    }
-
-    /**
-     * Extracts the related person name.
-     *
-     * @param relatedPerson related person
-     * @return related person name
-     */
-    private String extractRelatedPersonName(RelatedPerson relatedPerson) {
-        if (!relatedPerson.getName().isEmpty()) {
-            if (StringUtils.isNotBlank(relatedPerson.getName().getFirst().getText())) {
-                return relatedPerson.getName().getFirst().getText();
-            }
-            String givenName = relatedPerson.getName().getFirst().getGiven().isEmpty()
-                    ? Constants.EMPTY_STRING
-                    : relatedPerson.getName().getFirst().getGiven().getFirst().getValue();
-            return StringUtil.concatString(givenName, Constants.EMPTY_SPACE, relatedPerson.getName().getFirst().getFamily()).trim();
-        }
-        return Constants.EMPTY_STRING;
     }
 
     /**
@@ -1560,9 +1493,9 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Duplicate nudge is only for members who are not yet registered.
+     * Checks whether the related person is a referred member that has not been enrolled yet.
      * If {@code patient-registered} identifier is absent, treat as not registered (same as value false).
-     * Value {@code true} means already registered and must not count as a duplicate for this flow.
+     * Value {@code true} is set on enrollment and marks an enrolled member.
      */
     private boolean isNonRegisteredRelatedPerson(RelatedPerson relatedPerson) {
         Optional<String> registeredValue = relatedPerson.getIdentifier().stream()

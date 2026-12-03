@@ -3775,142 +3775,146 @@ class PatientServiceImplTest {
         Assertions.assertFalse(patientService.validateIdentifier("http://mdtlabs.com/patient-qr-code", " "));
     }
 
-    @Test
-    void validateDuplicateNudge_whenNameAndPhoneMatch_returnsPatientDetails() {
+    private static final String NUDGE_NATIONAL_ID = "0231512034931";
+
+    private RelatedPerson nudgeMember(String id, String nationalId, String registered) {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setId(id);
+        relatedPerson.setActive(true);
+        relatedPerson.addName().setText("Tetrra Rao");
+        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue(nationalId);
+        if (Objects.nonNull(registered)) {
+            relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue(registered);
+        }
+        return relatedPerson;
+    }
+
+    private Bundle nudgeBundle(RelatedPerson... relatedPersons) {
+        Bundle bundle = new Bundle();
+        for (RelatedPerson relatedPerson : relatedPersons) {
+            bundle.addEntry().setResource(relatedPerson);
+        }
+        return bundle;
+    }
+
+    private BioDataDTO nudgeBioData(String nationalId) {
         BioDataDTO bioData = new BioDataDTO();
         bioData.setFullName("Tetrra Rao");
         bioData.setPhoneNumber("01349434694");
+        bioData.setIdentityValue(nationalId);
+        return bioData;
+    }
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("Tetrra Rao");
-        relatedPerson.addTelecom().setValue("01349434694");
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
-        relatedPerson.setActive(true);
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-        when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
-
-        Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
+    private void stubNudgeConverter() {
+        when(searchPersonDetailsConverter.convertToPatientDetails(any(RelatedPerson.class), any(PatientDetailsDTO.class)))
+                .thenAnswer(invocation -> {
+                    PatientDetailsDTO details = new PatientDetailsDTO();
+                    details.setId(invocation.<RelatedPerson>getArgument(0).getIdPart());
+                    return details;
+                });
     }
 
     @Test
-    void validateDuplicateNudge_phoneLookupUsesExactMatch() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setPhoneNumber(" 01349434694 ");
+    void validateDuplicateNudge_searchesNationalIdInCurrentDistrictOnly() {
         doReturn(new Bundle()).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
-        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
-        verify(restApiUtil).getBatchRequestForCurrentUser("RelatedPerson?phone-search:exact=01349434694&active=true&_count=50");
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(" " + NUDGE_NATIONAL_ID + " "), null));
+        verify(restApiUtil).getBatchRequestForCurrentUser(String.format(Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, NUDGE_NATIONAL_ID));
+        // name + phone are no longer matched, so there is no phone lookup
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(
+                "RelatedPerson?phone-search:exact=01349434694&active=true&_count=50");
         // UHIS-3529: never the cross-partition (_ALL) read
         verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 
     @Test
-    void validateDuplicateNudge_whenNameAndNationalIdMatch_returnsPatientDetails() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setIdentityValue("0231512034931");
+    void validateDuplicateNudge_whenReferredMemberMatches_returnsIt() {
+        doReturn(nudgeBundle(nudgeMember("11", NUDGE_NATIONAL_ID, null)))
+                .when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+        stubNudgeConverter();
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("Tetrra Rao");
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID).setValue("0231512034931");
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
-        relatedPerson.setActive(true);
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-        when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
+        PatientDetailsDTO result = patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), "99");
 
-        Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("11", result.getId());
     }
 
     @Test
-    void validateDuplicateNudge_whenCaseInsensitiveNameMatch_returnsPatientDetails() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("tetrra rao");
-        bioData.setPhoneNumber("01349434694");
+    void validateDuplicateNudge_whenEnrolledAndReferredMatch_returnsEnrolled() {
+        doReturn(nudgeBundle(
+                nudgeMember("11", NUDGE_NATIONAL_ID, "false"),
+                nudgeMember("12", NUDGE_NATIONAL_ID, null),
+                nudgeMember("13", NUDGE_NATIONAL_ID, "true")))
+                .when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+        stubNudgeConverter();
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("TETRRA RAO");
-        relatedPerson.addTelecom().setValue("01349434694");
-        relatedPerson.setActive(true);
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-        when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
+        PatientDetailsDTO result = patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), "99");
 
-        Assertions.assertNotNull(patientService.validateDuplicateNudge(bioData));
+        Assertions.assertEquals("13", result.getId());
     }
 
     @Test
-    void validateDuplicateNudge_whenPatientRegisteredTrue_returnsNull() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setPhoneNumber("01349434694");
+    void validateDuplicateNudge_whenOnlyReferredMatch_returnsFirstReferred() {
+        doReturn(nudgeBundle(
+                nudgeMember("11", NUDGE_NATIONAL_ID, null),
+                nudgeMember("12", NUDGE_NATIONAL_ID, "false")))
+                .when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+        stubNudgeConverter();
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("Tetrra Rao");
-        relatedPerson.addTelecom().setValue("01349434694");
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("true");
-        relatedPerson.setActive(true);
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+        PatientDetailsDTO result = patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), "99");
 
-        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+        Assertions.assertEquals("11", result.getId());
     }
 
     @Test
-    void validateDuplicateNudge_whenPatientRegisteredFalse_returnsNull() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setPhoneNumber("01349434694");
+    void validateDuplicateNudge_skipsTheMemberBeingRegistered() {
+        doReturn(nudgeBundle(
+                nudgeMember("13", NUDGE_NATIONAL_ID, "true"),
+                nudgeMember("11", NUDGE_NATIONAL_ID, null)))
+                .when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+        stubNudgeConverter();
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("Tetrra Rao");
-        relatedPerson.addTelecom().setValue("01349434694");
-        relatedPerson.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL).setValue("false");
-        relatedPerson.setActive(true);
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-        when(searchPersonDetailsConverter.convertToPatientDetails(relatedPerson, new PatientDetailsDTO())).thenReturn(new PatientDetailsDTO());
+        Assertions.assertEquals("11",
+                patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), "13").getId());
+    }
 
-        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+    @Test
+    void validateDuplicateNudge_whenOnlyTheMemberItselfMatches_returnsNull() {
+        doReturn(nudgeBundle(nudgeMember("11", NUDGE_NATIONAL_ID, "true")))
+                .when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), "11"));
+    }
+
+    @Test
+    void validateDuplicateNudge_whenNameAndPhoneMatchWithoutNationalId_returnsNull() {
+        RelatedPerson samePhone = nudgeMember("11", "9999999999", "true");
+        samePhone.addTelecom().setValue("01349434694");
+        doReturn(nudgeBundle(samePhone)).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
+
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), null));
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(null), null));
     }
 
     @Test
     void validateDuplicateNudge_whenInactive_returnsNull() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setPhoneNumber("01349434694");
+        RelatedPerson inactive = nudgeMember("11", NUDGE_NATIONAL_ID, "true");
+        inactive.setActive(false);
+        doReturn(nudgeBundle(inactive)).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
 
-        RelatedPerson relatedPerson = new RelatedPerson();
-        relatedPerson.addName().setText("Tetrra Rao");
-        relatedPerson.addTelecom().setValue("01349434694");
-        relatedPerson.setActive(false);
-        Bundle bundle = getBundle(relatedPerson);
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-
-        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(NUDGE_NATIONAL_ID), null));
     }
 
     @Test
-    void validateDuplicateNudge_whenNoDuplicate_returnsNull() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra Rao");
-        bioData.setPhoneNumber("01349434694");
-        Bundle bundle = new Bundle();
-        doReturn(bundle).when(restApiUtil).getBatchRequestForCurrentUser(anyString());
-
-        Assertions.assertNull(patientService.validateDuplicateNudge(bioData));
+    void validateDuplicateNudge_whenNationalIdBlank_returnsNullWithoutSearch() {
+        Assertions.assertNull(patientService.validateDuplicateNudge(nudgeBioData(" "), "11"));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
     }
 
     @Test
-    void validateDuplicateNudge_whenInvalidInput_Throws_Exception() {
-        BioDataDTO bioData = new BioDataDTO();
-        bioData.setFullName("Tetrra");
-
-        Assertions.assertThrows(DataNotAcceptableException.class, () -> patientService.validateDuplicateNudge(null));
-        Assertions.assertThrows(DataNotAcceptableException.class, () -> patientService.validateDuplicateNudge(bioData));
+    void validateDuplicateNudge_whenBioDataNull_Throws_Exception() {
+        Assertions.assertThrows(DataNotAcceptableException.class, () -> patientService.validateDuplicateNudge(null, "11"));
         verify(restApiUtil, never()).getBatchRequest(anyString());
     }
 

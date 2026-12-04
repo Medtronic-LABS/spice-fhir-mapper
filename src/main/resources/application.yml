@@ -99,6 +99,14 @@ app:
     # When true with optimized-query-enabled, also runs the legacy collector and logs memberId
     # set size / symmetric-diff counts (no PII). Doubles FHIR load — use only for validation.
     compare-optimized-query: ${FOLLOWUP_COMPARE_OPTIMIZED_QUERY:false}
+  follow-up:
+    # Follow-up list enrichment: chunks within one step are fetched in parallel on virtual threads,
+    # with at most this many chunks in flight PER REQUEST (requests never queue behind each other).
+    # The pod-wide FHIR limit is fhir.client.max-concurrent-requests (80). Set to 1 to run each
+    # request's chunks serially.
+    enrichment-parallelism: ${FOLLOWUP_ENRICHMENT_PARALLELISM:6}
+    # Members / ids per participant= / performer= / encounter= / identifier= GET.
+    enrichment-chunk-size: ${FOLLOWUP_ENRICHMENT_CHUNK_SIZE:50}
   jobUserPassword: ${JOB_USER_PASSWORD}
   jobUserName: ${JOB_USER_NAME}
   # SearchParameter bootstrap retries while fhirserver/auth-service finish starting

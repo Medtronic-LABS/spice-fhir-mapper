@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -428,6 +429,25 @@ public class RestApiUtilTest {
                     any(HttpMethod.class), entityCaptor.capture(), any(Class.class));
             org.junit.jupiter.api.Assertions.assertEquals("no-cache",
                     entityCaptor.getValue().getHeaders().getCacheControl());
+        }
+    }
+
+    @Test
+    void getNextPage_sendsHapiLinkAsIsWithoutReEncoding() {
+        String nextUrl = "http://fhirserver:8091/fhir/52?_getpages=abc&_getpagesoffset=200&_count=200"
+                + "&_include=ServiceRequest%3Aperformer";
+        Bundle currentPage = new Bundle();
+        currentPage.addLink().setRelation(Bundle.LINK_NEXT).setUrl(nextUrl);
+        ResponseEntity<String> responseEntity = new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK);
+        when(restTemplate.exchange(any(URI.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(responseEntity);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getNextPage(currentPage));
+            verify(restTemplate).exchange(org.mockito.ArgumentMatchers.eq(URI.create(nextUrl)),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
+            verify(restTemplate, org.mockito.Mockito.never()).exchange(any(String.class), any(HttpMethod.class),
+                    any(HttpEntity.class), any(Class.class));
         }
     }
 

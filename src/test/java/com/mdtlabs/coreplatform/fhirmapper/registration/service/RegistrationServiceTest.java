@@ -301,6 +301,431 @@ public class RegistrationServiceTest {
     }
 
     @Test
+    void registerPatientAndMember_newEnrollmentWithIdentityOfNotEnrolledPatientCreatesNewRecords() {
+        //given: a new enrollment (no id) whose national ID / BRN matches another person who is
+        //referred but not enrolled. Their Member and Patient must not be reused or overwritten.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            Patient existingPatient = notEnrolledPatientLinkedTo("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), bundleOf(existingPatient));
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then: a new Member and a new Patient are written; the matched ones are never mapped.
+            assertNotNull(response);
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+            verify(patientConverter, times(1)).mapRelatedPerson(any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), eq("FROM_CREATE_PATIENT"));
+            verify(patientConverter, never()).mapRelatedPerson(org.mockito.ArgumentMatchers.same(existingMember),
+                    any(EnrollmentRequestDTO.class), anyString());
+            verify(patientConverter, never()).mapPatient(org.mockito.ArgumentMatchers.same(existingPatient),
+                    any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+            verify(patientConverter, times(1)).mapPatient(any(Patient.class), any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_enrollingNamedMemberStillReusesNotEnrolledPatient() {
+        //given: the caller names the referred member explicitly (id), so it is the same person and
+        //their existing Member and Patient are enrolled in place, as before.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId("member-1");
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            Patient existingPatient = notEnrolledPatientLinkedTo("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), bundleOf(existingPatient));
+
+            //when
+            registrationService.registerPatientAndMember(request);
+
+            //then
+            verify(patientConverter, times(1)).mapRelatedPerson(org.mockito.ArgumentMatchers.same(existingMember),
+                    any(EnrollmentRequestDTO.class), eq(Constants.PATIENT_CREATION_TYPE));
+            verify(patientConverter, times(1)).mapPatient(org.mockito.ArgumentMatchers.same(existingPatient),
+                    any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_duplicateNudgeProceedCreatesNewRecordsForReferredMatch() {
+        //given: UHIS-3696 AC2 - the Nurse saw referred patient A as a duplicate and tapped Proceed
+        //(isDuplicateNudge, no id). Patient B is registered as new; A is not updated.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            request.setIsDuplicateNudge(Boolean.TRUE);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            Patient existingPatient = notEnrolledPatientLinkedTo("member-1");
+            // repeated-Proceed lookup (A's Patient is not enrolled, so no replay), member by
+            // identity, patient by the member's link
+            stubIdentityMatchRegistration(request, bundleOf(existingPatient), bundleOf(existingMember),
+                    bundleOf(existingPatient));
+
+            //when
+            registrationService.registerPatientAndMember(request);
+
+            //then
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+            verify(patientConverter, times(1)).mapRelatedPerson(any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), eq("FROM_CREATE_PATIENT"));
+            verify(patientConverter, never()).mapRelatedPerson(org.mockito.ArgumentMatchers.same(existingMember),
+                    any(EnrollmentRequestDTO.class), anyString());
+            verify(patientConverter, never()).mapPatient(org.mockito.ArgumentMatchers.same(existingPatient),
+                    any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_newEnrollmentWithIdentityOfMemberWithoutPatientCreatesNewMember() {
+        //given: the national ID matches a household member who has no Patient yet.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            // member lookup by identity, then patient-by-link and patient-by-identity both empty
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+
+            //when
+            registrationService.registerPatientAndMember(request);
+
+            //then
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+            verify(patientConverter, times(1)).mapRelatedPerson(any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), eq("FROM_CREATE_PATIENT"));
+            verify(patientConverter, never()).mapRelatedPerson(org.mockito.ArgumentMatchers.same(existingMember),
+                    any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_referredMemberDoesNotTakeOverAnotherPersonsPatientByIdentity() {
+        //given: the Nurse registers referred patient B (id = member-B, no Patient yet) with the same
+        //national ID as referred patient A, who already has a not-enrolled Patient. B keeps their own
+        //member and gets a new Patient; A's Patient is not touched.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId("member-B");
+            request.setPatientId(null);
+            RelatedPerson memberB = TestDataProvider.getRelatedPerson();
+            memberB.setId("member-B");
+            Patient patientOfA = notEnrolledPatientLinkedTo("member-A");
+            // member by id, patient by B's link (none), patient by identity (A's), then empty
+            stubIdentityMatchRegistration(request, bundleOf(memberB), new Bundle(), bundleOf(patientOfA));
+
+            //when
+            registrationService.registerPatientAndMember(request);
+
+            //then
+            verify(patientConverter, times(1)).mapRelatedPerson(org.mockito.ArgumentMatchers.same(memberB),
+                    any(EnrollmentRequestDTO.class), eq(Constants.PATIENT_CREATION_TYPE));
+            verify(patientConverter, never()).mapPatient(org.mockito.ArgumentMatchers.same(patientOfA),
+                    any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+            verify(patientConverter, times(1)).mapPatient(any(Patient.class), any(RelatedPerson.class),
+                    any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_duplicateNudgeAgainstRegisteredPatientIsRejected() {
+        //given: UHIS-3696 AC4 - the national ID belongs to registered patient A, a different
+        //registration (different base-entity-id). Even a duplicate-nudge call must not re-write A
+        //and is not a repeated Proceed: registration is blocked with 4000.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            request.setIsDuplicateNudge(Boolean.TRUE);
+            request.setBaseEntityId("base-entity-B");
+            RelatedPerson memberOfA = memberWithBaseEntityId("member-A", "base-entity-A");
+            Patient patientOfA = enrolledPatientLinkedTo("patient-A", "member-A");
+            // repeated-Proceed lookup and A's linked member (base-entity-id differs, so no replay),
+            // then member by identity and patient by the member's link
+            stubIdentityMatchRegistration(request, bundleOf(patientOfA), bundleOf(memberOfA), bundleOf(memberOfA),
+                    bundleOf(patientOfA));
+
+            //when/then
+            assertThrows(Validation.class, () -> registrationService.registerPatientAndMember(request));
+            verify(fhirBundlePoster, never()).post(any(Bundle.class));
+            verify(patientConverter, never()).mapPatient(any(), any(), any(), any());
+            verify(patientConverter, never()).mapRelatedPerson(org.mockito.ArgumentMatchers.same(memberOfA),
+                    any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_repeatedDuplicateNudgeProceedReturnsEnrollmentAlreadyCreated() {
+        //given: UHIS-3696 review - the Nurse taps Proceed for patient B (same national ID as referred
+        //patient A) and the request is sent twice, e.g. an offline retry after a lost response.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            request.setIsDuplicateNudge(Boolean.TRUE);
+            request.setBaseEntityId("base-entity-B");
+            RelatedPerson memberOfA = TestDataProvider.getRelatedPerson();
+            memberOfA.setId("member-A");
+            Patient patientOfA = notEnrolledPatientLinkedTo("member-A");
+
+            // first Proceed: only A has the national ID, so B is registered as new.
+            // FHIR reads are answered by URL, so the result does not depend on the order of lookups.
+            stubIdentityMatchRegistration(request, new Bundle());
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("Patient?identifier=")))
+                    .thenReturn(bundleOf(patientOfA));
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("RelatedPerson?identifier=")))
+                    .thenReturn(bundleOf(memberOfA));
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("Patient?link=RelatedPerson/member-A")))
+                    .thenReturn(bundleOf(patientOfA));
+            registrationService.registerPatientAndMember(request);
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+
+            // second Proceed: B's enrollment from the first call now exists alongside A. The identity
+            // lookup lists both Patients; A's is skipped (not enrolled), B's is replayed.
+            RelatedPerson memberOfB = memberWithBaseEntityId("member-B", "base-entity-B");
+            Patient patientOfB = enrolledPatientLinkedTo("patient-B", "member-B");
+            Bundle patientsWithIdentity = bundleOf(patientOfA);
+            patientsWithIdentity.addEntry().setResource(patientOfB);
+            Bundle membersWithIdentity = bundleOf(memberOfA);
+            membersWithIdentity.addEntry().setResource(memberOfB);
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("Patient?identifier=")))
+                    .thenReturn(patientsWithIdentity);
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("RelatedPerson?identifier=")))
+                    .thenReturn(membersWithIdentity);
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("RelatedPerson?_id=member-B")))
+                    .thenReturn(bundleOf(memberOfB));
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("Patient?link=RelatedPerson/member-A")))
+                    .thenReturn(bundleOf(patientOfA));
+            when(restApiUtil.getBatchRequestForCurrentUser(org.mockito.ArgumentMatchers.startsWith("Encounter?")))
+                    .thenReturn(bundleOf(new org.hl7.fhir.r4.model.Encounter()));
+
+            //when
+            EnrollmentResponseDTO second = registrationService.registerPatientAndMember(request);
+
+            //then: B's enrollment is returned, and nothing more is written - still one post in total
+            Assertions.assertEquals("patient-B", second.getPatientId());
+            Assertions.assertEquals("member-B", second.getMemberId());
+            verify(fhirBundlePoster, times(1)).post(any(Bundle.class));
+            verify(patientConverter, never()).mapRelatedPerson(org.mockito.ArgumentMatchers.same(memberOfA),
+                    any(EnrollmentRequestDTO.class), anyString());
+            verify(patientConverter, never()).mapPatient(org.mockito.ArgumentMatchers.same(patientOfA),
+                    any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void isSameRegistration_falseOnlyWhenBothBaseEntityIdsPresentAndDiffer() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        RelatedPerson withId = memberWithBaseEntityId("member-B", "base-entity-B");
+        RelatedPerson withoutId = TestDataProvider.getRelatedPerson();
+
+        request.setBaseEntityId("base-entity-B");
+        Assertions.assertTrue(isSameRegistration(request, withId));
+        Assertions.assertTrue(isSameRegistration(request, withoutId));
+        request.setBaseEntityId("base-entity-C");
+        Assertions.assertFalse(isSameRegistration(request, withId));
+        request.setBaseEntityId(null);
+        Assertions.assertTrue(isSameRegistration(request, withId));
+    }
+
+    @Test
+    void findRepeatedProceedReplay_skippedUnlessDuplicateNudgeWithoutId() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId(null);
+        request.setIsDuplicateNudge(null);
+        Assertions.assertNull(ReflectionTestUtils.invokeMethod(registrationService, "findRepeatedProceedReplay", request));
+        request.setIsDuplicateNudge(Boolean.TRUE);
+        request.setId("member-1");
+        Assertions.assertNull(ReflectionTestUtils.invokeMethod(registrationService, "findRepeatedProceedReplay", request));
+        request.setId(null);
+        request.getBioData().setIdentityValue("");
+        Assertions.assertNull(ReflectionTestUtils.invokeMethod(registrationService, "findRepeatedProceedReplay", request));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(anyString());
+    }
+
+    private boolean isSameRegistration(EnrollmentRequestDTO request, RelatedPerson member) {
+        return Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(registrationService,
+                "isSameRegistration", request, member));
+    }
+
+    private RelatedPerson memberWithBaseEntityId(String memberId, String baseEntityId) {
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        member.setId(memberId);
+        member.addIdentifier().setSystem(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL).setValue(baseEntityId);
+        return member;
+    }
+
+    private Patient enrolledPatientLinkedTo(String patientId, String memberId) {
+        Patient patient = notEnrolledPatientLinkedTo(memberId);
+        patient.setId(patientId);
+        patient.getIdentifierFirstRep().setValue(Constants.ENROLLED);
+        return patient;
+    }
+
+    @Test
+    void isMemberOfAnotherPerson_onlyForUnnamedIdentityMatches() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setId(null);
+        request.setPatientId(null);
+        RelatedPerson member = TestDataProvider.getRelatedPerson();
+        member.setId("member-1");
+        Patient notEnrolled = notEnrolledPatientLinkedTo("member-1");
+        Patient enrolled = notEnrolledPatientLinkedTo("member-1");
+        enrolled.getIdentifierFirstRep().setValue(Constants.ENROLLED);
+
+        Assertions.assertTrue(isMemberOfAnotherPerson(request, member, null));
+        Assertions.assertTrue(isMemberOfAnotherPerson(request, member, notEnrolled));
+        Assertions.assertFalse(isMemberOfAnotherPerson(request, null, null));
+        // enrolled: left to the replay check / 4000 so offline retries stay idempotent ...
+        Assertions.assertFalse(isMemberOfAnotherPerson(request, member, enrolled));
+        // ... unless the Nurse chose Proceed on the duplicate pop-up
+        request.setIsDuplicateNudge(Boolean.TRUE);
+        Assertions.assertTrue(isMemberOfAnotherPerson(request, member, enrolled));
+        request.setIsDuplicateNudge(null);
+
+        // patient named explicitly
+        request.setPatientId("Patient/patient-1");
+        Assertions.assertFalse(isMemberOfAnotherPerson(request, member, notEnrolled));
+        request.setPatientId(null);
+
+        // member named explicitly
+        request.setId("member-1");
+        Assertions.assertFalse(isMemberOfAnotherPerson(request, member, null));
+        request.setId(null);
+
+        // no identity value: the member was not found by identity
+        request.getBioData().setIdentityValue("");
+        Assertions.assertFalse(isMemberOfAnotherPerson(request, member, null));
+    }
+
+    @Test
+    void isUnenrolledPatientOfAnotherPerson_onlyWhenNotLinkedOrNamed() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientId(null);
+        RelatedPerson memberA = TestDataProvider.getRelatedPerson();
+        memberA.setId("member-A");
+        RelatedPerson memberB = TestDataProvider.getRelatedPerson();
+        memberB.setId("member-B");
+        Patient patientOfA = notEnrolledPatientLinkedTo("member-A");
+        Patient enrolledOfA = notEnrolledPatientLinkedTo("member-A");
+        enrolledOfA.getIdentifierFirstRep().setValue(Constants.ENROLLED);
+
+        Assertions.assertFalse(isUnenrolledPatientOfAnotherPerson(request, memberA, patientOfA));
+        Assertions.assertTrue(isUnenrolledPatientOfAnotherPerson(request, memberB, patientOfA));
+        Assertions.assertTrue(isUnenrolledPatientOfAnotherPerson(request, null, patientOfA));
+        Assertions.assertFalse(isUnenrolledPatientOfAnotherPerson(request, memberB, null));
+        // enrolled: rejected by createPatient with 4000 instead
+        Assertions.assertFalse(isUnenrolledPatientOfAnotherPerson(request, memberB, enrolledOfA));
+
+        request.setPatientId("patient-1");
+        Assertions.assertFalse(isUnenrolledPatientOfAnotherPerson(request, memberB, patientOfA));
+        request.setPatientId("Patient/other");
+        Assertions.assertTrue(isUnenrolledPatientOfAnotherPerson(request, memberB, patientOfA));
+
+        request.setPatientId(null);
+        request.getBioData().setIdentityValue("");
+        Assertions.assertFalse(isUnenrolledPatientOfAnotherPerson(request, memberB, patientOfA));
+    }
+
+    @Test
+    void createPatient_duplicateNudgeDoesNotRewriteAnotherPersonsEnrolledPatient() {
+        EnrollmentRequestDTO request = TestDataProvider.getEnrollmentRequestDTO();
+        request.setPatientId(null);
+        request.setIsDuplicateNudge(Boolean.TRUE);
+        RelatedPerson newMember = new RelatedPerson();
+        Patient enrolledOfA = notEnrolledPatientLinkedTo("member-A");
+        enrolledOfA.getIdentifierFirstRep().setValue(Constants.ENROLLED);
+
+        Bundle transactionBundle = new Bundle();
+
+        assertThrows(Validation.class, () -> ReflectionTestUtils.invokeMethod(registrationService, "createPatient",
+                request, newMember, transactionBundle, enrolledOfA));
+        verify(patientConverter, never()).mapPatient(any(), any(), any(), any());
+    }
+
+    private boolean isMemberOfAnotherPerson(EnrollmentRequestDTO request, RelatedPerson member, Patient patient) {
+        return Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(registrationService,
+                "isMemberOfAnotherPerson", request, member, patient));
+    }
+
+    private boolean isUnenrolledPatientOfAnotherPerson(EnrollmentRequestDTO request, RelatedPerson member,
+                                                       Patient patient) {
+        return Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(registrationService,
+                "isUnenrolledPatientOfAnotherPerson", request, member, patient));
+    }
+
+    private Patient notEnrolledPatientLinkedTo(String memberId) {
+        Patient patient = new Patient();
+        patient.setId("patient-1");
+        patient.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(Constants.REFERRED);
+        patient.setLink(List.of(new Patient.PatientLinkComponent()
+                .setOther(new Reference(String.format(FhirConstants.RELATED_PERSON_ID, memberId)))));
+        return patient;
+    }
+
+    private Bundle bundleOf(org.hl7.fhir.r4.model.Resource resource) {
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(resource);
+        return bundle;
+    }
+
+    /**
+     * Stubs a full registration whose FHIR reads return {@code reads} in order (member lookup, then
+     * the patient lookups); every later read is empty.
+     */
+    private void stubIdentityMatchRegistration(EnrollmentRequestDTO request, Bundle... reads) {
+        stubRegistrationDependencies(request);
+        doNothing().when(patientService).createBMIObservation(any(ObservationDTO.class), any(Bundle.class));
+        doNothing().when(fhirAssessmentMapper).createVitalObservation(any(Bundle.class),
+                any(EncounterDetailsDTO.class), anyString(), anyString(), anyString());
+        when(commonConverter.createRegularSmokerObservation(request.getBioMetrics().getIsRegularSmoker(),
+                request.getDateOfEnrollment())).thenReturn(new Observation());
+        Bundle[] rest = new Bundle[reads.length];
+        System.arraycopy(reads, 1, rest, 0, reads.length - 1);
+        rest[reads.length - 1] = new Bundle();
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(reads[0], rest);
+    }
+
+    @Test
     void isVerifiedEnrollmentReplay_falseWhenPatientLinkDoesNotMatchMember() {
         //given: an already-enrolled Patient resolved via a weaker signal (e.g. a national-ID
         //collision) whose own link points at a different member entirely.

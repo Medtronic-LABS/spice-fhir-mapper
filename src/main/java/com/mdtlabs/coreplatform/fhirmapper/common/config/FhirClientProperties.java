@@ -30,6 +30,17 @@ public class FhirClientProperties {
      */
     private int idleEvictSeconds = 30;
 
+    /** FHIR GETs at least this slow are logged at INFO; faster ones only at DEBUG (UHIS-3149). */
+    private long slowGetMs = 2000;
+
+    public long getSlowGetMs() {
+        return slowGetMs;
+    }
+
+    public void setSlowGetMs(long slowGetMs) {
+        this.slowGetMs = slowGetMs;
+    }
+
     public int getMaxConcurrentRequests() {
         return maxConcurrentRequests;
     }

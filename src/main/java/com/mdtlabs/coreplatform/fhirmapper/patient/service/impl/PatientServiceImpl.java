@@ -43,7 +43,6 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
-import org.hl7.fhir.instance.model.api.IIdType;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -8805,8 +8804,8 @@ public class PatientServiceImpl implements PatientService {
             boolean isTeleSupportFollowUp, int limit, int skip) {
         String baseUrl = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
         if (StringUtils.isBlank(patientRequestDTO.getSearchText())) {
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
-                    baseUrl));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(baseUrl)));
             return followUpFhirGet(baseUrl);
         }
         List<String> urls = buildFollowUpSearchQueryUrls(baseUrl, patientRequestDTO.getSearchText());
@@ -8815,8 +8814,8 @@ public class PatientServiceImpl implements PatientService {
             return mergedBundle;
         }
         for (String url : urls) {
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
-                    url));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(url)));
             Bundle page = followUpFhirGet(url);
             if (Objects.nonNull(page) && Objects.nonNull(page.getEntry())) {
                 getMergedBundle(page, mergedBundle);
@@ -8827,15 +8826,15 @@ public class PatientServiceImpl implements PatientService {
 
     private Bundle fetchFollowUpServiceRequests(PatientRequestDTO patientRequestDTO, int pageSize) {
         String url = buildFollowUpServiceRequestFirstUrl(patientRequestDTO, pageSize);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest-first FHIR GET -> ",
-                url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest-first FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         return followUpFhirGet(url);
     }
 
     private Bundle fetchFollowUpAppointments(PatientRequestDTO patientRequestDTO, int pageSize) {
         String url = buildFollowUpAppointmentFirstUrl(patientRequestDTO, pageSize);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment-first FHIR GET -> ",
-                url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment-first FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         return followUpFhirGet(url);
     }
 
@@ -9350,7 +9349,8 @@ public class PatientServiceImpl implements PatientService {
                         Constants.FORWARD_SLASH, memberId))
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_APPOINTMENTS_BY_ACTORS, actorRefs);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
@@ -9472,8 +9472,8 @@ public class PatientServiceImpl implements PatientService {
                             Constants.FORWARD_SLASH, memberId))
                     .collect(Collectors.joining(Constants.COMMA));
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
-                    serviceRequestUrl));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
             Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;
@@ -10013,8 +10013,8 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
                 participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Math.max(memberIds.size() * 20, 50));
-        Logger.logInfo(StringUtil.concatString(
-                "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString(
+                "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10124,7 +10124,8 @@ public class PatientServiceImpl implements PatientService {
         String identifierTokens = buildCvdObservationIdentifierTokens();
         String url = String.format(Constants.GET_CVD_OBSERVATIONS_BY_PERFORMERS, identifierTokens,
                 performerRefs, Math.max(memberIds.size() * 5, 25));
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10214,7 +10215,8 @@ public class PatientServiceImpl implements PatientService {
         String patientRefs = buildPatientRefs(patientReferences);
         String url = String.format(Constants.GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS, patientRefs,
                 Constants.DIABETES, Constants.HYPERTENSION);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10321,8 +10323,8 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.GET_ENCOUNTERS_BY_TYPE_AND_PARTICIPANTS,
                 participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 encounterType, Math.max(memberIds.size() * 5, 25));
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Encounter type=", encounterType,
-                " FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Encounter type=", encounterType,
+                " FHIR GET -> ", RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
@@ -10373,8 +10375,9 @@ public class PatientServiceImpl implements PatientService {
                             Constants.FORWARD_SLASH, memberId))
                     .collect(Collectors.joining(Constants.COMMA));
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logInfo(StringUtil.concatString(
-                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ", serviceRequestUrl));
+            Logger.logDebug(StringUtil.concatString(
+                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
             Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;

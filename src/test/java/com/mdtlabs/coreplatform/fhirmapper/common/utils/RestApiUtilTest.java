@@ -222,7 +222,8 @@ public class RestApiUtilTest {
         String searchUrl = "RelatedPerson?national-id-virtual-id-phone-search:contains=" + PHONE_NUMBER + "&_count=10";
         List<ServicesException> timeouts = new ArrayList<>();
 
-        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.INFO, () -> {
+        // UHIS-3149: the per-call GET/200 lines are DEBUG now, so capture at DEBUG to keep checking redaction.
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.DEBUG, () -> {
             ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
             stubExchangeResponse("{\"resourceType\":\"Bundle\",\"entry\":[]}");
             restApiUtil.getBatchRequest(searchUrl);
@@ -239,6 +240,8 @@ public class RestApiUtilTest {
                 && event.getFormattedMessage().contains(
                         "RelatedPerson?national-id-virtual-id-phone-search:contains=***&_count=***")));
         assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR responded 200")));
+        assertTrue(logs.stream().filter(event -> event.getFormattedMessage().contains("[getBatchRequest] FHIR"))
+                .allMatch(event -> event.getLevel() == Level.DEBUG));
         assertNoneContain(logs, PHONE_NUMBER);
         String timeoutMessage = timeouts.getFirst().getMessage();
         assertTrue(timeoutMessage.contains("national-id-virtual-id-phone-search:contains=***"));
@@ -260,6 +263,39 @@ public class RestApiUtilTest {
         assertTrue(responses.getFirst().getEntry().isEmpty());
         assertTrue(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR returned 404")
                 && event.getFormattedMessage().contains("name-national-id-search:contains=***")));
+        assertNoneContain(logs, PERSON_NAME);
+    }
+
+    /** UHIS-3149: public so other classes (follow-up list, household) log FHIR URLs masked the same way. */
+    @Test
+    void redactQueryValues_masksEveryValueAndToleratesNull() {
+        String url = "RelatedPerson?telecom=" + PHONE_NUMBER + "&identifier=http://x|" + PHONE_NUMBER + "&_count=10";
+
+        String redacted = RestApiUtil.redactQueryValues(url);
+
+        assertEquals("RelatedPerson?telecom=***&identifier=***&_count=***", redacted);
+        assertFalse(redacted.contains(PHONE_NUMBER));
+        assertNull(RestApiUtil.redactQueryValues(null));
+    }
+
+    @Test
+    void getBatchRequest_slowCall_logsAtInfoWithRedactedUrl() {
+        String searchUrl = "RelatedPerson?name-national-id-search:contains=" + PERSON_NAME;
+        FhirClientProperties properties = new FhirClientProperties();
+        properties.setSlowGetMs(0);
+        ReflectionTestUtils.setField(restApiUtil, "fhirClientProperties", properties);
+
+        List<ILoggingEvent> logs = captureRestApiUtilLogs(Level.INFO, () -> {
+            ReflectionTestUtils.setField(restApiUtil, TestConstants.FHIR_SERVER_URL, TestConstants.FHIR_SERVER_URL);
+            stubExchangeResponse("{\"resourceType\":\"Bundle\",\"entry\":[]}");
+            restApiUtil.getBatchRequest(searchUrl);
+        });
+
+        // UHIS-3149: at or over the threshold the 200 line stays at INFO; the GET line is DEBUG either way.
+        assertTrue(logs.stream().anyMatch(event -> event.getLevel() == Level.INFO
+                && event.getFormattedMessage().contains("Slow FHIR GET responded 200")
+                && event.getFormattedMessage().contains("name-national-id-search:contains=***")));
+        assertFalse(logs.stream().anyMatch(event -> event.getFormattedMessage().contains("FHIR GET -> ")));
         assertNoneContain(logs, PERSON_NAME);
     }
 

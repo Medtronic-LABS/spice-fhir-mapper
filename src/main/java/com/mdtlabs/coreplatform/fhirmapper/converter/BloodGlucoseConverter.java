@@ -11,11 +11,9 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.DateTimeType;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
-import org.hl7.fhir.r4.model.StringType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.FhirConstants;
@@ -140,58 +138,6 @@ public class BloodGlucoseConverter {
             hba1cDateTimeComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.HBA1C_DATE_TIME_KEY));
             hba1cDateTimeComponent.setValue(new DateTimeType(glucoseLogDTO.getHba1cDateTime()));
             observation.addComponent(hba1cDateTimeComponent);
-        }
-    }
-
-
-    /**
-     * Set diabetes symptoms to FHIR observation entity using glucose log details.
-     *
-     * @param observation     The FHIR Observation entity.
-     * @param glucoseLogDTO   The blood glucose log details.
-     *
-     */
-    private void setDiabetesSymptoms(Observation observation,
-                                    GlucoseLogDTO glucoseLogDTO) {
-        for (DiabetesDTO diabetesDTO: glucoseLogDTO.getDiabetes()) {
-            Observation.ObservationComponentComponent symptomComponent =
-                    new Observation.ObservationComponentComponent();
-
-            switch (diabetesDTO.getName()) {
-                case MetaCodeConstants.FREQUENT_URINATION ->
-                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.FREQUENT_URINATION_KEY));
-
-                case MetaCodeConstants.EXCESSIVE_THIRST ->
-                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.EXCESSIVE_THIRST_KEY));
-
-                case MetaCodeConstants.SIGNIFICANT_HUNGER ->
-                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.SIGNIFICANT_HUNGER_KEY));
-
-                case MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND ->
-                        symptomComponent.setCode(fhirUtils.setCodes(
-                                MetaCodeConstants.SLOW_HEALING_OR_INFECTED_FOOT_WOUND_KEY));
-
-                case MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN ->
-                        symptomComponent.setCode(fhirUtils.setCodes(
-                                MetaCodeConstants.FOOT_NUMBNESS_TINGLING_AND_OR_PAIN_KEY));
-
-                case MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS ->
-                        symptomComponent.setCode(fhirUtils.setCodes(
-                                MetaCodeConstants.SIGNIFICANT_FATIGUE_OR_WEAKNESS_KEY));
-
-                case MetaCodeConstants.UNPLANNED_WEIGHT_LOSS ->
-                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.UNPLANNED_WEIGHT_LOSS_KEY));
-
-                case MetaCodeConstants.NO_SYMPTOMS ->
-                        symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.NO_SYMPTOMS_KEY));
-
-                case MetaCodeConstants.OTHER -> {
-                    symptomComponent.setCode(fhirUtils.setCodes(MetaCodeConstants.OTHER_KEY));
-                    symptomComponent.setValue(new StringType(glucoseLogDTO.getDiabetesOtherSymptoms()));
-                }
-                default -> Logger.logInfo(diabetesDTO.getName());
-            }
-            observation.addComponent(symptomComponent);
         }
     }
 

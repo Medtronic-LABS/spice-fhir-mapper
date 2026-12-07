@@ -150,21 +150,32 @@ public class RegistrationServiceImpl implements RegistrationService {
         request.setDateOfEnrollment(resolveEnrollmentDate(request));
         request.setHealthFacilityFhirId(request.getProvenance().getOrganizationId());
 
+        // A repeated duplicate-nudge "Proceed" (e.g. an offline retry after a lost response) returns
+        // the enrollment the first call already created instead of registering yet another person.
+        EnrollmentResponseDTO proceedReplay = findRepeatedProceedReplay(request);
+        if (Objects.nonNull(proceedReplay)) {
+            return proceedReplay;
+        }
+
         // Resolve the same Member/Patient candidates createMember/createPatient would themselves
         // look up, but read-only and before any FHIR write, so a verified replay (see
         // isVerifiedEnrollmentReplay) can be short-circuited before createMember's PUT or
         // createPatient's PUT/POST ever touch the transaction bundle.
-        RelatedPerson existingMember = findExistingMember(request);
-        Patient existingPatient = findExistingPatient(request, existingMember);
-        // A duplicate-nudge "proceed enrollment" call must still be allowed to rewrite an already
-        // enrolled Patient/RelatedPerson with this request's edits (see createPatient's own
-        // alreadyEnrolled && !isDuplicateNudge check) - so this short-circuit must not fire for it,
-        // even when the resolved candidates would otherwise verify as a replay.
-        if (!Boolean.TRUE.equals(request.getIsDuplicateNudge()) && isVerifiedEnrollmentReplay(existingPatient, existingMember)) {
-            Logger.logInfo(StringUtil.concatString(
-                    "Patient already enrolled - treating as an idempotent replay for patientId: ",
-                    existingPatient.getIdPart()));
-            return buildReplayResponse(existingPatient, existingMember);
+        RelatedPerson foundMember = findExistingMember(request);
+        Patient foundPatient = findExistingPatient(request, foundMember);
+        // UHIS-3696: a national ID / BRN is not proof of identity on its own. Records that were
+        // matched only by it and belong to another person are not reused, so that person's
+        // referred/screened Member and Patient are never overwritten with this request's bio data.
+        RelatedPerson existingMember = memberToReuse(request, foundMember, foundPatient);
+        Patient existingPatient = patientToReuse(request, existingMember, foundPatient);
+        // A duplicate-nudge "proceed enrollment" call must still be allowed to rewrite the member's own
+        // already enrolled Patient/RelatedPerson with this request's edits (see createPatient's
+        // enrolled check, which lets duplicate-nudge through only for the member's own Patient and
+        // rejects another person's with Validation(4000)) - so this short-circuit must not fire for
+        // it, even when the resolved candidates would otherwise verify as a replay.
+        EnrollmentResponseDTO replay = findVerifiedReplay(request, existingMember, existingPatient);
+        if (Objects.nonNull(replay)) {
+            return replay;
         }
 
         Bundle bundle = new Bundle().setType(Bundle.BundleType.TRANSACTION);
@@ -761,9 +772,11 @@ public class RegistrationServiceImpl implements RegistrationService {
                                   Patient existingPatient) {
         boolean isDuplicateNudge = Boolean.TRUE.equals(request.getIsDuplicateNudge());
         if (Objects.nonNull(existingPatient)) {
-            boolean alreadyEnrolled = existingPatient.getIdentifier().stream()
-                    .anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED));
-            if (alreadyEnrolled && !isDuplicateNudge) {
+            // UHIS-3696: duplicate-nudge may re-write only the member's own enrolled Patient (linked to
+            // it, or named by patientId) - never another person's registered patient.
+            boolean ownPatient = isLinkedToMember(existingPatient, member)
+                    || isRequestedPatient(request.getPatientId(), existingPatient);
+            if (isEnrolled(existingPatient) && (!isDuplicateNudge || !ownPatient)) {
                 // The verified-replay short-circuit in registerPatientAndMember already handles the
                 // case where this Patient really is this same member's own prior enrollment (see
                 // isVerifiedEnrollmentReplay) - so reaching here means this Patient was instead
@@ -869,6 +882,222 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     /**
+     * The replay response when the resolved candidates verify as this same member's own completed
+     * enrollment (see {@link #isVerifiedEnrollmentReplay}), otherwise {@code null}. Never for a
+     * duplicate-nudge call, which is handled by {@link #findRepeatedProceedReplay}.
+     */
+    private EnrollmentResponseDTO findVerifiedReplay(EnrollmentRequestDTO request, RelatedPerson existingMember,
+                                                    Patient existingPatient) {
+        if (Boolean.TRUE.equals(request.getIsDuplicateNudge())
+                || !isVerifiedEnrollmentReplay(existingPatient, existingMember)) {
+            return null;
+        }
+        Logger.logInfo(StringUtil.concatString(
+                "Patient already enrolled - treating as an idempotent replay for patientId: ",
+                existingPatient.getIdPart()));
+        return buildReplayResponse(existingPatient, existingMember);
+    }
+
+    /**
+     * <p>
+     * UHIS-3696: the replay response for a repeated duplicate-nudge "Proceed" of a fresh enrollment
+     * (no {@code id}), otherwise {@code null}.
+     * </p>
+     * <p>
+     * Proceed is only offered when the duplicate check found no registered patient with this
+     * national ID / BRN (it returns a registered match first, which only allows Edit). So an
+     * enrolled Patient with this identity, whose linked member has an ENROLLMENT encounter, is the
+     * enrollment an earlier attempt of this same Proceed already created - for example an offline
+     * retry after a lost response. Returning it keeps Proceed idempotent instead of registering yet
+     * another member or failing with Validation(4000) after the patient was saved.
+     * </p>
+     * <p>
+     * Every Patient with the identity is checked, so the answer does not depend on which of the
+     * members sharing it a single lookup returns first. When the request and the member both carry
+     * a {@code base-entity-id} and they differ, it is a different registration and is not replayed
+     * (another person's enrolled Patient then ends in Validation(4000) in {@link #createPatient}).
+     * </p>
+     */
+    private EnrollmentResponseDTO findRepeatedProceedReplay(EnrollmentRequestDTO request) {
+        if (!Boolean.TRUE.equals(request.getIsDuplicateNudge()) || Objects.nonNull(request.getId())
+                || !hasIdentityValue(request)) {
+            return null;
+        }
+        Bundle patientBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(GET_PATIENT_BY_IDENTITY_TYPE_AND_VALUE,
+                        FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, request.getBioData().getIdentityValue())
+                .concat(Constants.PATIENT_ACTIVE_STATUS));
+        if (Objects.isNull(patientBundle)) {
+            return null;
+        }
+        for (Bundle.BundleEntryComponent entry : patientBundle.getEntry()) {
+            if (entry.getResource() instanceof Patient patient && isEnrolled(patient)) {
+                RelatedPerson member = findLinkedMember(patient);
+                if (Objects.nonNull(member) && isSameRegistration(request, member)
+                        && isVerifiedEnrollmentReplay(patient, member)) {
+                    Logger.logInfo(StringUtil.concatString(
+                            "Repeated duplicate-nudge Proceed - returning the enrollment already created for patientId: ",
+                            patient.getIdPart()));
+                    return buildReplayResponse(patient, member);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The active Member the Patient's own {@code link} points at, or {@code null}.
+     */
+    private RelatedPerson findLinkedMember(Patient patient) {
+        String memberId = patient.getLink().stream()
+                .map(Patient.PatientLinkComponent::getOther)
+                .filter(Objects::nonNull)
+                .map(Reference::getReference)
+                .filter(Objects::nonNull)
+                .map(fhirUtils::getIdFromReference)
+                .filter(StringUtil::isNotBlank)
+                .findFirst()
+                .orElse(null);
+        if (Objects.isNull(memberId)) {
+            return null;
+        }
+        Bundle memberBundle = restApiUtil.getBatchRequestForCurrentUser(
+                String.format(GET_MEMBER_BY_ID, memberId).concat(Constants.PATIENT_ACTIVE_STATUS));
+        return (Objects.nonNull(memberBundle) && !memberBundle.getEntry().isEmpty()
+                && memberBundle.getEntry().getFirst().getResource() instanceof RelatedPerson member) ? member : null;
+    }
+
+    /**
+     * False only when the request and the member both carry a {@code base-entity-id} and they differ.
+     */
+    private boolean isSameRegistration(EnrollmentRequestDTO request, RelatedPerson member) {
+        String requested = request.getBaseEntityId();
+        String stored = member.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .filter(StringUtil::isNotBlank)
+                .findFirst()
+                .orElse(null);
+        return StringUtil.isBlank(requested) || StringUtil.isBlank(stored) || requested.equals(stored);
+    }
+
+    /**
+     * The Member found by {@link #findExistingMember} when it may be reused, or {@code null} when it
+     * belongs to another person (see {@link #isMemberOfAnotherPerson}) and a new Member is created.
+     */
+    private RelatedPerson memberToReuse(EnrollmentRequestDTO request, RelatedPerson foundMember, Patient foundPatient) {
+        if (!isMemberOfAnotherPerson(request, foundMember, foundPatient)) {
+            return foundMember;
+        }
+        Logger.logInfo(StringUtil.concatString(
+                "Identity value matches another person's member - creating a new member instead of reusing memberId: ",
+                foundMember.getIdPart()));
+        return null;
+    }
+
+    /**
+     * The Patient found by {@link #findExistingPatient} when it may be reused, or {@code null} when it
+     * is a not-enrolled Patient of another person (see {@link #isUnenrolledPatientOfAnotherPerson})
+     * and a new Patient is created.
+     *
+     * @param memberToReuse the Member that will be reused, or null when a new Member is created
+     */
+    private Patient patientToReuse(EnrollmentRequestDTO request, RelatedPerson memberToReuse, Patient foundPatient) {
+        if (!isUnenrolledPatientOfAnotherPerson(request, memberToReuse, foundPatient)) {
+            return foundPatient;
+        }
+        Logger.logInfo(StringUtil.concatString(
+                "Identity value matches another person's not-enrolled patient - creating a new patient instead of reusing patientId: ",
+                foundPatient.getIdPart()));
+        return null;
+    }
+
+    /**
+     * <p>
+     * Whether the Member found by {@link #findExistingMember} belongs to another person. With no
+     * {@code id}, that lookup can only have matched the national ID / BRN value (both are stored
+     * under the national-id identifier), which alone does not prove the request is the same person.
+     * </p>
+     * <ul>
+     *     <li>Duplicate-nudge "Proceed": the Nurse was shown this person as a duplicate and chose to
+     *     register a new one, so it is always another person.</li>
+     *     <li>Otherwise it is another person when not enrolled: no Patient, or a Patient that is not
+     *     ENROLLED (e.g. referred or screened). An enrolled match is left to the replay check and the
+     *     Validation(4000) conflict, so an offline retry of a completed registration stays idempotent.</li>
+     * </ul>
+     * Kept when the caller named the Patient explicitly ({@code patientId}).
+     */
+    private boolean isMemberOfAnotherPerson(EnrollmentRequestDTO request, RelatedPerson existingMember,
+                                            Patient existingPatient) {
+        if (Objects.isNull(existingMember) || Objects.nonNull(request.getId()) || !hasIdentityValue(request)) {
+            return false;
+        }
+        if (Objects.nonNull(existingPatient) && isRequestedPatient(request.getPatientId(), existingPatient)) {
+            return false;
+        }
+        return Boolean.TRUE.equals(request.getIsDuplicateNudge())
+                || Objects.isNull(existingPatient)
+                || !isEnrolled(existingPatient);
+    }
+
+    /**
+     * <p>
+     * Whether the Patient found by {@link #findExistingPatient} is a not-enrolled Patient of another
+     * person: it is not linked to the Member being registered and the caller did not name it
+     * ({@code patientId}), so it can only have been matched by the national ID / BRN value - for
+     * example registering referred patient B ({@code id} = B) while referred patient A, who has a
+     * Patient, carries the same national ID.
+     * </p>
+     * <p>
+     * An enrolled Patient of another person is not dropped here: {@link #createPatient} rejects it
+     * with Validation(4000), duplicate-nudge or not.
+     * </p>
+     *
+     * @param existingMember the Member that will be reused, or null when a new Member is created
+     */
+    private boolean isUnenrolledPatientOfAnotherPerson(EnrollmentRequestDTO request, RelatedPerson existingMember,
+                                                       Patient existingPatient) {
+        return Objects.nonNull(existingPatient)
+                && hasIdentityValue(request)
+                && !isEnrolled(existingPatient)
+                && !isRequestedPatient(request.getPatientId(), existingPatient)
+                && !isLinkedToMember(existingPatient, existingMember);
+    }
+
+    private boolean hasIdentityValue(EnrollmentRequestDTO request) {
+        return Objects.nonNull(request.getBioData()) && StringUtil.isNotBlank(request.getBioData().getIdentityValue());
+    }
+
+    /**
+     * Whether the Patient's own {@code link} points at this Member (a Member that is not saved yet never matches).
+     */
+    private boolean isLinkedToMember(Patient patient, RelatedPerson member) {
+        if (Objects.isNull(member) || StringUtil.isBlank(member.getIdPart())) {
+            return false;
+        }
+        return patient.getLink().stream()
+                .map(Patient.PatientLinkComponent::getOther)
+                .filter(Objects::nonNull)
+                .map(Reference::getReference)
+                .filter(Objects::nonNull)
+                .anyMatch(reference -> Objects.equals(member.getIdPart(), fhirUtils.getIdFromReference(reference)));
+    }
+
+    /**
+     * Whether the client-supplied patientId (a bare id or a {@code Patient/<id>} reference) names this Patient.
+     */
+    private boolean isRequestedPatient(String requestPatientId, Patient patient) {
+        if (StringUtil.isBlank(requestPatientId) || StringUtil.isBlank(patient.getIdPart())) {
+            return false;
+        }
+        return Objects.equals(fhirUtils.getIdFromReference(requestPatientId), patient.getIdPart());
+    }
+
+    private boolean isEnrolled(Patient patient) {
+        return patient.getIdentifier().stream()
+                .anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED));
+    }
+
+    /**
      * <p>
      * Confirms a Patient found by {@link #findExistingPatient}'s lookup cascade really is this
      * exact member's own prior successful enrollment, rather than a match resolved via a weaker
@@ -882,9 +1111,7 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (Objects.isNull(existingPatient) || Objects.isNull(existingMember) || StringUtil.isBlank(existingMember.getIdPart())) {
             return false;
         }
-        boolean alreadyEnrolled = existingPatient.getIdentifier().stream()
-                .anyMatch(id -> Objects.equals(id.getValue(), Constants.ENROLLED));
-        if (!alreadyEnrolled) {
+        if (!isEnrolled(existingPatient)) {
             return false;
         }
         boolean patientLinkedToMember = existingPatient.getLink().stream()

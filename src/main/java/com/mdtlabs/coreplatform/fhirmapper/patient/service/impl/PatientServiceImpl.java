@@ -43,7 +43,6 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
-import org.hl7.fhir.instance.model.api.IIdType;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -1424,37 +1423,35 @@ public class PatientServiceImpl implements PatientService {
      * {@inheritDoc}
      */
     @Override
-    public PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData) {
-        if (!isValidDuplicateNudgeRequest(bioData)) {
+    public PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData, String memberId) {
+        if (Objects.isNull(bioData)) {
             throw new DataNotAcceptableException(1018);
         }
-        String fullName = bioData.getFullName();
-        String phoneNumber = StringUtils.trimToEmpty(bioData.getPhoneNumber());
         String nationalId = StringUtils.trimToEmpty(bioData.getIdentityValue());
-
-        Bundle mergedBundle = new Bundle();
-        if (StringUtils.isNotBlank(phoneNumber)) {
-            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
-            Bundle phoneBundle = restApiUtil.getBatchRequestForCurrentUser(
-                    String.format(Constants.GET_RELATED_PERSON_BY_PHONE_COUNT, phoneNumber));
-            mergeRelatedPersons(phoneBundle, mergedBundle);
-        }
-        if (StringUtils.isNotBlank(nationalId)) {
-            // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
-            Bundle nationalIdBundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
-                    Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
-                    FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
-            mergeRelatedPersons(nationalIdBundle, mergedBundle);
-        }
-        if (mergedBundle.getEntry().isEmpty()) {
+        if (StringUtils.isBlank(nationalId)) {
             return null;
         }
-        return mergedBundle.getEntry().stream()
+        String currentMemberId = StringUtils.trimToEmpty(memberId);
+        // UHIS-3529: duplicate check is limited to the caller's district (no cross-partition _ALL search).
+        Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(String.format(
+                Constants.GET_RELATED_PERSON_BY_IDENTIFIER_COUNT,
+                FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID, nationalId));
+        if (Objects.isNull(bundle) || bundle.getEntry().isEmpty()) {
+            return null;
+        }
+        List<RelatedPerson> duplicates = bundle.getEntry().stream()
                 .map(Bundle.BundleEntryComponent::getResource)
+                .filter(Objects::nonNull)
                 .filter(resource -> ResourceType.RelatedPerson.equals(resource.getResourceType()))
                 .map(RelatedPerson.class::cast)
-                .filter(relatedPerson -> isMatchingDuplicate(relatedPerson, fullName, phoneNumber, nationalId))
+                .filter(relatedPerson -> isNationalIdDuplicate(relatedPerson, nationalId, currentMemberId))
+                .toList();
+        // Several referred (not enrolled) members can share a national ID, alongside at most one
+        // enrolled one: the enrolled member wins, otherwise the first referred member is returned.
+        return duplicates.stream()
+                .filter(relatedPerson -> !isNonRegisteredRelatedPerson(relatedPerson))
                 .findFirst()
+                .or(() -> duplicates.stream().findFirst())
                 .map(relatedPerson -> searchPersonDetailsConverter.convertToPatientDetails(
                         relatedPerson,
                         new PatientDetailsDTO()))
@@ -1462,91 +1459,26 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Validates if the duplicate nudge request is valid.
+     * Checks if the related person is a duplicate of the member being registered: it is active,
+     * it is not the member itself, and it carries the same national ID.
      *
-     * @param bioData bioData
-     * @return true if the duplicate nudge request is valid, otherwise false
+     * @param relatedPerson related person found by the national ID search
+     * @param nationalId national id being registered
+     * @param currentMemberId id of the member being registered, empty when it is a new member
+     * @return true if the related person is a different member with the same national ID
      */
-    private boolean isValidDuplicateNudgeRequest(BioDataDTO bioData) {
-        return Objects.nonNull(bioData)
-                && StringUtils.isNotBlank(bioData.getFullName())
-                && (StringUtils.isNotBlank(bioData.getPhoneNumber()) || StringUtils.isNotBlank(bioData.getIdentityValue()));
-    }
-
-    /**
-     * Merges the related persons from the source bundle to the target bundle.
-     *
-     * @param sourceBundle source bundle
-     * @param targetBundle target bundle
-     */
-    private void mergeRelatedPersons(Bundle sourceBundle, Bundle targetBundle) {
-        if (Objects.isNull(sourceBundle) || Objects.isNull(sourceBundle.getEntry()) || sourceBundle.getEntry().isEmpty()) {
-            return;
-        }
-        Set<String> existingIds = targetBundle.getEntry().stream()
-                .map(Bundle.BundleEntryComponent::getResource)
-                .filter(Objects::nonNull)
-                .map(Resource::getIdElement)
-                .filter(Objects::nonNull)
-                .map(IIdType::getIdPart)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-
-        sourceBundle.getEntry().stream()
-                .filter(entry -> Objects.nonNull(entry.getResource()))
-                .filter(entry -> ResourceType.RelatedPerson.equals(entry.getResource().getResourceType()))
-                .filter(entry -> Objects.nonNull(entry.getResource().getIdElement()))
-                .filter(entry -> StringUtils.isNotBlank(entry.getResource().getIdElement().getIdPart()))
-                .filter(entry -> existingIds.add(entry.getResource().getIdElement().getIdPart()))
-                .forEach(targetBundle::addEntry);
-    }
-
-    /**
-     * Checks if the related person matches the duplicate nudge criteria.
-     *
-     * @param relatedPerson related person
-     * @param fullName full name
-     * @param phoneNumber phone number
-     * @param nationalId national id
-     * @return true if the related person matches the duplicate nudge criteria, otherwise false
-     */
-    private boolean isMatchingDuplicate(RelatedPerson relatedPerson, String fullName, String phoneNumber, String nationalId) {
+    private boolean isNationalIdDuplicate(RelatedPerson relatedPerson, String nationalId, String currentMemberId) {
         if (!relatedPerson.getActive()) {
             return false;
         }
-        if (isNonRegisteredRelatedPerson(relatedPerson)) {
+        if (StringUtils.isNotBlank(currentMemberId)
+                && StringUtils.equals(relatedPerson.getIdElement().getIdPart(), currentMemberId)) {
             return false;
         }
-        String relatedPersonName = extractRelatedPersonName(relatedPerson);
-        boolean nameMatch = StringUtils.equalsIgnoreCase(StringUtils.normalizeSpace(relatedPersonName),
-                StringUtils.normalizeSpace(fullName));
-        boolean phoneMatch = StringUtils.isNotBlank(phoneNumber) && relatedPerson.getTelecom().stream()
-                .filter(telecom -> Objects.nonNull(telecom.getValue()))
-                .anyMatch(telecom -> StringUtils.equals(StringUtils.trim(telecom.getValue()), phoneNumber));
-        boolean nationalIdMatch = StringUtils.isNotBlank(nationalId) && relatedPerson.getIdentifier().stream()
+        return relatedPerson.getIdentifier().stream()
                 .filter(identifier -> Objects.nonNull(identifier.getSystem()) && Objects.nonNull(identifier.getValue()))
                 .anyMatch(identifier -> isNationalIdSystem(identifier.getSystem())
                         && StringUtils.equals(StringUtils.trim(identifier.getValue()), nationalId));
-        return (nameMatch && phoneMatch) || nationalIdMatch;
-    }
-
-    /**
-     * Extracts the related person name.
-     *
-     * @param relatedPerson related person
-     * @return related person name
-     */
-    private String extractRelatedPersonName(RelatedPerson relatedPerson) {
-        if (!relatedPerson.getName().isEmpty()) {
-            if (StringUtils.isNotBlank(relatedPerson.getName().getFirst().getText())) {
-                return relatedPerson.getName().getFirst().getText();
-            }
-            String givenName = relatedPerson.getName().getFirst().getGiven().isEmpty()
-                    ? Constants.EMPTY_STRING
-                    : relatedPerson.getName().getFirst().getGiven().getFirst().getValue();
-            return StringUtil.concatString(givenName, Constants.EMPTY_SPACE, relatedPerson.getName().getFirst().getFamily()).trim();
-        }
-        return Constants.EMPTY_STRING;
     }
 
     /**
@@ -1560,9 +1492,9 @@ public class PatientServiceImpl implements PatientService {
     }
 
     /**
-     * Duplicate nudge is only for members who are not yet registered.
+     * Checks whether the related person is a referred member that has not been enrolled yet.
      * If {@code patient-registered} identifier is absent, treat as not registered (same as value false).
-     * Value {@code true} means already registered and must not count as a duplicate for this flow.
+     * Value {@code true} is set on enrollment and marks an enrolled member.
      */
     private boolean isNonRegisteredRelatedPerson(RelatedPerson relatedPerson) {
         Optional<String> registeredValue = relatedPerson.getIdentifier().stream()
@@ -8872,8 +8804,8 @@ public class PatientServiceImpl implements PatientService {
             boolean isTeleSupportFollowUp, int limit, int skip) {
         String baseUrl = buildFollowUpRelatedPersonUrl(patientRequestDTO, isTeleSupportFollowUp, limit, skip);
         if (StringUtils.isBlank(patientRequestDTO.getSearchText())) {
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
-                    baseUrl));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(baseUrl)));
             return followUpFhirGet(baseUrl);
         }
         List<String> urls = buildFollowUpSearchQueryUrls(baseUrl, patientRequestDTO.getSearchText());
@@ -8882,8 +8814,8 @@ public class PatientServiceImpl implements PatientService {
             return mergedBundle;
         }
         for (String url : urls) {
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
-                    url));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] RelatedPerson FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(url)));
             Bundle page = followUpFhirGet(url);
             if (Objects.nonNull(page) && Objects.nonNull(page.getEntry())) {
                 getMergedBundle(page, mergedBundle);
@@ -8894,15 +8826,15 @@ public class PatientServiceImpl implements PatientService {
 
     private Bundle fetchFollowUpServiceRequests(PatientRequestDTO patientRequestDTO, int pageSize) {
         String url = buildFollowUpServiceRequestFirstUrl(patientRequestDTO, pageSize);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest-first FHIR GET -> ",
-                url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest-first FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         return followUpFhirGet(url);
     }
 
     private Bundle fetchFollowUpAppointments(PatientRequestDTO patientRequestDTO, int pageSize) {
         String url = buildFollowUpAppointmentFirstUrl(patientRequestDTO, pageSize);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment-first FHIR GET -> ",
-                url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment-first FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         return followUpFhirGet(url);
     }
 
@@ -9417,7 +9349,8 @@ public class PatientServiceImpl implements PatientService {
                         Constants.FORWARD_SLASH, memberId))
                 .collect(Collectors.joining(Constants.COMMA));
         String url = String.format(Constants.GET_APPOINTMENTS_BY_ACTORS, actorRefs);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Appointment FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
@@ -9539,8 +9472,8 @@ public class PatientServiceImpl implements PatientService {
                             Constants.FORWARD_SLASH, memberId))
                     .collect(Collectors.joining(Constants.COMMA));
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
-                    serviceRequestUrl));
+            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
             Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;
@@ -10080,8 +10013,8 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.GET_NCD_MEDICAL_REVIEW_ENCOUNTERS_BY_PARTICIPANTS,
                 participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Math.max(memberIds.size() * 20, 50));
-        Logger.logInfo(StringUtil.concatString(
-                "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString(
+                "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10191,7 +10124,8 @@ public class PatientServiceImpl implements PatientService {
         String identifierTokens = buildCvdObservationIdentifierTokens();
         String url = String.format(Constants.GET_CVD_OBSERVATIONS_BY_PERFORMERS, identifierTokens,
                 performerRefs, Math.max(memberIds.size() * 5, 25));
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10281,7 +10215,8 @@ public class PatientServiceImpl implements PatientService {
         String patientRefs = buildPatientRefs(patientReferences);
         String url = String.format(Constants.GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS, patientRefs,
                 Constants.DIABETES, Constants.HYPERTENSION);
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ",
+                RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGetAllPages(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
@@ -10388,8 +10323,8 @@ public class PatientServiceImpl implements PatientService {
         String url = String.format(Constants.GET_ENCOUNTERS_BY_TYPE_AND_PARTICIPANTS,
                 participantRefs, FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL,
                 encounterType, Math.max(memberIds.size() * 5, 25));
-        Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] Encounter type=", encounterType,
-                " FHIR GET -> ", url));
+        Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Encounter type=", encounterType,
+                " FHIR GET -> ", RestApiUtil.redactQueryValues(url)));
         Bundle bundle = followUpFhirGet(url);
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return result;
@@ -10440,8 +10375,9 @@ public class PatientServiceImpl implements PatientService {
                             Constants.FORWARD_SLASH, memberId))
                     .collect(Collectors.joining(Constants.COMMA));
             String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logInfo(StringUtil.concatString(
-                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ", serviceRequestUrl));
+            Logger.logDebug(StringUtil.concatString(
+                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ",
+                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
             Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
             if (Objects.isNull(serviceRequestBundle.getEntry())) {
                 continue;

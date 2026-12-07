@@ -124,6 +124,8 @@ fhir:
     max-concurrent-requests: ${FHIR_CLIENT_MAX_CONCURRENT_REQUESTS:80}
     acquire-timeout-ms: ${FHIR_CLIENT_ACQUIRE_TIMEOUT_MS:30000}
     idle-evict-seconds: ${FHIR_CLIENT_IDLE_EVICT_SECONDS:30}
+    # FHIR GETs at least this slow are logged at INFO as "Slow FHIR GET"; faster ones only at DEBUG (UHIS-3149).
+    slow-get-ms: ${FHIR_CLIENT_SLOW_GET_MS:2000}
     retry:
       max-attempts: ${FHIR_CLIENT_RETRY_MAX_ATTEMPTS:6}
       initial-backoff-ms: ${FHIR_CLIENT_RETRY_INITIAL_BACKOFF_MS:500}

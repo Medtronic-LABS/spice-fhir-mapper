@@ -1114,7 +1114,9 @@ public class HouseholdServiceImpl implements HouseholdService {
             url = StringUtil.concatString(url, Constants.AND, String.format(Constants.PROJECTION_PARAMS,
                     String.join(Constants.COMMA, projections)));
         }
-        LoggerFactory.getLogger(HouseholdServiceImpl.class).info("url  =========: {}", url);
+        if (LOGGER.isDebugEnabled()) {
+            LOGGER.debug("url  =========: {}", RestApiUtil.redactQueryValues(url));
+        }
         return restApiUtil.getBatchRequestForCurrentUser(url);
     }
 
@@ -1407,7 +1409,7 @@ public class HouseholdServiceImpl implements HouseholdService {
     public List<HouseholdMemberDTO> getHouseholdMemberList(RequestDTO request) {
         List<HouseholdMemberDTO> householdMemberList = new ArrayList<>();
         Bundle bundle;
-        LoggerFactory.getLogger(HouseholdServiceImpl.class).info("roleName  =========: {}", request.getRoleName());
+        LoggerFactory.getLogger(HouseholdServiceImpl.class).debug("roleName  =========: {}", request.getRoleName());
         if (isVillageScopeSkipRole(request.getRoleName())) {
             Long spiceUserId = Objects.isNull(request.getUserId()) ? null : request.getUserId();
             bundle = getHouseholdMemberByUserId(spiceUserId, request.getLastSyncTime(),

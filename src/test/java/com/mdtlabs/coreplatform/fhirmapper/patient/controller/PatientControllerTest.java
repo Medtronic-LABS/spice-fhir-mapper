@@ -143,9 +143,10 @@ class PatientControllerTest {
         bioDataDTO.setFirstName("Tetrra");
         bioDataDTO.setPhoneNumber("01349434694");
         requestDTO.setBioData(bioDataDTO);
+        requestDTO.setId("11");
         PatientDetailsDTO  patientDetailsDTO = new PatientDetailsDTO();
         patientDetailsDTO.setName("Tetrra");
-        when(patientService.validateDuplicateNudge(requestDTO.getBioData())).thenReturn(patientDetailsDTO);
+        when(patientService.validateDuplicateNudge(requestDTO.getBioData(), "11")).thenReturn(patientDetailsDTO);
 
         PatientDetailsDTO response = patientController.validateDuplicateNudge(requestDTO);
         Assertions.assertNotNull(response);

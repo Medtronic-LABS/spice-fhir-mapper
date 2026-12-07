@@ -186,10 +186,11 @@ public class RestApiUtil {
     /**
      * Returns the URL with every query value replaced by {@code ***}, keeping the path and the
      * parameter names. Search URLs carry patient phone numbers, names and national ids in their
-     * values, so only this form may be logged or put into an exception message (UHIS-3144).
+     * values, so only this form may be logged or put into an exception message (UHIS-3144). Public so
+     * other classes that log FHIR URLs mask them the same way (UHIS-3149).
      */
-    private static String redactQueryValues(String url) {
-        return url.replaceAll("=[^&]*", "=***");
+    public static String redactQueryValues(String url) {
+        return Objects.isNull(url) ? null : url.replaceAll("=[^&]*", "=***");
     }
 
     /**
@@ -514,7 +515,7 @@ public class RestApiUtil {
 
     private Bundle fetchBundle(String requestUri, boolean bypassSearchCache) {
         String loggableUri = redactQueryValues(requestUri);
-        log.info("[getBatchRequest] FHIR GET -> {}", loggableUri);
+        log.debug("[getBatchRequest] FHIR GET -> {}", loggableUri);
         HttpHeaders headers = buildHeaders();
         if (bypassSearchCache) {
             headers.setCacheControl(CacheControl.noCache().getHeaderValue());
@@ -527,8 +528,14 @@ public class RestApiUtil {
                         String.class);
                 Bundle bundle = fhirContext.newJsonParser().parseResource(Bundle.class, res.getBody());
                 int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
-                log.info("[getBatchRequest] FHIR responded 200, entry count={}, durationMs={}, url={}",
-                        entryCount, System.currentTimeMillis() - startedAt, loggableUri);
+                long durationMs = System.currentTimeMillis() - startedAt;
+                if (durationMs >= fhirClientProperties.getSlowGetMs()) {
+                    log.info("[getBatchRequest] Slow FHIR GET responded 200, entry count={}, durationMs={}, url={}",
+                            entryCount, durationMs, loggableUri);
+                } else {
+                    log.debug("[getBatchRequest] FHIR responded 200, entry count={}, durationMs={}, url={}",
+                            entryCount, durationMs, loggableUri);
+                }
                 return bundle;
             } catch (DataNotFoundException e) {
                 // The shared RestTemplate's error handler (RestTemplateResponseErrorHandler) remaps a 404

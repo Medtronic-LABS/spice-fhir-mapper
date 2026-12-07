@@ -700,13 +700,15 @@ public class HouseholdServiceImpl implements HouseholdService {
 
     /**
      * Returns the member URL: either from mapping existing member to household or from posting new member to bundle.
+     * In the update flow ({@code householdIdForMembers} non-null) the household id is set on both existing and new
+     * members before mapping, so a member added to an existing household gets its household-id identifier.
      */
     private String getOrCreateMemberUrl(HouseholdMemberDTO member, Bundle bundle, List<String> fullUrls,
                                          int index, String householdIdForMembers) {
+        if (householdIdForMembers != null) {
+            member.setHouseholdId(householdIdForMembers);
+        }
         if (StringUtils.isNotBlank(member.getId())) {
-            if (householdIdForMembers != null) {
-                member.setHouseholdId(householdIdForMembers);
-            }
             return mapMemberToHousehold(member, bundle);
         }
         return postBundleHouseholdMember(member, bundle, fullUrls.get(index));

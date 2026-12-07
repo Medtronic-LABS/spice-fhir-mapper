@@ -2202,43 +2202,221 @@ public class HouseholdServiceImplTest {
     }
 
     private Bundle mapMembersThroughRealMapper(List<HouseholdMemberDTO> members) {
-        FhirMapper realMapper = new FhirMapper();
-        ReflectionTestUtils.setField(realMapper, "fhirUtils", fhirUtils);
-        ReflectionTestUtils.setField(householdService, "fhirMapper", realMapper);
+        return mapMembersThroughRealMapper(members, null);
+    }
+
+    /**
+     * Runs members through processHouseholdMembersWithGuardianResolution with the real FhirMapper.
+     * householdIdForMembers is null for the create flow and the household's Group id for the update flow.
+     */
+    private Bundle mapMembersThroughRealMapper(List<HouseholdMemberDTO> members, String householdIdForMembers) {
+        installRealMapper();
         try {
-            doAnswer(invocation -> {
-                Bundle target = invocation.getArgument(4);
-                target.addEntry()
-                        .setFullUrl(invocation.getArgument(1))
-                        .setResource(invocation.getArgument(3))
-                        .getRequest()
-                        .setMethod(invocation.getArgument(2))
-                        .setUrl(invocation.getArgument(0));
-                return null;
-            }).when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(Bundle.class), any());
-
-            HealthFacilityRequestDTO facility = new HealthFacilityRequestDTO();
-            Chiefdom chiefdom = new Chiefdom();
-            chiefdom.setCode("1");
-            facility.setChiefdom(chiefdom);
-            when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(facility);
-            when(adminServiceApiInterface.getMemberSequenceByVillageId(any(), any(), any())).thenReturn(1L);
-            when(adminServiceApiInterface.getVillageDetailsByVillageId(any(), any(), any()))
-                    .thenReturn(TestDataProvider.getVillageDTO());
-
-            TestDataProvider.init();
-            TestDataProvider.getStaticMock();
-
             HouseholdDTO household = new HouseholdDTO();
             household.setHouseholdMembers(members);
             Bundle bundle = new Bundle();
             ReflectionTestUtils.invokeMethod(householdService, "processHouseholdMembersWithGuardianResolution",
-                    household, bundle, new ArrayList<Group.GroupCharacteristicComponent>(), null);
+                    household, bundle, new ArrayList<Group.GroupCharacteristicComponent>(), householdIdForMembers);
             return bundle;
         } finally {
-            ReflectionTestUtils.setField(householdService, "fhirMapper", fhirMapper);
-            TestDataProvider.cleanUp();
+            restoreMockMapper();
         }
+    }
+
+    /** Swaps in the real FhirMapper, records setBundle calls into the target bundle and stubs patientId lookups. */
+    private void installRealMapper() {
+        FhirMapper realMapper = new FhirMapper();
+        ReflectionTestUtils.setField(realMapper, "fhirUtils", fhirUtils);
+        ReflectionTestUtils.setField(householdService, "fhirMapper", realMapper);
+        doAnswer(invocation -> {
+            Bundle target = invocation.getArgument(4);
+            target.addEntry()
+                    .setFullUrl(invocation.getArgument(1))
+                    .setResource(invocation.getArgument(3))
+                    .getRequest()
+                    .setMethod(invocation.getArgument(2))
+                    .setUrl(invocation.getArgument(0));
+            return null;
+        }).when(fhirUtils).setBundle(anyString(), anyString(), any(), any(), any(Bundle.class), any());
+
+        HealthFacilityRequestDTO facility = new HealthFacilityRequestDTO();
+        Chiefdom chiefdom = new Chiefdom();
+        chiefdom.setCode("1");
+        facility.setChiefdom(chiefdom);
+        when(adminServiceApiInterface.getHealthFacilityByFhirId(any(), any(), any())).thenReturn(facility);
+        when(adminServiceApiInterface.getMemberSequenceByVillageId(any(), any(), any())).thenReturn(1L);
+        when(adminServiceApiInterface.getVillageDetailsByVillageId(any(), any(), any()))
+                .thenReturn(TestDataProvider.getVillageDTO());
+
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+    }
+
+    private void restoreMockMapper() {
+        ReflectionTestUtils.setField(householdService, "fhirMapper", fhirMapper);
+        TestDataProvider.cleanUp();
+    }
+
+    private static List<String> householdIdsOf(RelatedPerson person) {
+        return person.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(org.hl7.fhir.r4.model.Identifier::getValue)
+                .toList();
+    }
+
+    private static Bundle.BundleEntryComponent relatedPersonEntryNamed(Bundle bundle, String name) {
+        return bundle.getEntry().stream()
+                .filter(entry -> entry.getResource() instanceof RelatedPerson person
+                        && name.equals(person.getNameFirstRep().getText()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    /**
+     * Household update with a new member (no FHIR id), as data migration sends it: the household id must be
+     * on the member before mapping, so the new RelatedPerson is POSTed with the household-id identifier.
+     */
+    @Test
+    void updateHousehold_newMemberWithoutId_getsHouseholdIdIdentifier() {
+        when(fhirUtils.getUniqueId()).thenReturn("newMember");
+        stubHouseholdUpdateWithLocationAndMember();
+        HouseholdMemberDTO newMember = bundleMember("newMember", "ref-new", null);
+        Assertions.assertNull(newMember.getId());
+        Assertions.assertNull(newMember.getHouseholdId());
+        HouseholdDTO householdDTO = getHouseholdForMemberIdTest(newMember);
+        householdDTO.setHouseholdMembers(new ArrayList<>(List.of(newMember)));
+        ArgumentCaptor<Bundle> posted = ArgumentCaptor.forClass(Bundle.class);
+
+        installRealMapper();
+        try {
+            householdService.updateHousehold(householdDTO);
+        } finally {
+            restoreMockMapper();
+        }
+
+        verify(fhirBundlePoster).post(posted.capture());
+        Bundle.BundleEntryComponent entry = relatedPersonEntryNamed(posted.getValue(), "newMember");
+        Assertions.assertEquals(Bundle.HTTPVerb.POST, entry.getRequest().getMethod());
+        Assertions.assertEquals(List.of(HOUSEHOLD_ID_TEST), householdIdsOf((RelatedPerson) entry.getResource()));
+        Assertions.assertEquals(HOUSEHOLD_ID_TEST, newMember.getHouseholdId());
+    }
+
+    /** New member in the update flow, mapped directly: household id set before mapping, identifier written once. */
+    @Test
+    void processHouseholdMembers_updateFlow_newMemberGetsHouseholdIdBeforeMapping() {
+        when(fhirUtils.getUniqueId()).thenReturn("newMember");
+        HouseholdMemberDTO newMember = bundleMember("newMember", "ref-new", null);
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(newMember), HOUSEHOLD_ID_TEST);
+
+        Assertions.assertEquals(HOUSEHOLD_ID_TEST, newMember.getHouseholdId());
+        Assertions.assertEquals(List.of(HOUSEHOLD_ID_TEST), householdIdsOf(relatedPersonNamed(bundle, "newMember")));
+    }
+
+    /** Existing member (has a FHIR id) in the update flow: still PUT, still gets the household-id identifier. */
+    @Test
+    void processHouseholdMembers_updateFlow_existingMemberKeepsBehaviour() {
+        stubHouseholdUpdateWithLocationAndMember();
+        HouseholdMemberDTO existing = getExistingMemberForUpdate(PATIENT_ID_TEST);
+        existing.setGender("female");
+        existing.setLatitude(1.0);
+        existing.setLongitude(1.0);
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(existing), HOUSEHOLD_ID_TEST);
+
+        Assertions.assertEquals(HOUSEHOLD_ID_TEST, existing.getHouseholdId());
+        Bundle.BundleEntryComponent entry = relatedPersonEntryNamed(bundle, TestConstants.NAME);
+        Assertions.assertEquals(Bundle.HTTPVerb.PUT, entry.getRequest().getMethod());
+        Assertions.assertEquals(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                Constants.FORWARD_SLASH, MEMBER_ID_TEST), entry.getRequest().getUrl());
+        Assertions.assertEquals(List.of(HOUSEHOLD_ID_TEST), householdIdsOf((RelatedPerson) entry.getResource()));
+    }
+
+    /** A null householdIdForMembers (create flow) leaves the member's own householdId untouched: null stays null. */
+    @Test
+    void processHouseholdMembers_nullHouseholdId_newMemberHouseholdIdStaysNull() {
+        when(fhirUtils.getUniqueId()).thenReturn("newMember");
+        HouseholdMemberDTO newMember = bundleMember("newMember", "ref-new", null);
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(newMember), null);
+
+        Assertions.assertNull(newMember.getHouseholdId());
+        Assertions.assertTrue(householdIdsOf(relatedPersonNamed(bundle, "newMember")).isEmpty());
+    }
+
+    /** A null householdIdForMembers never clears a householdId the caller already put on the member. */
+    @Test
+    void processHouseholdMembers_nullHouseholdId_keepsCallerHouseholdId() {
+        when(fhirUtils.getUniqueId()).thenReturn("newMember");
+        HouseholdMemberDTO newMember = bundleMember("newMember", "ref-new", null);
+        newMember.setHouseholdId("callerHousehold");
+
+        Bundle bundle = mapMembersThroughRealMapper(List.of(newMember), null);
+
+        Assertions.assertEquals("callerHousehold", newMember.getHouseholdId());
+        Assertions.assertEquals(List.of("callerHousehold"), householdIdsOf(relatedPersonNamed(bundle, "newMember")));
+    }
+
+    /**
+     * Create flow is unchanged: members are POSTed without household-id (the Group id is not known yet), and
+     * updateHouseholdIdInMemberResource stamps it after the Group is created.
+     */
+    @Test
+    void createHousehold_membersGetHouseholdIdOnlyFromPostCreateStamp() {
+        when(fhirUtils.getUniqueId()).thenReturn("location", "head");
+        HouseholdMemberDTO head = bundleMember("head", "ref-head", null);
+        HouseholdDTO householdDTO = new HouseholdDTO();
+        householdDTO.setName(TestConstants.NAME);
+        householdDTO.setHouseholdNo("H0090");
+        householdDTO.setVillageId("1");
+        householdDTO.setLatitude(1.0);
+        householdDTO.setLongitude(1.0);
+        householdDTO.setProvenance(TestDataProvider.getProvenance());
+        householdDTO.setHouseholdMembers(new ArrayList<>(List.of(head)));
+
+        // Stored Group as FHIR returns it after the create: the member characteristic is keyed by the
+        // patientId generated during the create, so build it when the Group is read back.
+        RelatedPerson stored = new RelatedPerson();
+        stored.setId(MEMBER_ID_TEST);
+        Bundle memberBundle = new Bundle();
+        memberBundle.addEntry().setResource(stored);
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("Group?_id")), any()))
+                .thenAnswer(invocation -> {
+                    Group storedGroup = new Group();
+                    storedGroup.setId(HOUSEHOLD_ID_TEST);
+                    storedGroup.addCharacteristic().setCode(new CodeableConcept().setText(head.getPatientId()))
+                            .setValue(new Reference(StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                                    Constants.FORWARD_SLASH, MEMBER_ID_TEST)));
+                    Bundle groupBundle = new Bundle();
+                    groupBundle.addEntry().setResource(storedGroup);
+                    return groupBundle;
+                });
+        when(restApiUtil.getBatchRequest(argThat(url -> url != null && url.startsWith("RelatedPerson?_id")), any()))
+                .thenReturn(memberBundle);
+        when(fhirUtils.getIdFromHistoryUrl(any())).thenReturn(MEMBER_ID_TEST);
+        when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(Map.of(String.valueOf(ResourceType.Group),
+                List.of(HOUSEHOLD_ID_TEST)));
+        when(fhirBundlePoster.post(any(Bundle.class)))
+                .thenReturn(new ResponseEntity<>(new FhirResponseDTO(), HttpStatus.OK));
+        ArgumentCaptor<Bundle> posted = ArgumentCaptor.forClass(Bundle.class);
+
+        installRealMapper();
+        try {
+            householdService.createHousehold(householdDTO);
+        } finally {
+            restoreMockMapper();
+        }
+
+        verify(fhirBundlePoster, times(2)).post(posted.capture());
+        RelatedPerson created = (RelatedPerson) relatedPersonEntryNamed(posted.getAllValues().get(0), "head").getResource();
+        Assertions.assertTrue(householdIdsOf(created).isEmpty());
+        RelatedPerson stamped = posted.getAllValues().get(1).getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(RelatedPerson.class::isInstance)
+                .map(RelatedPerson.class::cast)
+                .findFirst().orElseThrow();
+        Assertions.assertEquals(List.of(HOUSEHOLD_ID_TEST), householdIdsOf(stamped));
+        Assertions.assertEquals(HOUSEHOLD_ID_TEST, head.getHouseholdId());
     }
 
     private HouseholdMemberDTO bundleMember(String name, String referenceId, Long guardianId) {

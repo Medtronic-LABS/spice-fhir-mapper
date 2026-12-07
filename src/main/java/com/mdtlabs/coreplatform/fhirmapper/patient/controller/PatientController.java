@@ -193,12 +193,12 @@ public class PatientController {
     /**
      * Validates duplicate patient for nudge flow using bio data.
      *
-     * @param requestDTO request containing bioData
+     * @param requestDTO request containing bioData and the id of the member being registered
      * @return {@link PatientDetailsDTO} when duplicate exists
      */
     @PostMapping("/validate-duplicate-nudge")
     public PatientDetailsDTO validateDuplicateNudge(@RequestBody RequestDTO requestDTO) {
-        return patientService.validateDuplicateNudge(requestDTO.getBioData());
+        return patientService.validateDuplicateNudge(requestDTO.getBioData(), requestDTO.getId());
     }
 
     /**

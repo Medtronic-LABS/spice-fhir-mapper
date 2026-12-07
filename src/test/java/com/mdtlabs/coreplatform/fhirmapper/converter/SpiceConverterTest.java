@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.hl7.fhir.r4.model.CodeableConcept;
+import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DateTimeType;
+import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.Identifier;
 import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Quantity;
@@ -22,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.constants.MetaCodeConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AssessmentDTO;
@@ -241,4 +244,21 @@ class SpiceConverterTest {
         //then
         spiceConverter.setPatientBioDetails(relatedPerson, assessmentDTO);
     }
+
+    /** UHIS-3149: gender OTHER and phone use WORK both reach the default branches, which only log (now at DEBUG). */
+    @Test
+    void setBioDataDetails_otherGenderAndWorkPhone_useDefaultBranches() {
+        RelatedPerson relatedPerson = new RelatedPerson();
+        relatedPerson.setGender(Enumerations.AdministrativeGender.OTHER);
+        relatedPerson.addTelecom().setSystem(ContactPoint.ContactPointSystem.PHONE)
+                .setUse(ContactPoint.ContactPointUse.WORK).setValue("0000000000");
+        BioMetricsDTO bioMetricsDTO = new BioMetricsDTO();
+        BioDataDTO bioDataDTO = new BioDataDTO();
+
+        spiceConverter.setBioDataDetails(relatedPerson, bioMetricsDTO, bioDataDTO);
+
+        Assertions.assertEquals(Constants.OTHER_LOWER_CASE, bioMetricsDTO.getGender());
+        Assertions.assertNull(bioDataDTO.getPhoneNumberCategory());
+    }
 }
+

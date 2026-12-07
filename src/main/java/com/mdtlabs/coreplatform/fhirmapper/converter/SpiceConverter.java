@@ -347,7 +347,7 @@ public class SpiceConverter {
                         bpLogDTO.setIsBeforeHtnDiagnosis(
                                 Constants.YES.equals(component.getValueCodeableConcept().getText()));
 
-                default -> Logger.logInfo(codeText);
+                default -> Logger.logDebug(codeText);
             }
         }
 
@@ -617,7 +617,7 @@ public class SpiceConverter {
                         pregnancyAncDTO.setLastMenstrualPeriod(component.getValueDateTimeType().getValue());
                 case MetaCodeConstants.GESTATIONAL_PERIOD_KEY ->
                         pregnancyAncDTO.setGestationalAge(component.getValueStringType().getValue());
-                default -> Logger.logInfo(text);
+                default -> Logger.logDebug(text);
             }
             if (Objects.nonNull(pregnancySymptomDTO.getName())) {
                 pregnancySymptoms.add(pregnancySymptomDTO);
@@ -648,7 +648,7 @@ public class SpiceConverter {
                 return Constants.FEMALE;
             }
             default -> {
-                Logger.logInfo(gender.getDisplay());
+                Logger.logDebug(gender.getDisplay());
                 return Constants.OTHER_LOWER_CASE;
             }
         }
@@ -676,7 +676,7 @@ public class SpiceConverter {
                 return Constants.FRIEND;
             }
             default -> {
-                Logger.logInfo(phoneNumberCategory.getDisplay());
+                Logger.logDebug(phoneNumberCategory.getDisplay());
                 return null;
             }
         }

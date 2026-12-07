@@ -144,7 +144,7 @@ public class CommonConverter {
                     observation.addComponent(bmiComponent);
                 }
             }
-            default -> Logger.logInfo(type);
+            default -> Logger.logDebug(type);
         }
 
         if (Objects.nonNull(date)) {
@@ -849,7 +849,7 @@ public class CommonConverter {
                                                Map.Entry<String, String> entry) {
         fhirAssessmentMapper.createObservationComponent(Constants.YES.equalsIgnoreCase(entry.getValue()),
                 entry.getKey(), observation.getComponent());
-        Logger.logInfo(entry.getKey());
+        Logger.logDebug(entry.getKey());
     }
 
     /**
@@ -874,7 +874,7 @@ public class CommonConverter {
                 return ContactPoint.ContactPointUse.TEMP;
             }
             default -> {
-                Logger.logInfo(phoneNumberCategory);
+                Logger.logDebug(phoneNumberCategory);
                 return null;
             }
         }
@@ -900,7 +900,7 @@ public class CommonConverter {
                 bioDataDTO.setPhoneNumberCategory(Constants.FRIEND);
             }
             default -> {
-                Logger.logInfo(phoneNumberCategory);
+                Logger.logDebug(phoneNumberCategory);
             }
         }
     }

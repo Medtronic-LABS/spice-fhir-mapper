@@ -1123,4 +1123,24 @@ class CommonConverterTest {
         //then
         commonConverter.updateMentalHealthKnownStatus(patientStatusDto, bundle, condition, isUpdate);
     }
+
+    /** UHIS-3149: an unknown type falls to the default branch, which only logs (now at DEBUG). */
+    @Test
+    void createBasicObservation_unknownType_setsNoCodeOrValue() {
+        Observation observation = commonConverter.createBasicObservation(new BioMetricsDTO(), null, "unknown-type");
+
+        Assertions.assertNotNull(observation);
+        Assertions.assertTrue(observation.getCode().isEmpty());
+        Assertions.assertFalse(observation.hasValue());
+    }
+
+    /** UHIS-3149: an unknown phone category falls to the default branch, which only logs (now at DEBUG). */
+    @Test
+    void setPhoneNumberCategory_unknownCategory_leavesCategoryUnset() {
+        BioDataDTO bioDataDTO = new BioDataDTO();
+
+        commonConverter.setPhoneNumberCategory("unknown-category", bioDataDTO);
+
+        Assertions.assertNull(bioDataDTO.getPhoneNumberCategory());
+    }
 }

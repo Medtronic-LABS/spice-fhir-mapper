@@ -540,12 +540,14 @@ public interface PatientService {
     Boolean validateIdentifier(String identifierSystem, String identifierValue);
 
     /**
-     * Validate duplicate patient nudge based on name and contact/identifier fields.
+     * Validate duplicate patient nudge by national ID. Returns another member with the same national ID,
+     * preferring an enrolled member over referred ones.
      *
      * @param bioData request bio data
+     * @param memberId id of the member being registered, excluded from the result; null for a new member
      * @return {@link PatientDetailsDTO} if duplicate exists, otherwise null
      */
-    PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData);
+    PatientDetailsDTO validateDuplicateNudge(BioDataDTO bioData, String memberId);
 
     /**
      * Gets member assessment history for all members in the given villages, or for a single member when memberId is set.

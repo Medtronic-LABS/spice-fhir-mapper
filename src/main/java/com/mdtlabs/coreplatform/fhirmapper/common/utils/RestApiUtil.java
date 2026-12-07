@@ -1,5 +1,6 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.net.URI;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -345,7 +346,15 @@ public class RestApiUtil {
                     nextLink.getUrl());
             return null;
         }
-        return fetchBundle(nextLink.getUrl());
+        // HAPI's next link is already percent-encoded. Sent as a String it is treated as a URI
+        // template and every '%' is encoded again, so the echoed params grow on each page.
+        URI nextUri;
+        try {
+            nextUri = URI.create(nextLink.getUrl());
+        } catch (IllegalArgumentException _) {
+            return fetchBundle(nextLink.getUrl());
+        }
+        return fetchBundle(nextUri);
     }
 
     /**
@@ -514,6 +523,17 @@ public class RestApiUtil {
     }
 
     private Bundle fetchBundle(String requestUri, boolean bypassSearchCache) {
+        return fetchBundle(requestUri, bypassSearchCache,
+                requestEntity -> restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity, String.class));
+    }
+
+    private Bundle fetchBundle(URI requestUri) {
+        return fetchBundle(requestUri.toString(), false,
+                requestEntity -> restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity, String.class));
+    }
+
+    private Bundle fetchBundle(String requestUri, boolean bypassSearchCache,
+            Function<HttpEntity<?>, ResponseEntity<String>> exchange) {
         String loggableUri = redactQueryValues(requestUri);
         log.debug("[getBatchRequest] FHIR GET -> {}", loggableUri);
         HttpHeaders headers = buildHeaders();
@@ -524,8 +544,7 @@ public class RestApiUtil {
         return withFhirClientPermit("getBatchRequest " + loggableUri, () -> {
             long startedAt = System.currentTimeMillis();
             try {
-                HttpEntity<String> res = restTemplate.exchange(requestUri, HttpMethod.GET, requestEntity,
-                        String.class);
+                HttpEntity<String> res = exchange.apply(requestEntity);
                 Bundle bundle = fhirContext.newJsonParser().parseResource(Bundle.class, res.getBody());
                 int entryCount = (bundle != null && bundle.getEntry() != null) ? bundle.getEntry().size() : 0;
                 long durationMs = System.currentTimeMillis() - startedAt;

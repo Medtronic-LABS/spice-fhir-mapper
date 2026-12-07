@@ -144,7 +144,7 @@ Fields extracted per `RelatedPerson` (`mapRelatedPersonToFollowUpList`):
 
 ### SCREENED / REFERRED — `ServiceRequest`
 
-`enrichFollowUpListWithServiceRequests` batches member ids (chunks of 25) and
+`enrichFollowUpListWithServiceRequests` batches member ids (chunks of `app.follow-up.enrichment-chunk-size`, default 50) and
 issues:
 ```
 ServiceRequest?_count=9999&_sort=-_id&performer=RelatedPerson/<id1>,RelatedPerson/<id2>,...
@@ -202,6 +202,16 @@ member must have already missed a scheduled `medicalreview` appointment. The
 many days have passed since `lastReviewDate` (from the Encounter).
 
 ## Step 3 — cross-cutting enrichment (all types)
+
+Every enrichment step (Steps 1–3) splits its ids into chunks of
+`app.follow-up.enrichment-chunk-size` (default 50) and fetches the chunks in parallel via
+`fetchChunksInParallel` on a fixed pool of `app.follow-up.enrichment-parallelism` threads
+(default 6, shared by the pod; 1 = serial). Workers only do the FHIR GET and parse. Results are
+applied to the DTOs on the request thread in chunk order, and the steps still run one after
+another in the same sequence. `UserContextAsync` carries the user (district partition) and the
+internal assertion to the workers. Any chunk failure fails the request with its original exception.
+`fhirCallCount` stays exact. `fhirExecutionMs` becomes the sum of per-call times, so it can exceed
+wall time when calls overlap.
 
 - **`Patient`** — `enrichFollowUpListWithPatients`:
   ```
@@ -338,10 +348,21 @@ GET Appointment?_count={pageSize}&_sort=-_lastUpdated
     &actor:RelatedPerson.identifier={ORGANIZATION_ID_SYSTEM_URL}|{siteId},…
     &actor:RelatedPerson.identifier={PATIENT_REGISTERED_SYSTEM_URL}|true
     [&actor:RelatedPerson.identifier={VILLAGE_SYSTEM_URL}|{villageId}]
+    &date=lt{now, UTC ISO-8601 instant e.g. 2026-11-25T08:15:00Z}
+    [&date=ge{window start - 1 day}&date=le{window end + 1 day}]   (dateRange / customDate only)
 ```
 
 Built by `buildFollowUpAppointmentFirstUrl`. Actor-id Appointment re-fetch is
 skipped; `ncdmedicalreview` Encounter enrichment and Java bucket rules remain.
+
+`date` searches `Appointment.start` (= `nextMedicalReviewDate`). A future appointment can never
+pass `isEligibleForTeleSupportFollowUp`, and each member has one medical-review Appointment, so
+`lt now` only removes rows Java would drop anyway. The optional `ge`/`le` bounds mirror
+`resolveFollowUpDateFilter` with a one-day margin each side. The Java checks are unchanged; FHIR
+returns a superset of what they accept. The OVERDUE / MISSED_VISIT / LTF day windows stay in Java
+because they bucket on `lastReviewDate` (the NCD-review Encounter), not the Appointment. Bounds
+are sent as `...Z` (UTC) rather than `+06:00`: RestTemplate's URI template would leave a raw `+`
+(decoded as a space) or double-encode a `%2B`.
 
 ### Performance metrics log
 

@@ -1000,6 +1000,19 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ACTOR_RELATED_PERSON_IDENTIFIER =
             "&actor:RelatedPerson.identifier=%s";
     /**
+     * {@code Appointment.start} bound appended to the Appointment-first search: {@code %s} is the
+     * prefix ({@code lt}, {@code ge}, {@code le}) and {@code %s} a UTC ISO-8601 instant ({@code ...Z}).
+     */
+    public static final String FOLLOW_UP_APPOINTMENT_DATE_PARAM = "&date=%s%s";
+    public static final String FHIR_DATE_PREFIX_LT = "lt";
+    public static final String FHIR_DATE_PREFIX_GE = "ge";
+    public static final String FHIR_DATE_PREFIX_LE = "le";
+    /**
+     * Days added on each side of the dateRange / customDate window in the Appointment {@code date}
+     * filter, so timezone rounding never drops a row the Java window check would keep.
+     */
+    public static final int FOLLOW_UP_APPOINTMENT_DATE_WINDOW_MARGIN_DAYS = 1;
+    /**
      * Member Transfer source-member search: active RelatedPerson filtered by union, sub-village (village) and
      * creator role. Each {@code identifier} param is ANDed by FHIR. Walked page by page via getAllPages.
      */

@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.InternalAssertionContextHolder;
@@ -45,9 +46,22 @@ public final class UserContextAsync {
      * values propagated for the duration of the task.
      */
     public static <T> CompletableFuture<T> supplyAsync(Supplier<T> work) {
+        return CompletableFuture.supplyAsync(withCallerContext(work));
+    }
+
+    /**
+     * Same as {@link #supplyAsync(Supplier)} but runs on the given executor. Use a bounded
+     * executor for request fan-out: on small pods (≤2 CPUs) the common pool degrades to
+     * one new thread per task, so the common-pool variant has no concurrency cap.
+     */
+    public static <T> CompletableFuture<T> supplyAsync(Supplier<T> work, Executor executor) {
+        return CompletableFuture.supplyAsync(withCallerContext(work), executor);
+    }
+
+    private static <T> Supplier<T> withCallerContext(Supplier<T> work) {
         final UserContextDTO snapshot = UserContextHolder.getUserDto();
         final String assertionSnapshot = InternalAssertionContextHolder.get();
-        return CompletableFuture.supplyAsync(() -> {
+        return () -> {
             UserContextDTO previous = UserContextHolder.getUserDto();
             String previousAssertion = InternalAssertionContextHolder.get();
             try {
@@ -72,6 +86,6 @@ public final class UserContextAsync {
                     InternalAssertionContextHolder.set(previousAssertion);
                 }
             }
-        });
+        };
     }
 }

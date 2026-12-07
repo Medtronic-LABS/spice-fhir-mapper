@@ -136,7 +136,8 @@ target/site/jacoco/
 - Metrics collection
 
 ## License
-[Specify License]
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Contributing
 1. Follow the existing code style

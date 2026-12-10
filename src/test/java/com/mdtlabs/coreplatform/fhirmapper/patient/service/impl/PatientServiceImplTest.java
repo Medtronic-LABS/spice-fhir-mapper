@@ -9666,11 +9666,16 @@ class PatientServiceImplTest {
     }
 
     private static void pause(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
+        // Holds the simulated FHIR call in flight so the parallel-enrichment tests can observe overlap.
+        // LockSupport.parkNanos instead of Thread.sleep (Sonar java:S2925); it can return early, so loop to the deadline.
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        long remaining = deadline - System.nanoTime();
+        while (remaining > 0) {
+            java.util.concurrent.locks.LockSupport.parkNanos(remaining);
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException(new InterruptedException("pause interrupted"));
+            }
+            remaining = deadline - System.nanoTime();
         }
     }
 
@@ -9947,6 +9952,131 @@ class PatientServiceImplTest {
             logger.setLevel(previousLevel);
             sink.addAll(appender.list);
         }
+    }
+
+    private ServiceRequest followUpServiceRequest(String id, String encounterType, String patientStatus,
+            Date authoredOn) {
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setId(id);
+        serviceRequest.setAuthoredOn(authoredOn);
+        serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(patientStatus);
+        if (encounterType != null) {
+            serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                    .setValue(encounterType);
+        }
+        return serviceRequest;
+    }
+
+    @Test
+    void screenedFollowUpMatchesOnlyNcdServiceRequests() {
+        Date now = new Date();
+        for (String status : new String[] {"Screened", "Referred"}) {
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("1", "NCD", status, now), "SCREENED"));
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("2", "ncd", status, now), "SCREENED"));
+            // legacy NCD ticket with no encounter-type is still admitted (same rule as the report ETL)
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("3", null, status, now), "SCREENED"));
+            for (String other : new String[] {"CATARACT", "CHILDHOOD_VISIT", "ANC", "FAMILY_PLANNING",
+                    "PNC_MOTHER", "PREGNANCYOUTCOME", "OTHER_SERVICES"}) {
+                Assertions.assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                        "isServiceRequestMatchingFollowUpType",
+                        followUpServiceRequest("4", other, status, now), "SCREENED"),
+                        other + " must not be a SCREENED NCD follow-up");
+            }
+        }
+    }
+
+    @Test
+    void preferredServiceRequestPrefersNcdOverNewerNonNcd() {
+        Date older = new Date(System.currentTimeMillis() - 86_400_000L);
+        Date newer = new Date();
+        ServiceRequest ncd = followUpServiceRequest("10", "NCD", "Screened", older);
+        ServiceRequest cataract = followUpServiceRequest("11", "CATARACT", "Referred", newer);
+
+        Assertions.assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                "isPreferredServiceRequest", cataract, ncd, "SCREENED"));
+        Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                "isPreferredServiceRequest", ncd, cataract, "SCREENED"));
+    }
+
+    @Test
+    void screenedFollowUpDropsMembersWhoseOnlyServiceRequestIsNonNcd() {
+        Date authored = new Date(System.currentTimeMillis() - 10 * 86_400_000L);
+        ServiceRequest cataract = followUpServiceRequest("21", "CATARACT", "Referred", authored);
+        cataract.addPerformer().setReference("RelatedPerson/100");
+        ServiceRequest childhood = followUpServiceRequest("22", "CHILDHOOD_VISIT", "Screened", authored);
+        childhood.addPerformer().setReference("RelatedPerson/200");
+        ServiceRequest ncd = followUpServiceRequest("23", "NCD", "Screened", authored);
+        ncd.addPerformer().setReference("RelatedPerson/200");
+        ServiceRequest ncdOnly = followUpServiceRequest("24", "NCD", "Screened", authored);
+        ncdOnly.addPerformer().setReference("RelatedPerson/300");
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(cataract);
+        bundle.addEntry().setResource(childhood);
+        bundle.addEntry().setResource(ncd);
+        bundle.addEntry().setResource(ncdOnly);
+
+        Map<String, FollowUpListDTO> followUps = new HashMap<>();
+        for (String memberId : new String[] {"100", "200", "300"}) {
+            followUps.put(memberId, new FollowUpListDTO());
+        }
+        ReflectionTestUtils.invokeMethod(patientService, "applyPreferredServiceRequests", followUps, bundle,
+                "SCREENED");
+
+        // member 100 has only a CATARACT request: no screening request, so it is removed later
+        Assertions.assertNull(followUps.get("100").getServiceRequestId());
+        Assertions.assertNull(followUps.get("100").getScreeningDateTime());
+        // member 200 has CHILDHOOD_VISIT + NCD: the NCD one is used
+        Assertions.assertEquals("23", followUps.get("200").getServiceRequestId());
+        Assertions.assertEquals("24", followUps.get("300").getServiceRequestId());
+
+        // other follow-up types keep the old behaviour (no programme filter)
+        Map<String, FollowUpListDTO> referred = new HashMap<>();
+        referred.put("100", new FollowUpListDTO());
+        ReflectionTestUtils.invokeMethod(patientService, "applyPreferredServiceRequests", referred, bundle,
+                "Referred");
+        Assertions.assertEquals("21", referred.get("100").getServiceRequestId());
+    }
+
+    @Test
+    void screenedServiceRequestFirstUrlIsLimitedToNcdOnly() {
+        for (String type : new String[] {"SCREENED", "Screened"}) {
+            PatientRequestDTO request = new PatientRequestDTO();
+            request.setFollowUpType(type);
+            request.setUnionId(List.of(34L, 33L));
+            String url = ReflectionTestUtils.invokeMethod(patientService, "buildFollowUpServiceRequestFirstUrl",
+                    request, 200);
+            assertTrue(url.contains("&identifier=" + FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + "|NCD"), url);
+        }
+        PatientRequestDTO referred = new PatientRequestDTO();
+        referred.setFollowUpType("Referred");
+        referred.setUnionId(List.of(34L));
+        String referredUrl = ReflectionTestUtils.invokeMethod(patientService, "buildFollowUpServiceRequestFirstUrl",
+                referred, 200);
+        assertFalse(referredUrl.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL), referredUrl);
+    }
+
+    @Test
+    void followUpScanUsesFixedPageSizeEvenWhenLimitIsLarge() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), "SCREENED");
+        request.setLimit(602);
+        request.setSkip(0);
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("ServiceRequest?_count=200&")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.contains("_count=602")));
     }
 
     private void assertLogged(List<ILoggingEvent> logs, Level level, String text) {

@@ -113,6 +113,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.PatientPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
@@ -282,6 +283,8 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirMapper fhirMapper;
 
+    private final PatientPartitionResolver patientPartitionResolver;
+
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -292,7 +295,8 @@ public class PatientServiceImpl implements PatientService {
     private RestApiUtil restApiUtil;
 
     public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirMapper fhirMapper,
-            CommonConverter commonConverter) {
+            CommonConverter commonConverter, PatientPartitionResolver patientPartitionResolver) {
+        this.patientPartitionResolver = patientPartitionResolver;
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirMapper = fhirMapper;
         this.commonConverter = commonConverter;
@@ -6107,6 +6111,8 @@ public class PatientServiceImpl implements PatientService {
         String patientId = StringUtils.isNotBlank(householdMemberDTO.getPatientId())
                 ? householdMemberDTO.getPatientId()
                 : householdMemberDTO.getPatientReference();
+        // TC writes must go to the patient's own partition, not the TC facility's district (HAPI-0960).
+        patientPartitionResolver.scopeTelecounselorToPatientPartition(householdMemberDTO.getId(), patientId);
         if (StringUtils.isBlank(patientId)) {
             Patient patient = fetchPatientByMemberId(householdMemberDTO.getId(), householdMemberDTO.getProvenance());
             if (Objects.nonNull(patient)) {

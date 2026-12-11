@@ -24,6 +24,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.ChiefdomDist
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.VillageDistrictRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -41,6 +42,8 @@ public class DistrictPartitionResolver {
     private static final String USER_DISTRICT_CACHE_KEY_PREFIX = "user-district:";
     private static final String DISTRICT_ID_CACHE_KEY_PREFIX = "district-id-code:";
     private static final String UPAZILA_DISTRICT_CACHE_KEY_PREFIX = "upazila-district:";
+    private static final String VILLAGE_DISTRICT_CACHE_KEY_PREFIX = "village-district:";
+    private static final String PATIENT_PARTITION_CACHE_KEY_PREFIX = "patient-partition:";
 
     /** Message codes (error_messages.properties) for an Upazila that cannot be routed to a partition. */
     public static final int UPAZILA_NOT_FOUND_CODE = 20502;
@@ -55,6 +58,8 @@ public class DistrictPartitionResolver {
     private final DistrictCodeRepository districtCodeRepository;
 
     private final ChiefdomDistrictRepository chiefdomDistrictRepository;
+
+    private final VillageDistrictRepository villageDistrictRepository;
 
     private final RedisTemplate<String, String> districtPartitionRedisTemplate;
 
@@ -234,6 +239,78 @@ public class DistrictPartitionResolver {
             userDto.setDistrictCode(districtCodes.iterator().next());
         }
         // Several districts: leave districtCode null -> cross-partition (_ALL) search, as before UHIS-3533.
+    }
+
+    /**
+     * Resolves a village id (union-id / village-id identifier value of a Patient or RelatedPerson) to its
+     * district's FHIR partition code. Cached for an hour; an unknown village is cached as the empty string
+     * (same negative-cache convention as the other lookups here). The district id -&gt; code step reuses
+     * {@link #resolveDistrictCodeByDistrictId(Long)} and its cache.
+     *
+     * @param villageId village table id
+     * @return the district code, or {@code null} if the village is unknown or has no district
+     */
+    public String resolveDistrictCodeByVillageId(Long villageId) {
+        if (Objects.isNull(villageId)) {
+            return null;
+        }
+        String cacheKey = VILLAGE_DISTRICT_CACHE_KEY_PREFIX + villageId;
+        String cached = districtPartitionRedisTemplate.opsForValue().get(cacheKey);
+        if (Objects.nonNull(cached)) {
+            return StringUtils.isBlank(cached) ? null : cached;
+        }
+        Long districtId = villageDistrictRepository.findDistrictIdByVillageId(villageId).orElse(null);
+        String resolved = resolveDistrictCodeByDistrictId(districtId);
+        districtPartitionRedisTemplate.opsForValue().set(cacheKey, Objects.nonNull(resolved) ? resolved : "");
+        districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
+        return resolved;
+    }
+
+    /**
+     * @return the previously verified partition of this patient/member, or {@code null} on a cache miss
+     */
+    public String getCachedPatientPartition(String patientKey) {
+        if (StringUtils.isBlank(patientKey)) {
+            return null;
+        }
+        String cached = districtPartitionRedisTemplate.opsForValue().get(PATIENT_PARTITION_CACHE_KEY_PREFIX + patientKey);
+        return StringUtils.isBlank(cached) ? null : cached;
+    }
+
+    /**
+     * Caches a partition that was just verified by a FHIR read. Only positive results are cached.
+     */
+    public void cachePatientPartition(String patientKey, String districtCode) {
+        if (StringUtils.isBlank(patientKey) || StringUtils.isBlank(districtCode)) {
+            return;
+        }
+        String cacheKey = PATIENT_PARTITION_CACHE_KEY_PREFIX + patientKey;
+        districtPartitionRedisTemplate.opsForValue().set(cacheKey, districtCode);
+        districtPartitionRedisTemplate.expire(cacheKey, CACHE_TTL_HOURS, TimeUnit.HOURS);
+    }
+
+    public void evictPatientPartition(String patientKey) {
+        if (StringUtils.isNotBlank(patientKey)) {
+            districtPartitionRedisTemplate.delete(PATIENT_PARTITION_CACHE_KEY_PREFIX + patientKey);
+        }
+    }
+
+    /**
+     * @return true when the current request's user holds a TeleCounsellor role
+     */
+    public boolean isTelecounselor() {
+        return isTelecounselor(UserContextHolder.getUserDto());
+    }
+
+    /**
+     * Partition codes of the districts assigned to the current user (empty if no user).
+     */
+    public Set<String> findAssignedDistrictCodes() {
+        UserContextDTO userDto = UserContextHolder.getUserDto();
+        if (Objects.isNull(userDto) || Objects.isNull(userDto.getId())) {
+            return Set.of();
+        }
+        return userDistrictRepository.findAssignedDistrictCodes(userDto.getId());
     }
 
     private boolean isTelecounselor(UserContextDTO userDto) {

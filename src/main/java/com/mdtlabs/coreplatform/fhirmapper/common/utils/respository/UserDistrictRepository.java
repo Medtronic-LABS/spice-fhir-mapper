@@ -58,4 +58,13 @@ public interface UserDistrictRepository extends JpaRepository<User, Long> {
             + "where ud.userId = :userId and ud.districtId = :districtId "
             + "and ud.isActive = true and ud.isDeleted = false")
     boolean isDistrictAssignedToUser(@Param("userId") Long userId, @Param("districtId") Long districtId);
+
+    /**
+     * Codes (FHIR partition names) of the user's active {@code user_district} assignments - the only
+     * partitions a TeleCounsellor's patient may be resolved to.
+     */
+    @Query("select distinct d.code from District d where d.id in "
+            + "(select ud.districtId from UserDistrict ud where ud.userId = :userId "
+            + "and ud.isActive = true and ud.isDeleted = false)")
+    Set<String> findAssignedDistrictCodes(@Param("userId") Long userId);
 }

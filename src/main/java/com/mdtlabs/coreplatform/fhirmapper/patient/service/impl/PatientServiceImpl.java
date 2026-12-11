@@ -112,6 +112,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.PatientPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
@@ -281,6 +282,8 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirMapper fhirMapper;
 
+    private final PatientPartitionResolver patientPartitionResolver;
+
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -291,7 +294,8 @@ public class PatientServiceImpl implements PatientService {
     private RestApiUtil restApiUtil;
 
     public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirMapper fhirMapper,
-            CommonConverter commonConverter) {
+            CommonConverter commonConverter, PatientPartitionResolver patientPartitionResolver) {
+        this.patientPartitionResolver = patientPartitionResolver;
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirMapper = fhirMapper;
         this.commonConverter = commonConverter;
@@ -6039,6 +6043,8 @@ public class PatientServiceImpl implements PatientService {
         String patientId = StringUtils.isNotBlank(householdMemberDTO.getPatientId())
                 ? householdMemberDTO.getPatientId()
                 : householdMemberDTO.getPatientReference();
+        // TC writes must go to the patient's own partition, not the TC facility's district (HAPI-0960).
+        patientPartitionResolver.scopeTelecounselorToPatientPartition(householdMemberDTO.getId(), patientId);
         if (StringUtils.isBlank(patientId)) {
             Patient patient = fetchPatientByMemberId(householdMemberDTO.getId(), householdMemberDTO.getProvenance());
             if (Objects.nonNull(patient)) {
@@ -8802,6 +8808,11 @@ public class PatientServiceImpl implements PatientService {
             boolean isTeleSupportFollowUp, int limit, int skip, boolean useOptimized) {
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
         int neededEligible = skip + limit;
+        // The scan walks FHIR pages of a fixed size via Bundle.link("next") until enough members are
+        // eligible. Sizing a page to the caller's (possibly retried, doubled) limit made one huge
+        // ServiceRequest-first page whose _include of RelatedPersons came back incomplete, so members were
+        // dropped and the scan ended early. Only the searchText path needs one larger page.
+        int scanPageSize = Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE;
         FollowUpPrimaryMode primaryMode = resolveFollowUpPrimaryMode(patientRequestDTO, useOptimized);
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         if (Objects.nonNull(metrics)) {
@@ -8814,7 +8825,7 @@ public class PatientServiceImpl implements PatientService {
                     neededEligible, metrics);
         }
 
-        return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, pageSize, neededEligible,
+        return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, scanPageSize, neededEligible,
                 primaryMode);
     }
 
@@ -9004,6 +9015,9 @@ public class PatientServiceImpl implements PatientService {
             throw new BadRequestException(1010);
         }
         String url = String.format(Constants.FOLLOW_UP_SERVICE_REQUEST_FIRST_PARAMS, pageSize);
+        if (FhirConstants.SCREENED.equalsIgnoreCase(patientRequestDTO.getFollowUpType())) {
+            url = StringUtil.concatString(url, ncdEncounterTypeFilter());
+        }
         List<String> unionIdentifiers = patientRequestDTO.getUnionId().stream()
                 .map(unionId -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(unionId)))
@@ -9106,6 +9120,9 @@ public class PatientServiceImpl implements PatientService {
                 .filter(ServiceRequest.class::isInstance)
                 .map(ServiceRequest.class::cast)
                 .forEach(serviceRequest -> {
+                    if (isIgnoredForScreenedFollowUp(serviceRequest, followUpType)) {
+                        return;
+                    }
                     String memberId = extractMemberIdFromServiceRequest(serviceRequest);
                     if (StringUtils.isBlank(memberId) || !relatedPersonById.containsKey(memberId)) {
                         return;
@@ -9650,7 +9667,8 @@ public class PatientServiceImpl implements PatientService {
             String followUpType) {
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
         fetchChunksThenApply(memberIds,
-                chunk -> fetchServiceRequestsByPerformers(chunk, "[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> "),
+                chunk -> fetchServiceRequestsByPerformers(chunk, "[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
+                        FhirConstants.SCREENED.equalsIgnoreCase(followUpType)),
                 (chunk, serviceRequestBundle) -> applyPreferredServiceRequests(followUpByMemberId,
                         serviceRequestBundle, followUpType));
         enrichReferralSiteNames(followUpByMemberId);
@@ -9658,11 +9676,22 @@ public class PatientServiceImpl implements PatientService {
 
     /** One {@code ServiceRequest?performer=} search (all pages) for a chunk of members. */
     private Bundle fetchServiceRequestsByPerformers(List<String> memberIds, String logPrefix) {
+        return fetchServiceRequestsByPerformers(memberIds, logPrefix, false);
+    }
+
+    /**
+     * Same search, optionally limited to NCD requests so FHIR does not return ANC, childhood-visit, family
+     * planning, ... requests that the SCREENED follow-up list discards anyway.
+     */
+    private Bundle fetchServiceRequestsByPerformers(List<String> memberIds, String logPrefix, boolean ncdOnly) {
         String performers = memberIds.stream()
                 .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                         Constants.FORWARD_SLASH, memberId))
                 .collect(Collectors.joining(Constants.COMMA));
         String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
+        if (ncdOnly) {
+            serviceRequestUrl = StringUtil.concatString(serviceRequestUrl, ncdEncounterTypeFilter());
+        }
         Logger.logDebug(StringUtil.concatString(logPrefix, RestApiUtil.redactQueryValues(serviceRequestUrl)));
         return followUpFhirGetAllPages(serviceRequestUrl);
     }
@@ -9678,6 +9707,9 @@ public class PatientServiceImpl implements PatientService {
                 .filter(ServiceRequest.class::isInstance)
                 .map(ServiceRequest.class::cast)
                 .forEach(serviceRequest -> {
+                    if (isIgnoredForScreenedFollowUp(serviceRequest, followUpType)) {
+                        return;
+                    }
                     String memberId = extractMemberIdFromServiceRequest(serviceRequest);
                     if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
                         return;
@@ -9940,7 +9972,8 @@ public class PatientServiceImpl implements PatientService {
             Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] patientStatus=", patientStatus,
                     " screened=", String.valueOf(FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)),
                     " referred=", String.valueOf(Constants.REFERRED.equalsIgnoreCase(patientStatus))));
-            return StringUtils.isNotBlank(patientStatus)
+            return isNcdEncounterType(serviceRequest)
+                    && StringUtils.isNotBlank(patientStatus)
                     && (FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)
                     || Constants.REFERRED.equalsIgnoreCase(patientStatus));
         }
@@ -9950,6 +9983,39 @@ public class PatientServiceImpl implements PatientService {
                     && ServiceRequest.ServiceRequestStatus.ACTIVE.equals(serviceRequest.getStatus());
         }
         return StringUtils.isNotBlank(patientStatus) && followUpType.equalsIgnoreCase(patientStatus);
+    }
+
+    /**
+     * True when the ServiceRequest belongs to the NCD programme. Other programmes (ANC, childhood visit,
+     * family planning, PNC, cataract, ...) stamp their own {@code encounter-type} and must not appear in
+     * the NCD SCREENED follow-up list. A request with no {@code encounter-type} is treated as NCD
+     * (legacy tickets), matching the report ETL's {@code is_ncd_service_request}.
+     */
+    private boolean isNcdEncounterType(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getIdentifier())) {
+            return true;
+        }
+        String encounterType = serviceRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
+        return StringUtils.isBlank(encounterType) || Constants.NCD.equalsIgnoreCase(encounterType.trim());
+    }
+
+    /**
+     * SCREENED lists NCD screenings only: a non-NCD ServiceRequest (ANC, childhood visit, family planning,
+     * cataract, ...) is dropped before the per-member pick, so a member whose only requests are non-NCD
+     * has no screening request and is removed by {@link #isEligibleForScreenedFollowUp}.
+     */
+    private boolean isIgnoredForScreenedFollowUp(ServiceRequest serviceRequest, String followUpType) {
+        return FhirConstants.SCREENED.equalsIgnoreCase(followUpType) && !isNcdEncounterType(serviceRequest);
+    }
+
+    /** {@code &identifier=<encounter-type system>|NCD}: the FHIR-side twin of {@link #isNcdEncounterType}. */
+    private String ncdEncounterTypeFilter() {
+        return String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.NCD));
     }
 
     private boolean isNcdTicketCategory(ServiceRequest serviceRequest) {

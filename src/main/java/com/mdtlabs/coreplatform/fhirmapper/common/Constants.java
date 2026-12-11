@@ -691,7 +691,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * can otherwise run long enough to outlive the caller's auth token, turning a slow request into a
      * downstream 401 partway through instead of a bounded, gracefully incomplete response.
      */
-    public static final long FOLLOW_UP_BACKFILL_MAX_DURATION_MS = 60_000L;
+    public static final long FOLLOW_UP_BACKFILL_MAX_DURATION_MS = 120_000L;
     /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
     /**
      * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the

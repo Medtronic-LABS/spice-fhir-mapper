@@ -27,8 +27,12 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.match.MockRestRequestMatchers;
+import org.springframework.test.web.client.response.MockRestResponseCreators;
 import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,7 +46,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.mdtlabs.coreplatform.commonservice.RestTemplateConfig;
 import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
+import com.mdtlabs.coreplatform.commonservice.common.contexts.InternalAssertionContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -71,6 +77,11 @@ public class RestApiUtilTest {
     private static final String PERSON_FAMILY = "Begum";
     private static final String PHONE_NUMBER = "01712345678";
     private static final String NATIONAL_ID = "1990123456789";
+    private static final String RAW_BASE_URL = "http://fhirserver:8091/fhir/";
+    private static final String RAW_PATIENT = "Patient/600";
+    private static final String RAW_TENANT = "52";
+    private static final String RAW_ASSERTION = "signed-internal-assertion";
+    private static final String RAW_BODY = "{\"resourceType\":\"Patient\",\"id\":\"600\"}";
 
     @Mock
     private RestTemplate restTemplate;
@@ -90,6 +101,61 @@ public class RestApiUtilTest {
     @AfterEach
     void tearDown() {
         UserContextHolder.clear();
+        InternalAssertionContextHolder.clear();
+    }
+
+    /**
+     * readRaw / putRaw build the request from {@code restTemplate.getRequestFactory()}, not through {@code exchange}. That
+     * factory wraps the RestTemplate's interceptors, so common-service's internal-assertion interceptor must still add
+     * {@code X-Internal-Assertion} for a caller whose context holds only the assertion placeholder (no Authorization).
+     */
+    @Test
+    void readRaw_assertionOnlyCaller_sendsTheAssertionHeaderAndNoAuthorization() {
+        MockRestServiceServer server = assertionOnlyCallerWithTheSharedInterceptor();
+        server.expect(MockRestRequestMatchers.requestTo(RAW_BASE_URL + RAW_PATIENT))
+                .andExpect(MockRestRequestMatchers.method(HttpMethod.GET))
+                .andExpect(MockRestRequestMatchers.header(
+                        com.mdtlabs.coreplatform.commonservice.common.Constants.HEADER_INTERNAL_ASSERTION, RAW_ASSERTION))
+                .andExpect(MockRestRequestMatchers.headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+                .andRespond(MockRestResponseCreators.withSuccess(RAW_BODY, MediaType.APPLICATION_JSON));
+
+        RestApiUtil.RawResponse response = restApiUtil.readRaw(RAW_PATIENT, null);
+
+        server.verify();
+        assertEquals(HttpStatus.OK.value(), response.status());
+        assertEquals(RAW_BODY, response.body());
+    }
+
+    @Test
+    void putRaw_assertionOnlyCaller_sendsTheAssertionHeaderAndNoAuthorization() {
+        MockRestServiceServer server = assertionOnlyCallerWithTheSharedInterceptor();
+        server.expect(MockRestRequestMatchers.requestTo(RAW_BASE_URL + RAW_PATIENT))
+                .andExpect(MockRestRequestMatchers.method(HttpMethod.PUT))
+                .andExpect(MockRestRequestMatchers.header(
+                        com.mdtlabs.coreplatform.commonservice.common.Constants.HEADER_INTERNAL_ASSERTION, RAW_ASSERTION))
+                .andExpect(MockRestRequestMatchers.headerDoesNotExist(HttpHeaders.AUTHORIZATION))
+                .andExpect(MockRestRequestMatchers.content().string(RAW_BODY))
+                .andRespond(MockRestResponseCreators.withSuccess(RAW_BODY, MediaType.APPLICATION_JSON));
+
+        RestApiUtil.RawResponse response = restApiUtil.putRaw(RAW_PATIENT, RAW_TENANT, RAW_BODY);
+
+        server.verify();
+        assertTrue(response.isSuccess());
+    }
+
+    /** A real RestTemplate carrying the production interceptor, and a user context that holds only the assertion. */
+    private MockRestServiceServer assertionOnlyCallerWithTheSharedInterceptor() {
+        RestTemplate shared = new RestTemplate();
+        shared.setInterceptors(List.of(new RestTemplateConfig().internalAssertionHeaderInterceptor()));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(shared).build();
+        ReflectionTestUtils.setField(restApiUtil, "restTemplate", shared);
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", RAW_BASE_URL);
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+        UserContextDTO user = new UserContextDTO();
+        user.setAuthorization(com.mdtlabs.coreplatform.commonservice.common.Constants.INTERNAL_ASSERTION_AUTH_PLACEHOLDER);
+        UserContextHolder.setUserDto(user);
+        InternalAssertionContextHolder.set(RAW_ASSERTION);
+        return server;
     }
 
     @Test
@@ -919,6 +985,132 @@ public class RestApiUtilTest {
 
             assertEquals("retry; max-retries=5",
                     entity.getHeaders().getFirst("X-Retry-On-Version-Conflict"));
+        }
+    }
+
+    // ---- SimpleApp synchronisation helpers (UHIS-3461) ------------------------------------------------------------------
+
+    private org.springframework.http.client.ClientHttpRequest rawRequest(int status, String body,
+            java.io.ByteArrayOutputStream sent) throws java.io.IOException {
+        org.springframework.http.client.ClientHttpRequestFactory factory =
+                org.mockito.Mockito.mock(org.springframework.http.client.ClientHttpRequestFactory.class);
+        org.springframework.http.client.ClientHttpRequest request =
+                org.mockito.Mockito.mock(org.springframework.http.client.ClientHttpRequest.class);
+        org.springframework.http.client.ClientHttpResponse response =
+                org.mockito.Mockito.mock(org.springframework.http.client.ClientHttpResponse.class);
+        HttpHeaders headers = new HttpHeaders();
+        when(restTemplate.getRequestFactory()).thenReturn(factory);
+        when(factory.createRequest(any(java.net.URI.class), any(HttpMethod.class))).thenReturn(request);
+        when(request.getHeaders()).thenReturn(headers);
+        when(request.getBody()).thenReturn(sent);
+        when(request.execute()).thenReturn(response);
+        when(response.getStatusCode()).thenReturn(org.springframework.http.HttpStatusCode.valueOf(status));
+        when(response.getBody()).thenReturn(new java.io.ByteArrayInputStream(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return request;
+    }
+
+    @Test
+    void readRaw_returnsAGoneStatusAsAnAnswer_inTheDistrictsPartition() throws Exception {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        org.springframework.http.client.ClientHttpRequest request = rawRequest(410, "gone", new java.io.ByteArrayOutputStream());
+
+        try (var _ = mockCommonUtilHeaders()) {
+            RestApiUtil.RawResponse response = restApiUtil.readRaw("Patient/600", "49");
+
+            assertEquals(410, response.status());
+            assertEquals("gone", response.body());
+            org.junit.jupiter.api.Assertions.assertFalse(response.isSuccess());
+            org.mockito.Mockito.verify(restTemplate.getRequestFactory())
+                    .createRequest(java.net.URI.create("http://fhirserver:8091/fhir/49/Patient/600"), HttpMethod.GET);
+            org.junit.jupiter.api.Assertions.assertNotNull(request.getHeaders().getFirst("client"));
+        }
+    }
+
+    @Test
+    void putRaw_writesTheBodyIntoTheTenant_andNeverToAll() throws Exception {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        rawRequest(200, "{}", sent);
+
+        try (var _ = mockCommonUtilHeaders()) {
+            org.junit.jupiter.api.Assertions.assertTrue(restApiUtil.putRaw("Subscription/s1", "DEFAULT", "{\"resourceType\":\"Subscription\"}").isSuccess());
+            org.mockito.Mockito.verify(restTemplate.getRequestFactory())
+                    .createRequest(java.net.URI.create("http://fhirserver:8091/fhir/DEFAULT/Subscription/s1"), HttpMethod.PUT);
+            assertEquals("{\"resourceType\":\"Subscription\"}", sent.toString(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> restApiUtil.getWriteBaseUrl("_ALL"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> restApiUtil.getWriteBaseUrl(" "));
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+        assertEquals("http://fhirserver:8091/fhir/", restApiUtil.getWriteBaseUrl("49"));
+    }
+
+    @Test
+    void anIoFailureOfARawCall_isAnError_notAnAnswer() throws Exception {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+        org.springframework.http.client.ClientHttpRequest request = rawRequest(200, "{}", new java.io.ByteArrayOutputStream());
+        when(request.execute()).thenThrow(new java.io.IOException("connection refused"));
+
+        try (var _ = mockCommonUtilHeaders()) {
+            org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class,
+                    () -> restApiUtil.readRaw("Patient/600", null));
+        }
+    }
+
+    @Test
+    void aRawCall_logsOnlyTheMaskedUrl_atDebug_andNeverPutsAQueryValueInAnError() throws Exception {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", false);
+        String search = "Patient?telecom=01712345678&name=Rahima";
+        org.springframework.http.client.ClientHttpRequest request = rawRequest(200, "{}", new java.io.ByteArrayOutputStream());
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(RestApiUtil.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (var _ = mockCommonUtilHeaders()) {
+            logger.setLevel(Level.INFO);
+            restApiUtil.readRaw(search, null);
+            assertTrue(appender.list.stream().noneMatch(event -> event.getFormattedMessage().contains("[exchangeRaw]")),
+                    "nothing at INFO");
+
+            logger.setLevel(Level.DEBUG);
+            restApiUtil.readRaw(search, null);
+            assertTrue(appender.list.stream().anyMatch(event -> event.getFormattedMessage()
+                    .equals("[exchangeRaw] FHIR GET -> http://fhirserver:8091/fhir/Patient?telecom=***&name=***")));
+            assertNoneContain(appender.list, "01712345678", "Rahima");
+
+            when(request.execute()).thenThrow(new java.io.IOException("connection refused"));
+            java.io.UncheckedIOException failure = org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class,
+                    () -> restApiUtil.readRaw(search, null));
+            assertFalse(failure.getMessage().contains("01712345678"), failure.getMessage());
+            assertTrue(failure.getMessage().endsWith("Patient?telecom=***&name=***"), failure.getMessage());
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+    }
+
+    @Test
+    void getBatchRequestWithoutSearchCache_sendsNoCache_inTheGivenDistrict_orAcrossPartitions() {
+        ReflectionTestUtils.setField(restApiUtil, "fhirServerUrl", "http://fhirserver:8091/fhir/");
+        ReflectionTestUtils.setField(restApiUtil, "partitionModeEnabled", true);
+        when(restTemplate.exchange(any(String.class), any(HttpMethod.class), any(HttpEntity.class), any(Class.class)))
+                .thenReturn(new ResponseEntity<>("{\"resourceType\":\"Bundle\",\"entry\":[]}", HttpStatus.OK));
+
+        try (var _ = mockCommonUtilHeaders()) {
+            assertNotNull(restApiUtil.getBatchRequestWithoutSearchCache("Condition?_count=1", "49"));
+            assertNotNull(restApiUtil.getAllPagesWithoutSearchCache("Condition?_count=1", null));
+            org.mockito.ArgumentCaptor<HttpEntity> entity = org.mockito.ArgumentCaptor.forClass(HttpEntity.class);
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/49/Condition?_count=1"),
+                    any(HttpMethod.class), entity.capture(), any(Class.class));
+            assertEquals("no-cache", entity.getValue().getHeaders().getCacheControl());
+            org.mockito.Mockito.verify(restTemplate).exchange(
+                    org.mockito.ArgumentMatchers.eq("http://fhirserver:8091/fhir/_ALL/Condition?_count=1&_getpagesoffset=0"),
+                    any(HttpMethod.class), any(HttpEntity.class), any(Class.class));
         }
     }
 }

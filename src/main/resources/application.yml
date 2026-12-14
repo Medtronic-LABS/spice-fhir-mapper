@@ -78,6 +78,16 @@ app:
   # effect where fhir-server enables its UserRequestRetryVersionConflictsInterceptor. Set to 0
   # to ask for no server-side retry at all.
   fhir-version-conflict-max-retries: ${FHIR_VERSION_CONFLICT_MAX_RETRIES:3}
+  # UHIS-3461: how many 25-id SPICE patient searches (/spice-link/patients-by-base-entity-id) run at once.
+  spice-link-lookup-max-concurrent-chunks: ${SPICE_LINK_LOOKUP_MAX_CONCURRENT_CHUNKS:4}
+  # SimpleApp synchronisation (/simpleapp-sync, job user only): the types it may read, the types a Subscription may watch,
+  # and simple-integration-service's hook URL (the same value as its SIMPLEAPP_HOOK_BASE_URL). A Subscription must point at
+  # <hook-base-url>/<partition>; blank refuses every Subscription (capture then relies on the sweep).
+  simpleapp-sync:
+    # Encounter and Medication are read only (an Observation's facility, a MedicationRequest's medication), never sent.
+    resource-types: ${SIMPLEAPP_SYNC_RESOURCE_TYPES:Patient,Observation,Condition,Appointment,MedicationRequest,Encounter,Medication}
+    subscription-resource-types: ${SIMPLEAPP_SUBSCRIPTION_RESOURCE_TYPES:Patient,Observation,Condition,Appointment,MedicationRequest}
+    hook-base-url: ${SIMPLEAPP_HOOK_BASE_URL:}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   user-service: ${USER_SERVICE}

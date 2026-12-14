@@ -1,6 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -32,6 +35,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpRequest;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.util.StreamUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.apache.commons.lang3.StringUtils;
@@ -417,6 +423,78 @@ public class RestApiUtil {
      */
     public Bundle getAllPages(String url, String districtCode) {
         return fetchAllPages(url, pageUrl -> getBatchRequest(pageUrl, districtCode));
+    }
+
+    /**
+     * Same as {@link #getBatchRequest(String, String)}, but sends {@code Cache-Control: no-cache} so HAPI runs the search on the
+     * live data instead of reusing a cached result (UHIS-3461: decisions of the SimpleApp synchronisation). A blank
+     * {@code districtCode} reads across partitions.
+     */
+    public Bundle getBatchRequestWithoutSearchCache(String url, String districtCode) {
+        return fetchBundle(StringUtil.concatString(getReadBaseUrl(districtCode), url.trim()), true);
+    }
+
+    /** Paged equivalent of {@link #getBatchRequestWithoutSearchCache(String, String)} (same page walk as {@link #getAllPages(String)}). */
+    public Bundle getAllPagesWithoutSearchCache(String url, String districtCode) {
+        return fetchAllPages(url, pageUrl -> getBatchRequestWithoutSearchCache(pageUrl, districtCode));
+    }
+
+    /** Status and body of a FHIR call made without the shared error handler, so 404 / 410 / 5xx can be told apart. */
+    public record RawResponse(int status, String body) {
+
+        public boolean isSuccess() {
+            return status >= 200 && status < 300;
+        }
+    }
+
+    /**
+     * GETs {@code relativeUrl} (e.g. {@code Patient/600}) in the district's partition, or across partitions for a blank
+     * {@code districtCode}, and returns the status and body as they are: a 404 or 410 is an answer here, not an exception.
+     */
+    public RawResponse readRaw(String relativeUrl, String districtCode) {
+        return exchangeRaw(HttpMethod.GET, StringUtil.concatString(getReadBaseUrl(districtCode), relativeUrl), null);
+    }
+
+    /** PUTs {@code body} (a FHIR resource as JSON) to {@code relativeUrl} in the tenant's partition (never {@code _ALL}). */
+    public RawResponse putRaw(String relativeUrl, String tenant, String body) {
+        return exchangeRaw(HttpMethod.PUT, StringUtil.concatString(getWriteBaseUrl(tenant), relativeUrl), body);
+    }
+
+    /**
+     * Base URL for a write into one named partition. Never {@code _ALL}: a write there lands in the default partition (see
+     * {@link #getReadBaseUrl()}).
+     */
+    public String getWriteBaseUrl(String tenant) {
+        if (StringUtils.isBlank(tenant) || ALL_PARTITIONS_TENANT_NAME.equals(tenant)) {
+            throw new IllegalArgumentException("A write needs a named partition");
+        }
+        String base = fhirServerUrl.endsWith(Constants.FORWARD_SLASH) ? fhirServerUrl : fhirServerUrl + Constants.FORWARD_SLASH;
+        return partitionModeEnabled ? StringUtil.concatString(base, tenant, Constants.FORWARD_SLASH) : base;
+    }
+
+    /**
+     * One FHIR call through the shared RestTemplate's request factory (its interceptors, e.g. the internal assertion, still
+     * apply) but without its error handler, which would turn every non-404 error into the same exception.
+     */
+    private RawResponse exchangeRaw(HttpMethod method, String url, String body) {
+        // only the masked URL is logged or put in a message: search values can carry PHI (UHIS-3142 / UHIS-3144)
+        String loggableUrl = redactQueryValues(url);
+        log.debug("[exchangeRaw] FHIR {} -> {}", method, loggableUrl);
+        return withFhirClientPermit("exchangeRaw " + loggableUrl, () -> {
+            try {
+                ClientHttpRequest request = restTemplate.getRequestFactory().createRequest(URI.create(url), method);
+                request.getHeaders().addAll(buildHeaders());
+                if (Objects.nonNull(body)) {
+                    StreamUtils.copy(body, StandardCharsets.UTF_8, request.getBody());
+                }
+                try (ClientHttpResponse response = request.execute()) {
+                    return new RawResponse(response.getStatusCode().value(),
+                            StreamUtils.copyToString(response.getBody(), StandardCharsets.UTF_8));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("FHIR " + method + " failed: " + loggableUrl, e);
+            }
+        });
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils.respository;
 
-import java.util.List;
 import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,8 +29,8 @@ public interface UserDistrictRepository extends JpaRepository<User, Long> {
      * access is cross-district by design (see UHIS-1969), matching auth-service's own exclusion.
      */
     @Query("select case when count(r) > 0 then true else false end from User u join u.roles r "
-            + "where u.id = :userId and r.name in :telecounselorRoles")
-    boolean isTelecounselor(@Param("userId") Long userId, @Param("telecounselorRoles") List<String> telecounselorRoles);
+            + "where u.id = :userId and r.telecounselor = true")
+    boolean isTelecounselor(@Param("userId") Long userId);
 
     /**
      * Scalar projection deliberately avoids loading the full {@link User} entity.

@@ -108,7 +108,7 @@ class DistrictPartitionResolverTest {
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
         Assertions.assertEquals(DISTRICT_CODE, result);
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
@@ -121,14 +121,14 @@ class DistrictPartitionResolverTest {
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
         Assertions.assertNull(result);
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
     void resolveDistrictCodeForUser_telecounselor_resolvesToNullAndCachesUnresolved() {
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(true);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(true);
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
@@ -141,7 +141,7 @@ class DistrictPartitionResolverTest {
     void resolveDistrictCodeForUser_singleVillageDistrict_resolvesAndCaches() {
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of(DISTRICT_CODE));
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
@@ -157,7 +157,7 @@ class DistrictPartitionResolverTest {
         // Villages spanning more than one district must not guess a single partition.
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of("27", "52"));
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
@@ -171,7 +171,7 @@ class DistrictPartitionResolverTest {
         // Facility-scoped roles (Nurse, CHCP) have no user_village row.
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of());
         when(userDistrictRepository.findDistrictCodesByUserOrganizations(USER_ID)).thenReturn(Set.of(DISTRICT_CODE));
 
@@ -186,7 +186,7 @@ class DistrictPartitionResolverTest {
 
         Assertions.assertNull(result);
         verify(districtPartitionRedisTemplate, never()).opsForValue();
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
@@ -291,6 +291,8 @@ class DistrictPartitionResolverTest {
         com.mdtlabs.coreplatform.commonservice.common.model.entity.Role role =
                 new com.mdtlabs.coreplatform.commonservice.common.model.entity.Role();
         role.setName(roleName);
+        role.setTelecounselor(Constants.ROLE_TECHNICAL_TELECOUNSELOR.equals(roleName)
+                || Constants.ROLE_NON_TECHNICAL_TELECOUNSELOR.equals(roleName));
         user.setRoles(new java.util.ArrayList<>(java.util.List.of(role)));
         user.setDistrictCode(districtCode);
         com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.setUserDto(user);

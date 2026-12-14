@@ -13,7 +13,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
-import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.exception.ForbiddenException;
@@ -316,9 +315,7 @@ public class DistrictPartitionResolver {
     private boolean isTelecounselor(UserContextDTO userDto) {
         return Objects.nonNull(userDto) && userDto.getRoles().stream()
                 .filter(Objects::nonNull)
-                .map(RoleDTO::getName)
-                .filter(Objects::nonNull)
-                .anyMatch(Constants.TELECOUNSELOR_ROLES::contains);
+                .anyMatch(RoleDTO::isTelecounselor);
     }
 
     /**
@@ -328,7 +325,7 @@ public class DistrictPartitionResolver {
     }
 
     private String resolveDistrictCodeForUserUncached(Long userId) {
-        if (userDistrictRepository.isTelecounselor(userId, Constants.TELECOUNSELOR_ROLES)) {
+        if (userDistrictRepository.isTelecounselor(userId)) {
             return null;
         }
         Set<String> villageDistrictCodes = userDistrictRepository.findDistrictCodesByUserVillages(userId);

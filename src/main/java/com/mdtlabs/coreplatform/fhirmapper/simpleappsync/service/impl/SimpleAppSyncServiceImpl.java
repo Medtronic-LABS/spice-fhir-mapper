@@ -398,12 +398,17 @@ public class SimpleAppSyncServiceImpl implements SimpleAppSyncService {
         return filters.toString();
     }
 
-    /** A Condition counts only with at least one coding that has a code (the rule simple-app-service applies too). */
+    /**
+     * A Condition counts only with at least one coding that has a code, or a UHIS diagnosis key as {@code code.text}
+     * (a UHIS hypertension diagnosis has no coding); simple-integration-service applies the same rule.
+     */
     private static boolean isCoded(Resource resource) {
         if (!(resource instanceof Condition condition)) {
             return true;
         }
-        return condition.getCode().getCoding().stream().anyMatch(Coding::hasCode);
+        String text = condition.getCode().getText();
+        return condition.getCode().getCoding().stream().anyMatch(Coding::hasCode)
+                || (Objects.nonNull(text) && Constants.SIMPLEAPP_SYNC_TEXT_CODED_CONDITIONS.contains(text));
     }
 
     private static List<Resource> resources(Bundle bundle) {

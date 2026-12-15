@@ -1179,6 +1179,12 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * database partition mode) builds invalid SQL for {@code code:missing=false}.
      */
     public static final String SIMPLEAPP_SYNC_CODED_ELEMENTS = "id,meta,code";
+    /**
+     * {@code Condition.code.text} values that count as a code: UHIS writes a hypertension diagnosis with this text and no
+     * coding. Same set as simple-integration-service's {@code CodedConditions}, which converts exactly these texts.
+     */
+    public static final java.util.Set<String> SIMPLEAPP_SYNC_TEXT_CODED_CONDITIONS = java.util.Set.of(
+            Constants.HYPERTENSION_LOWERCASE, Constants.DIABETES_LOWERCASE);
     public static final String SIMPLEAPP_SYNC_BY_ID_SEARCH = "%s?_id=%s";
     public static final String SIMPLEAPP_SYNC_READ = "%s/%s";
     public static final String SIMPLEAPP_SYNC_FIRST_VERSION = "%s/%s/_history/1";

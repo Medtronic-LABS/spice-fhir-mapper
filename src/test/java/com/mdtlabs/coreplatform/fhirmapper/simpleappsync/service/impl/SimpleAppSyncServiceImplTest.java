@@ -93,6 +93,12 @@ class SimpleAppSyncServiceImplTest {
         return condition;
     }
 
+    /** How UHIS writes a confirmed hypertension diagnosis: the key as code.text, no coding. */
+    private static Condition uhisHypertension(Condition condition) {
+        condition.getCode().setText("hypertension");
+        return condition;
+    }
+
     private static SimpleAppChangesRequestDTO changes(Integer partition, String type, Integer limit) {
         return new SimpleAppChangesRequestDTO(partition, type, SINCE, null, null, null, false, limit);
     }
@@ -140,6 +146,18 @@ class SimpleAppSyncServiceImplTest {
         verify(restApiUtil, times(1)).getBatchRequestWithoutSearchCache(url.capture(), eq("49"));
         assertFalse(url.getAllValues().get(0).contains(":missing"));
         assertTrue(url.getAllValues().get(0).contains("&_elements=id,meta,code&"));
+    }
+
+    @Test
+    void aUhisHypertensionDiagnosisWithOnlyText_isCoded() {
+        when(restApiUtil.getBatchRequestWithoutSearchCache(anyString(), eq("49"))).thenReturn(bundle(
+                withMeta(uhisHypertension(new Condition()), "1", 1, SINCE.plusSeconds(1))));
+        SimpleAppChangesRequestDTO request = changes(49, "Condition", 10);
+        request.setRequireCode(true);
+
+        SimpleAppChangesDTO result = service.changes(request);
+
+        assertEquals(List.of(true), result.getChanges().stream().map(SimpleAppChangeDTO::isCoded).toList());
     }
 
     @Test
@@ -320,7 +338,8 @@ class SimpleAppSyncServiceImplTest {
     void aPatientsRecords_arePerType_withOnlyCodedConditions_sorted() {
         when(restApiUtil.getAllPagesWithoutSearchCache("Condition?subject=Patient/600&_elements=id,meta,code&_count=200", "49"))
                 .thenReturn(bundle(withMeta(coded(new Condition()), "902", 1, SINCE), withMeta(coded(new Condition()), "901", 2, SINCE),
-                        withMeta(new Condition(), "903", 1, SINCE), withMeta(textOnly(new Condition()), "904", 1, SINCE)));
+                        withMeta(new Condition(), "903", 1, SINCE), withMeta(textOnly(new Condition()), "904", 1, SINCE),
+                        withMeta(uhisHypertension(new Condition()), "905", 1, SINCE)));
         when(restApiUtil.getAllPagesWithoutSearchCache(startsWith("MedicationRequest?subject=Patient/600&_elements"), eq("49")))
                 .thenReturn(bundle(withMeta(new MedicationRequest(), "950", 1, SINCE)));
         when(restApiUtil.getAllPagesWithoutSearchCache(startsWith("Appointment?actor=Patient/600&_elements"), eq("49")))
@@ -329,7 +348,7 @@ class SimpleAppSyncServiceImplTest {
         List<SimpleAppRecordDTO> records = service.patientRecords(new SimpleAppPatientRecordsRequestDTO(49, "600",
                 List.of("MedicationRequest", "Condition", "Appointment", "Encounter"), true)).getRecords();
 
-        assertEquals(List.of("Appointment/980", "Condition/901", "Condition/902", "MedicationRequest/950"),
+        assertEquals(List.of("Appointment/980", "Condition/901", "Condition/902", "Condition/905", "MedicationRequest/950"),
                 records.stream().map(r -> r.getResourceType() + "/" + r.getId()).toList());
         assertEquals(5L, records.get(0).getVersion());
         verify(restApiUtil, never()).getAllPagesWithoutSearchCache(startsWith("Encounter"), any());

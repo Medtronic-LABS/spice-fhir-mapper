@@ -9932,18 +9932,18 @@ class PatientServiceImplTest {
     }
 
     /**
-     * Runs the action with DEBUG enabled on the shared common-service "Logger" and collects its events.
+     * Runs the action with DEBUG enabled on PatientServiceImpl's own logger (events are logged under the calling class, UHIS-3151) and collects its events.
      */
     private <T> T captureCommonLogs(List<ILoggingEvent> sink, Supplier<T> action) {
         return captureCommonLogs(sink, Level.DEBUG, action);
     }
 
     /**
-     * Runs the action with the shared common-service "Logger" at the given level and collects its events.
+     * Runs the action with PatientServiceImpl's own logger at the given level and collects its events.
      */
     private <T> T captureCommonLogs(List<ILoggingEvent> sink, Level level, Supplier<T> action) {
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(
-                com.mdtlabs.coreplatform.commonservice.common.Constants.LOGGER);
+                PatientServiceImpl.class);
         Level previousLevel = logger.getLevel();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();

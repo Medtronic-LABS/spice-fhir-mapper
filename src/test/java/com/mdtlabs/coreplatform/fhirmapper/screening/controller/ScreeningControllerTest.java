@@ -18,7 +18,6 @@ import org.slf4j.LoggerFactory;
 
 import static org.mockito.Mockito.when;
 
-import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.TestDataProvider;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.BioDataDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DashboardDetails;
@@ -87,11 +86,11 @@ class ScreeningControllerTest {
     }
 
     /**
-     * Calls processScreeningLog with the shared common-service "Logger" at INFO and returns what it logged.
+     * Calls processScreeningLog with the controller's own logger (events are logged under the calling class, UHIS-3151) at INFO and returns what it logged.
      */
     private List<ILoggingEvent> processScreeningLogCapturingInfoLogs(ScreeningLogRequestDTO request)
             throws Exception {
-        Logger logger = (Logger) LoggerFactory.getLogger(Constants.LOGGER);
+        Logger logger = (Logger) LoggerFactory.getLogger(ScreeningController.class);
         Level previousLevel = logger.getLevel();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();

@@ -9585,19 +9585,365 @@ class PatientServiceImplTest {
         });
     }
 
+    // ---- Follow-up list: Appointment date bounds + parallel enrichment chunks ----
+
+    private static final int PARALLEL_FIXTURE_MEMBERS = 7;
+
+    /** Fixed "now" so a re-built fixture has identical dates for the serial vs parallel compare. */
+    private static final Instant PARALLEL_FIXTURE_NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+
+    private static Date fixtureDaysAgo(int days) {
+        return Date.from(PARALLEL_FIXTURE_NOW.minus(days, ChronoUnit.DAYS));
+    }
+
+    private static final java.util.regex.Pattern FHIR_CALL_COUNT_PATTERN =
+            java.util.regex.Pattern.compile("fhirCallCount=(\\d+)");
+
+    @org.junit.jupiter.api.AfterEach
+    void resetFollowUpEnrichment() {
+        ReflectionTestUtils.invokeMethod(patientService, "shutdownFollowUpEnrichmentExecutor");
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentExecutor", null);
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentChunkSize", 0);
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentParallelism", 0);
+        com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.clear();
+        com.mdtlabs.coreplatform.commonservice.common.contexts.InternalAssertionContextHolder.clear();
+    }
+
+    private void enableParallelFollowUpEnrichment(int chunkSize, int parallelism) {
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentChunkSize", chunkSize);
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentParallelism", parallelism);
+        ReflectionTestUtils.invokeMethod(patientService, "initFollowUpEnrichmentExecutor");
+    }
+
     /**
-     * Runs the action with DEBUG enabled on the shared common-service "Logger" and collects its events.
+     * Optimized OVERDUE fixture: {@link #PARALLEL_FIXTURE_MEMBERS} members, each with its own
+     * Appointment and NCD-review Encounter. Encounter searches only return the members named in
+     * the URL, so a result applied to the wrong chunk would show up as a wrong field.
+     */
+    private void stubParallelOverdueFixture(java.util.concurrent.atomic.AtomicInteger fhirCalls,
+            java.util.function.Consumer<String> onEncounterCall) {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        Bundle appointmentBundle = new Bundle();
+        Map<String, Encounter> encounterByMember = new java.util.LinkedHashMap<>();
+        for (int i = 1; i <= PARALLEL_FIXTURE_MEMBERS; i++) {
+            String memberId = "mem-" + i;
+            appointmentBundle.addEntry().setResource(buildFollowUpAppointment("appt-" + i, memberId,
+                    Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE, fixtureDaysAgo(2 + i)));
+            appointmentBundle.addEntry().setResource(
+                    buildRegisteredFollowUpRelatedPerson(memberId, "Name" + i, "p-" + i));
+            encounterByMember.put(memberId, buildNcdMedicalReviewEncounter("ncd-" + i, memberId,
+                    Constants.PATIENT_STATUS_CONTROLLED, fixtureDaysAgo(10 + i)));
+        }
+        when(restApiUtil.getBatchRequest(anyString())).thenAnswer(invocation -> {
+            String url = invocation.getArgument(0);
+            fhirCalls.incrementAndGet();
+            if (url.startsWith("Appointment")) {
+                return appointmentBundle;
+            }
+            if (url.startsWith("Encounter")) {
+                onEncounterCall.accept(url);
+                Bundle bundle = new Bundle();
+                encounterByMember.forEach((memberId, encounter) -> {
+                    if (url.matches(".*RelatedPerson/" + memberId + "([,&].*|$)")) {
+                        bundle.addEntry().setResource(encounter);
+                    }
+                });
+                return bundle;
+            }
+            return new Bundle();
+        });
+        when(fhirUtils.getIdFromReference(anyString())).thenAnswer(invocation -> {
+            String reference = invocation.getArgument(0);
+            return reference.contains("/") ? reference.substring(reference.indexOf('/') + 1) : reference;
+        });
+    }
+
+    private static int loggedFhirCallCount(List<ILoggingEvent> logs) {
+        return logs.stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .filter(message -> message.contains("[getFollowUpListByUnionIds] metrics"))
+                .map(FHIR_CALL_COUNT_PATTERN::matcher)
+                .filter(java.util.regex.Matcher::find)
+                .map(matcher -> Integer.parseInt(matcher.group(1)))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("metrics line not logged"));
+    }
+
+    private static void pause(long millis) {
+        // Holds the simulated FHIR call in flight so the parallel-enrichment tests can observe overlap.
+        // LockSupport.parkNanos instead of Thread.sleep (Sonar java:S2925); it can return early, so loop to the deadline.
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        long remaining = deadline - System.nanoTime();
+        while (remaining > 0) {
+            java.util.concurrent.locks.LockSupport.parkNanos(remaining);
+            if (Thread.currentThread().isInterrupted()) {
+                throw new IllegalStateException(new InterruptedException("pause interrupted"));
+            }
+            remaining = deadline - System.nanoTime();
+        }
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedOverdue_appointmentQueryOnlyAsksForPastAppointments() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Appointment")
+                && url.matches(".*&date=lt\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z(&.*|$)")
+                && !url.contains("date=ge") && !url.contains("date=le")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedOverdue_customDateWindowAddsOneDayMarginBounds() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        Map<String, Date> customDate = new HashMap<>();
+        customDate.put(Constants.START_DATE, Date.from(Instant.parse("2026-11-01T00:00:00Z")));
+        customDate.put(Constants.END_DATE, Date.from(Instant.parse("2026-11-10T23:59:59Z")));
+        request.setCustomDate(customDate);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Appointment")
+                && url.contains("&date=lt")
+                && url.contains("&date=ge2026-10-31T00:00:00Z")
+                && url.contains("&date=le2026-11-11T23:59:59Z")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedOverdue_weeklyDateRangeAddsBothBounds() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+        request.setDateRange(Constants.FOLLOWUP_WEEKLY);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("Appointment")
+                && url.contains("&date=lt") && url.contains("&date=ge") && url.contains("&date=le")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_optimizedScreened_serviceRequestQueryHasNoDateBound() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), FhirConstants.SCREENED);
+        request.setDateRange(Constants.FOLLOWUP_WEEKLY);
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("ServiceRequest")
+                && !url.contains("date=")));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_parallelEnrichment_matchesSerialResultAndOverlapsCalls() {
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> { });
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentChunkSize", 2);
+        List<FollowUpListDTO> serial = patientService.getFollowUpListByUnionIds(
+                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)).getData();
+
+        java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger maxInFlight = new java.util.concurrent.atomic.AtomicInteger();
+        enableParallelFollowUpEnrichment(2, 4);
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> {
+            maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+            pause(50);
+            inFlight.decrementAndGet();
+        });
+        List<FollowUpListDTO> parallel = patientService.getFollowUpListByUnionIds(
+                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)).getData();
+
+        Assertions.assertEquals(PARALLEL_FIXTURE_MEMBERS, serial.size());
+        Assertions.assertEquals(serial.stream().map(FollowUpListDTO::getMemberId).toList(),
+                parallel.stream().map(FollowUpListDTO::getMemberId).toList());
+        for (int i = 0; i < serial.size(); i++) {
+            FollowUpListDTO expected = serial.get(i);
+            FollowUpListDTO actual = parallel.get(i);
+            Assertions.assertEquals("ncd-" + expected.getMemberId().substring("mem-".length()),
+                    actual.getEncounterId());
+            Assertions.assertEquals(expected.getEncounterId(), actual.getEncounterId());
+            Assertions.assertEquals(expected.getLastReviewDate(), actual.getLastReviewDate());
+            Assertions.assertEquals(expected.getNextMedicalReviewDate(), actual.getNextMedicalReviewDate());
+            Assertions.assertEquals(expected.getReferredSite(), actual.getReferredSite());
+            Assertions.assertEquals(expected.getRiskStatus(), actual.getRiskStatus());
+        }
+        assertTrue(maxInFlight.get() > 1, "Encounter chunks should be fetched concurrently");
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_parallelEnrichment_workersSeeUserContextAndAssertion() {
+        com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO user =
+                new com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO();
+        com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.setUserDto(user);
+        com.mdtlabs.coreplatform.commonservice.common.contexts.InternalAssertionContextHolder.set("test-assertion");
+        List<Object> workerUsers = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<String> workerAssertions = java.util.Collections.synchronizedList(new ArrayList<>());
+        enableParallelFollowUpEnrichment(2, 4);
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> {
+            if (Thread.currentThread().getName().startsWith("followup-enrich-")) {
+                workerUsers.add(com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.getUserDto());
+                workerAssertions.add(
+                        com.mdtlabs.coreplatform.commonservice.common.contexts.InternalAssertionContextHolder.get());
+            }
+        });
+
+        patientService.getFollowUpListByUnionIds(buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE));
+
+        assertFalse(workerUsers.isEmpty(), "Expected enrichment calls on the follow-up pool");
+        workerUsers.forEach(seen -> Assertions.assertSame(user, seen));
+        workerAssertions.forEach(seen -> Assertions.assertEquals("test-assertion", seen));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_parallelEnrichment_failingChunkFailsRequestWithOriginalException() {
+        enableParallelFollowUpEnrichment(2, 4);
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> {
+            if (url.contains("RelatedPerson/mem-5")) {
+                throw new IllegalStateException("chunk failed");
+            }
+        });
+        PatientRequestDTO request = buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE);
+
+        IllegalStateException thrown = Assertions.assertThrows(IllegalStateException.class,
+                () -> patientService.getFollowUpListByUnionIds(request));
+
+        Assertions.assertEquals("chunk failed", thrown.getMessage());
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_parallelEnrichment_countsEveryFhirCallInMetrics() {
+        java.util.concurrent.atomic.AtomicInteger serialCalls = new java.util.concurrent.atomic.AtomicInteger();
+        stubParallelOverdueFixture(serialCalls, url -> { });
+        ReflectionTestUtils.setField(patientService, "followUpEnrichmentChunkSize", 2);
+        List<ILoggingEvent> serialLogs = new ArrayList<>();
+        captureCommonLogs(serialLogs, () -> patientService.getFollowUpListByUnionIds(
+                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)));
+        // Snapshot now: re-stubbing below invokes the previous answer once.
+        int serialCallCount = serialCalls.get();
+
+        java.util.concurrent.atomic.AtomicInteger parallelCalls = new java.util.concurrent.atomic.AtomicInteger();
+        enableParallelFollowUpEnrichment(2, 4);
+        stubParallelOverdueFixture(parallelCalls, url -> { });
+        List<ILoggingEvent> parallelLogs = new ArrayList<>();
+        captureCommonLogs(parallelLogs, () -> patientService.getFollowUpListByUnionIds(
+                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)));
+
+        Assertions.assertEquals(serialCallCount, loggedFhirCallCount(serialLogs));
+        Assertions.assertEquals(parallelCalls.get(), loggedFhirCallCount(parallelLogs));
+        Assertions.assertEquals(loggedFhirCallCount(serialLogs), loggedFhirCallCount(parallelLogs));
+    }
+
+    /**
+     * Two requests run at once with parallelism 2. Every Encounter chunk waits on a latch that only
+     * opens once 4 chunks are in flight together. A pod-wide pool of 2 threads would never get there,
+     * so the latch opening shows that one request's chunks do not queue behind the other's. Each
+     * request is still capped at 2 chunks in flight. The requests are told apart by their user
+     * context, which is propagated to the worker threads.
+     */
+    @Test
+    void getFollowUpListByUnionIds_parallelEnrichment_concurrentRequestsProgressIndependentlyUpToPerRequestCap()
+            throws Exception {
+        int parallelism = 2;
+        java.util.concurrent.CountDownLatch allInFlight = new java.util.concurrent.CountDownLatch(2 * parallelism);
+        Map<Object, java.util.concurrent.atomic.AtomicInteger> inFlightByRequest =
+                new java.util.concurrent.ConcurrentHashMap<>();
+        Map<Object, java.util.concurrent.atomic.AtomicInteger> maxInFlightByRequest =
+                new java.util.concurrent.ConcurrentHashMap<>();
+        enableParallelFollowUpEnrichment(2, parallelism);
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> {
+            Object user = com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.getUserDto();
+            if (Objects.isNull(user)) {
+                return;
+            }
+            // Identity, not equals(): both requests carry an empty (equal) UserContextDTO.
+            Object requestKey = System.identityHashCode(user);
+            java.util.concurrent.atomic.AtomicInteger inFlight = inFlightByRequest.computeIfAbsent(requestKey,
+                    key -> new java.util.concurrent.atomic.AtomicInteger());
+            maxInFlightByRequest.computeIfAbsent(requestKey, key -> new java.util.concurrent.atomic.AtomicInteger())
+                    .accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+            try {
+                allInFlight.countDown();
+                allInFlight.await(2, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            } finally {
+                inFlight.decrementAndGet();
+            }
+        });
+
+        java.util.concurrent.ExecutorService callers = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            List<java.util.concurrent.Future<List<FollowUpListDTO>>> results = new ArrayList<>();
+            for (int i = 0; i < 2; i++) {
+                results.add(callers.submit(() -> {
+                    com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.setUserDto(
+                            new com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO());
+                    try {
+                        return patientService.getFollowUpListByUnionIds(
+                                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)).getData();
+                    } finally {
+                        com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.clear();
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<List<FollowUpListDTO>> result : results) {
+                Assertions.assertEquals(PARALLEL_FIXTURE_MEMBERS,
+                        result.get(30, java.util.concurrent.TimeUnit.SECONDS).size());
+            }
+        } finally {
+            callers.shutdownNow();
+        }
+
+        Assertions.assertEquals(0, allInFlight.getCount(),
+                "Both requests should have " + parallelism + " chunks in flight at the same time");
+        Assertions.assertEquals(2, maxInFlightByRequest.size());
+        maxInFlightByRequest.values().forEach(max -> Assertions.assertEquals(parallelism, max.get(),
+                "Each request should reach, but never exceed, its own parallelism cap"));
+    }
+
+    @Test
+    void getFollowUpListByUnionIds_parallelismOne_runsChunksSeriallyOnRequestThread() {
+        Thread requestThread = Thread.currentThread();
+        java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger maxInFlight = new java.util.concurrent.atomic.AtomicInteger();
+        List<Thread> callThreads = java.util.Collections.synchronizedList(new ArrayList<>());
+        enableParallelFollowUpEnrichment(2, 1);
+        stubParallelOverdueFixture(new java.util.concurrent.atomic.AtomicInteger(), url -> {
+            callThreads.add(Thread.currentThread());
+            maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+            pause(10);
+            inFlight.decrementAndGet();
+        });
+
+        List<FollowUpListDTO> result = patientService.getFollowUpListByUnionIds(
+                buildTeleSupportFollowUpListRequest("14", Constants.OVERDUE)).getData();
+
+        Assertions.assertEquals(PARALLEL_FIXTURE_MEMBERS, result.size());
+        Assertions.assertNull(ReflectionTestUtils.getField(patientService, "followUpEnrichmentExecutor"));
+        assertFalse(callThreads.isEmpty(), "Expected Encounter enrichment calls");
+        callThreads.forEach(thread -> Assertions.assertSame(requestThread, thread));
+        Assertions.assertEquals(1, maxInFlight.get());
+    }
+
+    /**
+     * Runs the action with DEBUG enabled on PatientServiceImpl's own logger (events are logged under the calling class, UHIS-3151) and collects its events.
      */
     private <T> T captureCommonLogs(List<ILoggingEvent> sink, Supplier<T> action) {
         return captureCommonLogs(sink, Level.DEBUG, action);
     }
 
     /**
-     * Runs the action with the shared common-service "Logger" at the given level and collects its events.
+     * Runs the action with PatientServiceImpl's own logger at the given level and collects its events.
      */
     private <T> T captureCommonLogs(List<ILoggingEvent> sink, Level level, Supplier<T> action) {
         ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(
-                com.mdtlabs.coreplatform.commonservice.common.Constants.LOGGER);
+                PatientServiceImpl.class);
         Level previousLevel = logger.getLevel();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -9610,6 +9956,131 @@ class PatientServiceImplTest {
             logger.setLevel(previousLevel);
             sink.addAll(appender.list);
         }
+    }
+
+    private ServiceRequest followUpServiceRequest(String id, String encounterType, String patientStatus,
+            Date authoredOn) {
+        ServiceRequest serviceRequest = new ServiceRequest();
+        serviceRequest.setId(id);
+        serviceRequest.setAuthoredOn(authoredOn);
+        serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.PATIENT_STATUS_SYSTEM_URL)
+                .setValue(patientStatus);
+        if (encounterType != null) {
+            serviceRequest.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL)
+                    .setValue(encounterType);
+        }
+        return serviceRequest;
+    }
+
+    @Test
+    void screenedFollowUpMatchesOnlyNcdServiceRequests() {
+        Date now = new Date();
+        for (String status : new String[] {"Screened", "Referred"}) {
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("1", "NCD", status, now), "SCREENED"));
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("2", "ncd", status, now), "SCREENED"));
+            // legacy NCD ticket with no encounter-type is still admitted (same rule as the report ETL)
+            Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                    "isServiceRequestMatchingFollowUpType",
+                    followUpServiceRequest("3", null, status, now), "SCREENED"));
+            for (String other : new String[] {"CATARACT", "CHILDHOOD_VISIT", "ANC", "FAMILY_PLANNING",
+                    "PNC_MOTHER", "PREGNANCYOUTCOME", "OTHER_SERVICES"}) {
+                Assertions.assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                        "isServiceRequestMatchingFollowUpType",
+                        followUpServiceRequest("4", other, status, now), "SCREENED"),
+                        other + " must not be a SCREENED NCD follow-up");
+            }
+        }
+    }
+
+    @Test
+    void preferredServiceRequestPrefersNcdOverNewerNonNcd() {
+        Date older = new Date(System.currentTimeMillis() - 86_400_000L);
+        Date newer = new Date();
+        ServiceRequest ncd = followUpServiceRequest("10", "NCD", "Screened", older);
+        ServiceRequest cataract = followUpServiceRequest("11", "CATARACT", "Referred", newer);
+
+        Assertions.assertNotEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                "isPreferredServiceRequest", cataract, ncd, "SCREENED"));
+        Assertions.assertEquals(Boolean.TRUE, ReflectionTestUtils.invokeMethod(patientService,
+                "isPreferredServiceRequest", ncd, cataract, "SCREENED"));
+    }
+
+    @Test
+    void screenedFollowUpDropsMembersWhoseOnlyServiceRequestIsNonNcd() {
+        Date authored = new Date(System.currentTimeMillis() - 10 * 86_400_000L);
+        ServiceRequest cataract = followUpServiceRequest("21", "CATARACT", "Referred", authored);
+        cataract.addPerformer().setReference("RelatedPerson/100");
+        ServiceRequest childhood = followUpServiceRequest("22", "CHILDHOOD_VISIT", "Screened", authored);
+        childhood.addPerformer().setReference("RelatedPerson/200");
+        ServiceRequest ncd = followUpServiceRequest("23", "NCD", "Screened", authored);
+        ncd.addPerformer().setReference("RelatedPerson/200");
+        ServiceRequest ncdOnly = followUpServiceRequest("24", "NCD", "Screened", authored);
+        ncdOnly.addPerformer().setReference("RelatedPerson/300");
+
+        Bundle bundle = new Bundle();
+        bundle.addEntry().setResource(cataract);
+        bundle.addEntry().setResource(childhood);
+        bundle.addEntry().setResource(ncd);
+        bundle.addEntry().setResource(ncdOnly);
+
+        Map<String, FollowUpListDTO> followUps = new HashMap<>();
+        for (String memberId : new String[] {"100", "200", "300"}) {
+            followUps.put(memberId, new FollowUpListDTO());
+        }
+        ReflectionTestUtils.invokeMethod(patientService, "applyPreferredServiceRequests", followUps, bundle,
+                "SCREENED");
+
+        // member 100 has only a CATARACT request: no screening request, so it is removed later
+        Assertions.assertNull(followUps.get("100").getServiceRequestId());
+        Assertions.assertNull(followUps.get("100").getScreeningDateTime());
+        // member 200 has CHILDHOOD_VISIT + NCD: the NCD one is used
+        Assertions.assertEquals("23", followUps.get("200").getServiceRequestId());
+        Assertions.assertEquals("24", followUps.get("300").getServiceRequestId());
+
+        // other follow-up types keep the old behaviour (no programme filter)
+        Map<String, FollowUpListDTO> referred = new HashMap<>();
+        referred.put("100", new FollowUpListDTO());
+        ReflectionTestUtils.invokeMethod(patientService, "applyPreferredServiceRequests", referred, bundle,
+                "Referred");
+        Assertions.assertEquals("21", referred.get("100").getServiceRequestId());
+    }
+
+    @Test
+    void screenedServiceRequestFirstUrlIsLimitedToNcdOnly() {
+        for (String type : new String[] {"SCREENED", "Screened"}) {
+            PatientRequestDTO request = new PatientRequestDTO();
+            request.setFollowUpType(type);
+            request.setUnionId(List.of(34L, 33L));
+            String url = ReflectionTestUtils.invokeMethod(patientService, "buildFollowUpServiceRequestFirstUrl",
+                    request, 200);
+            assertTrue(url.contains("&identifier=" + FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL + "|NCD"), url);
+        }
+        PatientRequestDTO referred = new PatientRequestDTO();
+        referred.setFollowUpType("Referred");
+        referred.setUnionId(List.of(34L));
+        String referredUrl = ReflectionTestUtils.invokeMethod(patientService, "buildFollowUpServiceRequestFirstUrl",
+                referred, 200);
+        assertFalse(referredUrl.contains(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL), referredUrl);
+    }
+
+    @Test
+    void followUpScanUsesFixedPageSizeEvenWhenLimitIsLarge() {
+        ReflectionTestUtils.setField(patientService, "followUpOptimizedQueryEnabled", true);
+        PatientRequestDTO request = buildFollowUpListRequest(List.of(41L), "SCREENED");
+        request.setLimit(602);
+        request.setSkip(0);
+        Bundle emptyBundle = new Bundle();
+        emptyBundle.setTotal(0);
+        when(restApiUtil.getBatchRequestForCurrentUser(anyString())).thenReturn(emptyBundle);
+
+        patientService.getFollowUpListByUnionIds(request);
+
+        verify(restApiUtil).getBatchRequestForCurrentUser(argThat(url -> url.startsWith("ServiceRequest?_count=200&")));
+        verify(restApiUtil, never()).getBatchRequestForCurrentUser(argThat(url -> url.contains("_count=602")));
     }
 
     private void assertLogged(List<ILoggingEvent> logs, Level level, String text) {

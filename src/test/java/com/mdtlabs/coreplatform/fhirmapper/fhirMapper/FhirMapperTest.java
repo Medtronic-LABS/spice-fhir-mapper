@@ -198,6 +198,37 @@ class FhirMapperTest {
         Assertions.assertNull(guardianReference(result));
     }
 
+    /**
+     * household-id is written from member.householdId, written once, and an existing value is never
+     * overwritten or duplicated (the backfill relies on the same rule).
+     */
+    @Test
+    void setRelatedPerson_householdId_addedOnceAndNotOverwritten() {
+        HouseholdMemberDTO member = memberWithLocation();
+        member.setHouseholdId("6000002612972");
+
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(member, new RelatedPerson());
+        member.setHouseholdId("other-household");
+        underTest.setRelatedPerson(member, relatedPerson);
+
+        List<String> householdIds = relatedPerson.getIdentifier().stream()
+                .filter(i -> FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL.equals(i.getSystem()))
+                .map(Identifier::getValue)
+                .toList();
+        Assertions.assertEquals(List.of("6000002612972"), householdIds);
+    }
+
+    @Test
+    void setRelatedPerson_nullHouseholdId_addsNoHouseholdIdIdentifier() {
+        HouseholdMemberDTO member = memberWithLocation();
+        member.setHouseholdId(null);
+
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(member, new RelatedPerson());
+
+        Assertions.assertTrue(relatedPerson.getIdentifier().stream()
+                .noneMatch(i -> FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL.equals(i.getSystem())));
+    }
+
     private HouseholdMemberDTO memberWithLocation() {
         HouseholdMemberDTO member = TestDataProvider.getHouseHoldMember();
         member.setLatitude(TestConstants.ONE_DOUBLE);

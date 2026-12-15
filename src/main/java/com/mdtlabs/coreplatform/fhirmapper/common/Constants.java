@@ -691,7 +691,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * can otherwise run long enough to outlive the caller's auth token, turning a slow request into a
      * downstream 401 partway through instead of a bounded, gracefully incomplete response.
      */
-    public static final long FOLLOW_UP_BACKFILL_MAX_DURATION_MS = 60_000L;
+    public static final long FOLLOW_UP_BACKFILL_MAX_DURATION_MS = 120_000L;
     /** Minimum complete calendar days past {@code nextMedicalReviewDate} for OVERDUE (inclusive). */
     /**
      * Minimum complete calendar days past {@code lastReviewDate} for OVERDUE (inclusive). Also the
@@ -1000,6 +1000,19 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String ACTOR_RELATED_PERSON_IDENTIFIER =
             "&actor:RelatedPerson.identifier=%s";
     /**
+     * {@code Appointment.start} bound appended to the Appointment-first search: {@code %s} is the
+     * prefix ({@code lt}, {@code ge}, {@code le}) and {@code %s} a UTC ISO-8601 instant ({@code ...Z}).
+     */
+    public static final String FOLLOW_UP_APPOINTMENT_DATE_PARAM = "&date=%s%s";
+    public static final String FHIR_DATE_PREFIX_LT = "lt";
+    public static final String FHIR_DATE_PREFIX_GE = "ge";
+    public static final String FHIR_DATE_PREFIX_LE = "le";
+    /**
+     * Days added on each side of the dateRange / customDate window in the Appointment {@code date}
+     * filter, so timezone rounding never drops a row the Java window check would keep.
+     */
+    public static final int FOLLOW_UP_APPOINTMENT_DATE_WINDOW_MARGIN_DAYS = 1;
+    /**
      * Member Transfer source-member search: active RelatedPerson filtered by union, sub-village (village) and
      * creator role. Each {@code identifier} param is ANDed by FHIR. Walked page by page via getAllPages.
      */
@@ -1101,6 +1114,130 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * </p>
      */
     public static final int NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE = 500;
+
+    // SPICE 1.0 -> UHIS link lookups used by admin-service's SPICE uploads (UHIS-3461).
+    public static final String SPICE_LINK_BASE_PATH = "/spice-link";
+    public static final String SPICE_LINK_PATIENTS_PATH = "/patients-by-base-entity-id";
+    public static final String SPICE_LINK_ORGANIZATIONS_PATH = "/live-organizations";
+    /**
+     * Members carrying any of the given {@code base-entity-id}s, with the Patients that link them. {@code _id} sorts the
+     * pages deterministically for {@code RestApiUtil#getAllPages} (see {@link #GET_MEMBERS_BY_NATIONAL_IDS}). No
+     * {@code active} filter: the SPICE match must see every member that carries the id, so two of them is a multiple match.
+     */
+    public static final String SPICE_LINK_MEMBERS_BY_BASE_ENTITY_IDS =
+            "RelatedPerson?identifier=%s&_sort=_id&_count=%s&_revinclude=Patient:link";
+    /** Organizations with the given logical ids that the FHIR server still serves (a deleted one is not returned). */
+    public static final String SPICE_LINK_LIVE_ORGANIZATIONS = "Organization?_id=%s&_elements=id&_sort=_id&_count=%s";
+    /**
+     * Identifiers per FHIR search. Below the ~31 ids at which one identifier search was measured to time out on Dev data
+     * volume (see {@link #NATIONAL_ID_LOOKUP_MAX_REQUEST_SIZE}).
+     */
+    public static final int SPICE_LINK_LOOKUP_BATCH_SIZE = 25;
+    public static final int SPICE_LINK_LOOKUP_PAGE_SIZE = 200;
+    /**
+     * Organization ids per {@link #SPICE_LINK_LIVE_ORGANIZATIONS} search. An {@code _id} list is resolved by primary key, not
+     * the identifier-token search the {@link #SPICE_LINK_LOOKUP_BATCH_SIZE} limit was measured on, so it takes more; kept
+     * below {@link #SPICE_LINK_LOOKUP_PAGE_SIZE} so one page holds the whole answer.
+     */
+    public static final int SPICE_LINK_ORGANIZATION_BATCH_SIZE = 100;
+    /** Most identifiers one lookup request may carry; admin-service sends a district in several requests. */
+    public static final int SPICE_LINK_LOOKUP_MAX_REQUEST_SIZE = 1000;
+
+    // UHIS -> SimpleApp synchronisation: the FHIR reads and Subscription writes of simple-app-service (UHIS-3461).
+    public static final String SIMPLEAPP_SYNC_BASE_PATH = "/simpleapp-sync";
+    public static final String SIMPLEAPP_SYNC_CHANGES_PATH = "/changes";
+    public static final String SIMPLEAPP_SYNC_RESOURCE_PATH = "/resource";
+    public static final String SIMPLEAPP_SYNC_PATIENT_RECORDS_PATH = "/patient-records";
+    public static final String SIMPLEAPP_SYNC_REGISTERING_FACILITY_PATH = "/registering-facility";
+    public static final String SIMPLEAPP_SYNC_MEMBER_BASE_ENTITY_IDS_PATH = "/member-base-entity-ids";
+    public static final String SIMPLEAPP_SYNC_SUBSCRIPTION_PATH = "/subscription";
+    /** HAPI's tenant name of the default partition (partition id 0). */
+    public static final String SIMPLEAPP_SYNC_DEFAULT_TENANT = "DEFAULT";
+    public static final int SIMPLEAPP_SYNC_DEFAULT_PARTITION_ID = 0;
+    public static final int SIMPLEAPP_SYNC_PAGE_SIZE = 200;
+    public static final int SIMPLEAPP_SYNC_MAX_LIMIT = 1000;
+    /**
+     * Largest {@code _count} of one change search: a call's limit plus the ids it skips at {@code since}, plus one, so a call
+     * is answered by one search (offset paging re-runs the search for every page). Only id and meta are read.
+     */
+    public static final int SIMPLEAPP_SYNC_CHANGES_MAX_PAGE_SIZE = 2000;
+    public static final int SIMPLEAPP_SYNC_PROVENANCE_PAGE_SIZE = 50;
+    /**
+     * Changes of one type in one partition, oldest first. {@code _id} breaks ties so offset paging is stable; the
+     * {@code next} link is not followed because fhir-server rejects HAPI's {@code _getpages} cursor URL (see
+     * {@code RestApiUtil#getAllPages}).
+     */
+    public static final String SIMPLEAPP_SYNC_CHANGES_SEARCH = "%s?_lastUpdated=ge%s%s&_sort=_lastUpdated,_id&_elements=%s&_count=%s";
+    public static final String SIMPLEAPP_SYNC_BEFORE_PARAM = "&_lastUpdated=lt%s";
+    /** The offset of one page of a change search (see {@code RestApiUtil#getAllPages} for why offsets, not next links). */
+    public static final String SIMPLEAPP_SYNC_PAGE_OFFSET = "&_getpagesoffset=";
+    public static final String SIMPLEAPP_SYNC_CODE_PARAM = "&code=%s";
+    /** Elements a change or record search returns. */
+    public static final String SIMPLEAPP_SYNC_ELEMENTS = "id,meta";
+    /**
+     * Elements when only coded Conditions count: the code is read and checked here, because fhir-server (HAPI 8.10 with
+     * database partition mode) builds invalid SQL for {@code code:missing=false}.
+     */
+    public static final String SIMPLEAPP_SYNC_CODED_ELEMENTS = "id,meta,code";
+    /**
+     * {@code Condition.code.text} values that count as a code: UHIS writes a hypertension diagnosis with this text and no
+     * coding. Same set as simple-integration-service's {@code CodedConditions}, which converts exactly these texts.
+     */
+    public static final java.util.Set<String> SIMPLEAPP_SYNC_TEXT_CODED_CONDITIONS = java.util.Set.of(
+            Constants.HYPERTENSION_LOWERCASE, Constants.DIABETES_LOWERCASE);
+    public static final String SIMPLEAPP_SYNC_BY_ID_SEARCH = "%s?_id=%s";
+    public static final String SIMPLEAPP_SYNC_READ = "%s/%s";
+    public static final String SIMPLEAPP_SYNC_FIRST_VERSION = "%s/%s/_history/1";
+    public static final String SIMPLEAPP_SYNC_PATIENT_RECORDS_SEARCH = "%s?%s=Patient/%s&_elements=%s&_count=%s";
+    public static final String SIMPLEAPP_SYNC_PROVENANCE_SEARCH = "Provenance?target=Patient/%s&_sort=_lastUpdated&_count=%s";
+    public static final String SIMPLEAPP_SYNC_PATIENT_WITH_MEMBERS_SEARCH = "Patient?_id=%s&_include=Patient:link";
+    public static final String SIMPLEAPP_SYNC_SUBSCRIPTION_RESOURCE = "Subscription/%s";
+    public static final String SIMPLEAPP_SYNC_ORGANIZATION_PREFIX = "Organization/";
+    public static final String SIMPLEAPP_SYNC_CONDITION = "Condition";
+    /** The search parameter that links each patient record type to its Patient. */
+    public static final java.util.Map<String, String> SIMPLEAPP_SYNC_PATIENT_PARAMS = java.util.Map.of(
+            SIMPLEAPP_SYNC_CONDITION, "subject", Constants.FHIR_RESOURCE_MEDICATION_REQUEST, "subject", "Appointment", "actor");
+    public static final String SIMPLEAPP_SYNC_FOUND = "FOUND";
+    public static final String SIMPLEAPP_SYNC_NOT_FOUND = "NOT_FOUND";
+    public static final String SIMPLEAPP_SYNC_DELETED = "DELETED";
+    /** A FHIR resource type name, as accepted in a request (it becomes part of a URL). */
+    public static final java.util.regex.Pattern SIMPLEAPP_SYNC_TYPE = java.util.regex.Pattern.compile("^[A-Z][A-Za-z]{1,63}$");
+    /** A FHIR logical id. */
+    public static final java.util.regex.Pattern SIMPLEAPP_SYNC_ID = java.util.regex.Pattern.compile("^[A-Za-z0-9\\-.]{1,64}$");
+    /** A code filter, {@code system|code}. */
+    public static final java.util.regex.Pattern SIMPLEAPP_SYNC_CODE = java.util.regex.Pattern.compile("^[^|,&\\s]+\\|[^|,&\\s]+$");
+    // Who may call the SimpleApp APIs. common-service's AuthenticationFilter lets every mobile and web-bypass role through
+    // regardless of api_role_permission, so these paths check the caller themselves.
+    public static final String SIMPLEAPP_SYNC_PATHS = SIMPLEAPP_SYNC_BASE_PATH + "/**";
+    public static final String SPICE_LINK_PATHS = SPICE_LINK_BASE_PATH + "/**";
+    /** Only simple-integration-service's job user may call /simpleapp-sync. */
+    public static final int SIMPLEAPP_SYNC_JOB_USER_ONLY = 20417;
+    /** Only a SUPER_ADMIN (admin-service forwarding its operator's token) may call /spice-link. */
+    public static final int SPICE_LINK_SUPER_ADMIN_ONLY = 20418;
+    /** A Subscription other than simple-integration-service's own REST hook. */
+    public static final int SIMPLEAPP_SYNC_SUBSCRIPTION_NOT_ALLOWED = 20419;
+    /** A resource type the synchronisation does not read. */
+    public static final int SIMPLEAPP_SYNC_TYPE_NOT_ALLOWED = 20420;
+    /**
+     * The types /resource and /changes may read: the synchronised ones, plus Encounter (an Observation's facility is its
+     * Encounter's serviceProvider) and Medication (embedded in the MedicationRequest it is referenced by). Neither is sent on
+     * its own. Add Organization only if it is made an outbox type (SIMPLEAPP_OUTBOX_ELIGIBLE_RESOURCE_TYPES).
+     */
+    public static final String SIMPLEAPP_SYNC_PROP_RESOURCE_TYPES =
+            "${app.simpleapp-sync.resource-types:Patient,Observation,Condition,Appointment,MedicationRequest,Encounter,Medication}";
+    /** The types a Subscription may watch (simple-integration-service's SIMPLEAPP_OUTBOX_ELIGIBLE_RESOURCE_TYPES). */
+    public static final String SIMPLEAPP_SYNC_PROP_SUBSCRIPTION_TYPES =
+            "${app.simpleapp-sync.subscription-resource-types:Patient,Observation,Condition,Appointment,MedicationRequest}";
+    /** simple-integration-service's hook URL (its SIMPLEAPP_HOOK_BASE_URL); blank: no Subscription is written. */
+    public static final String SIMPLEAPP_SYNC_PROP_HOOK_BASE_URL = "${app.simpleapp-sync.hook-base-url:}";
+    /**
+     * simple-integration-service's Subscription: id {@code simpleapp-<partition>-<type>}, criteria {@code <Type>?}, no payload
+     * (fhir-server then sends an empty notification: no resource leaves it on the hook).
+     */
+    public static final String SIMPLEAPP_SYNC_SUBSCRIPTION_ID_PREFIX = "simpleapp-";
+    public static final String SIMPLEAPP_SYNC_SUBSCRIPTION_CRITERIA_SUFFIX = "?";
+    /** The only header a Subscription may carry: the hook token simple-integration-service checks. */
+    public static final String SIMPLEAPP_SYNC_HOOK_TOKEN_HEADER = "X-SimpleApp-Hook-Token";
     public static final String GET_ACTIVE_STATUS_SERVICE_REQUEST = "ServiceRequest?performer=%s&status=%s&_count=0&identifier=%s|%s";
     public static final String GET_PATIENT_BY_PATIENT_REFERENCE = "Patient?_id=%s";
     public static final String GET_LATEST_EMTCT_ENCOUNTER = StringUtil.concatString("Encounter?identifier=",

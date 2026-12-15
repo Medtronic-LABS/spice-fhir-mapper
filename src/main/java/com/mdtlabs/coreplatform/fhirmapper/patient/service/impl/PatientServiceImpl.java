@@ -2,9 +2,12 @@ package com.mdtlabs.coreplatform.fhirmapper.patient.service.impl;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -26,11 +29,20 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -100,6 +112,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.PatientPartitionResolver;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.UserContextAsync;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
@@ -269,6 +282,8 @@ public class PatientServiceImpl implements PatientService {
 
     private final FhirMapper fhirMapper;
 
+    private final PatientPartitionResolver patientPartitionResolver;
+
     @Autowired
     private FhirAssessmentMapper fhirAssessmentMapper;
 
@@ -279,7 +294,8 @@ public class PatientServiceImpl implements PatientService {
     private RestApiUtil restApiUtil;
 
     public PatientServiceImpl(FhirBundlePoster fhirBundlePoster, FhirMapper fhirMapper,
-            CommonConverter commonConverter) {
+            CommonConverter commonConverter, PatientPartitionResolver patientPartitionResolver) {
+        this.patientPartitionResolver = patientPartitionResolver;
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirMapper = fhirMapper;
         this.commonConverter = commonConverter;
@@ -339,14 +355,36 @@ public class PatientServiceImpl implements PatientService {
     @Value("${app.tb-confirmation-lab-test-id}")
     private String tbConfirmationLabTestId;
 
+    /**
+     * Follow-up enrichment chunks one request may have in flight at once. This is a per-request
+     * cap, not a pod-wide one: the pod-wide FHIR limit is {@code fhir.client.max-concurrent-requests}
+     * in {@link RestApiUtil}. {@code 1} or less runs every chunk serially on the request thread.
+     */
+    @Value("${app.follow-up.enrichment-parallelism:6}")
+    private int followUpEnrichmentParallelism;
+
+    /** Members / ids per follow-up enrichment FHIR GET (participant= / performer= / encounter= / identifier=). */
+    @Value("${app.follow-up.enrichment-chunk-size:50}")
+    private int followUpEnrichmentChunkSize;
+
+    /**
+     * Virtual-thread-per-task executor for blocking follow-up enrichment GETs; {@code null} means
+     * run serially. It never queues one request behind another; {@link #fetchChunksInParallel}
+     * caps each request at {@link #followUpEnrichmentParallelism} chunks in flight.
+     */
+    private ExecutorService followUpEnrichmentExecutor;
+
+    private static final int DEFAULT_FOLLOW_UP_ENRICHMENT_CHUNK_SIZE = 50;
+
     private static final ThreadLocal<FollowUpQueryMetrics> FOLLOW_UP_QUERY_METRICS = new ThreadLocal<>();
 
     /**
-     * Per-request counters for follow-up list FHIR performance logging (no PII).
+     * Per-request counters for follow-up list FHIR performance logging (no PII). The FHIR counters
+     * are atomic because enrichment chunks update them from worker threads.
      */
     private static final class FollowUpQueryMetrics {
-        private int fhirCallCount;
-        private long fhirExecutionMs;
+        private final AtomicInteger fhirCallCount = new AtomicInteger();
+        private final AtomicLong fhirExecutionMs = new AtomicLong();
         private int candidateCount;
         private int pageCount;
         private String primaryResource;
@@ -356,6 +394,22 @@ public class PatientServiceImpl implements PatientService {
         RELATED_PERSON,
         SERVICE_REQUEST,
         APPOINTMENT
+    }
+
+    @PostConstruct
+    void initFollowUpEnrichmentExecutor() {
+        if (followUpEnrichmentParallelism <= 1) {
+            return;
+        }
+        followUpEnrichmentExecutor = Executors.newThreadPerTaskExecutor(
+                Thread.ofVirtual().name("followup-enrich-", 1).factory());
+    }
+
+    @PreDestroy
+    void shutdownFollowUpEnrichmentExecutor() {
+        if (Objects.nonNull(followUpEnrichmentExecutor)) {
+            followUpEnrichmentExecutor.shutdownNow();
+        }
     }
 
     @Autowired
@@ -5989,6 +6043,8 @@ public class PatientServiceImpl implements PatientService {
         String patientId = StringUtils.isNotBlank(householdMemberDTO.getPatientId())
                 ? householdMemberDTO.getPatientId()
                 : householdMemberDTO.getPatientReference();
+        // TC writes must go to the patient's own partition, not the TC facility's district (HAPI-0960).
+        patientPartitionResolver.scopeTelecounselorToPatientPartition(householdMemberDTO.getId(), patientId);
         if (StringUtils.isBlank(patientId)) {
             Patient patient = fetchPatientByMemberId(householdMemberDTO.getId(), householdMemberDTO.getProvenance());
             if (Objects.nonNull(patient)) {
@@ -8517,8 +8573,8 @@ public class PatientServiceImpl implements PatientService {
                 " skip=", String.valueOf(skip),
                 " limit=", String.valueOf(limit),
                 " pages=", String.valueOf(metrics.pageCount),
-                " fhirCallCount=", String.valueOf(metrics.fhirCallCount),
-                " fhirExecutionMs=", String.valueOf(metrics.fhirExecutionMs),
+                " fhirCallCount=", String.valueOf(metrics.fhirCallCount.get()),
+                " fhirExecutionMs=", String.valueOf(metrics.fhirExecutionMs.get()),
                 " candidateCount=", String.valueOf(metrics.candidateCount),
                 " eligibleCount=", String.valueOf(eligibleCount),
                 " pageResultCount=", String.valueOf(pageResultCount),
@@ -8537,8 +8593,8 @@ public class PatientServiceImpl implements PatientService {
         long startMs = System.currentTimeMillis();
         Bundle bundle = restApiUtil.getBatchRequestForCurrentUser(url);
         if (Objects.nonNull(metrics)) {
-            metrics.fhirCallCount++;
-            metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;
+            metrics.fhirCallCount.incrementAndGet();
+            metrics.fhirExecutionMs.addAndGet(System.currentTimeMillis() - startMs);
         }
         return bundle;
     }
@@ -8555,8 +8611,8 @@ public class PatientServiceImpl implements PatientService {
         long startMs = System.currentTimeMillis();
         Bundle bundle = restApiUtil.getAllPagesForCurrentUser(url);
         if (Objects.nonNull(metrics)) {
-            metrics.fhirCallCount++;
-            metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;
+            metrics.fhirCallCount.incrementAndGet();
+            metrics.fhirExecutionMs.addAndGet(System.currentTimeMillis() - startMs);
         }
         return bundle;
     }
@@ -8566,10 +8622,116 @@ public class PatientServiceImpl implements PatientService {
         long startMs = System.currentTimeMillis();
         Bundle bundle = restApiUtil.getNextPage(current);
         if (Objects.nonNull(metrics) && Objects.nonNull(bundle)) {
-            metrics.fhirCallCount++;
-            metrics.fhirExecutionMs += System.currentTimeMillis() - startMs;
+            metrics.fhirCallCount.incrementAndGet();
+            metrics.fhirExecutionMs.addAndGet(System.currentTimeMillis() - startMs);
         }
         return bundle;
+    }
+
+    /**
+     * Splits {@code items} into chunks of {@code app.follow-up.enrichment-chunk-size} and runs
+     * {@code fetch} once per chunk on the follow-up executor. Results come back in chunk order.
+     * <p>
+     * Concurrency is capped per request: a {@link Semaphore} of
+     * {@code app.follow-up.enrichment-parallelism} permits, created for this call, keeps at most
+     * that many chunks of this request in flight. Other requests have their own permits, so one
+     * request with many chunks never queues another. Submission stops early once a chunk fails.
+     * <p>
+     * {@code fetch} must only call FHIR and parse the response. It must not touch the follow-up DTOs
+     * or the shared member map: callers apply the results on the request thread, in order.
+     * {@link UserContextAsync} copies the user context and internal assertion to the worker, so the
+     * district partition and auth headers are the same as on the request thread. The caller's
+     * {@link FollowUpQueryMetrics} instance is bound on the worker so the follow-up FHIR wrappers
+     * still count every call. If any chunk fails, the original exception is rethrown and no partial
+     * result is returned.
+     */
+    private <E, T> List<T> fetchChunksInParallel(List<E> items, Function<List<E>, T> fetch) {
+        List<List<E>> chunks = partitionFollowUpChunks(items);
+        if (Objects.isNull(followUpEnrichmentExecutor) || chunks.size() <= 1) {
+            List<T> results = new ArrayList<>(chunks.size());
+            chunks.forEach(chunk -> results.add(fetch.apply(chunk)));
+            return results;
+        }
+        FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
+        Semaphore permits = new Semaphore(followUpEnrichmentParallelism);
+        List<CompletableFuture<T>> futures = new ArrayList<>(chunks.size());
+        for (List<E> chunk : chunks) {
+            try {
+                permits.acquire();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                futures.forEach(future -> future.cancel(true));
+                throw new IllegalStateException("Interrupted while fetching follow-up enrichment chunks", e);
+            }
+            futures.add(UserContextAsync.supplyAsync(() -> {
+                try {
+                    return fetchChunkWithMetrics(chunk, fetch, metrics);
+                } finally {
+                    permits.release();
+                }
+            }, followUpEnrichmentExecutor));
+            if (futures.stream().anyMatch(CompletableFuture::isCompletedExceptionally)) {
+                break;
+            }
+        }
+        try {
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } catch (CompletionException e) {
+            throw unwrapFollowUpChunkFailure(e);
+        }
+        List<T> results = new ArrayList<>(futures.size());
+        futures.forEach(future -> results.add(future.join()));
+        return results;
+    }
+
+    /**
+     * Fetches every chunk with {@link #fetchChunksInParallel}, then hands each chunk and its result
+     * to {@code apply} on the caller thread, in the original chunk order.
+     */
+    private <E, T> void fetchChunksThenApply(List<E> items, Function<List<E>, T> fetch,
+            BiConsumer<List<E>, T> apply) {
+        List<List<E>> chunks = partitionFollowUpChunks(items);
+        List<T> results = fetchChunksInParallel(items, fetch);
+        for (int index = 0; index < chunks.size(); index++) {
+            apply.accept(chunks.get(index), results.get(index));
+        }
+    }
+
+    private <E> List<List<E>> partitionFollowUpChunks(List<E> items) {
+        int chunkSize = followUpEnrichmentChunkSize > 0
+                ? followUpEnrichmentChunkSize : DEFAULT_FOLLOW_UP_ENRICHMENT_CHUNK_SIZE;
+        List<List<E>> chunks = new ArrayList<>();
+        for (int index = 0; index < items.size(); index += chunkSize) {
+            chunks.add(List.copyOf(items.subList(index, Math.min(index + chunkSize, items.size()))));
+        }
+        return chunks;
+    }
+
+    private static <E, T> T fetchChunkWithMetrics(List<E> chunk, Function<List<E>, T> fetch,
+            FollowUpQueryMetrics metrics) {
+        FollowUpQueryMetrics previous = FOLLOW_UP_QUERY_METRICS.get();
+        FOLLOW_UP_QUERY_METRICS.set(metrics);
+        try {
+            return fetch.apply(chunk);
+        } finally {
+            if (Objects.isNull(previous)) {
+                FOLLOW_UP_QUERY_METRICS.remove();
+            } else {
+                FOLLOW_UP_QUERY_METRICS.set(previous);
+            }
+        }
+    }
+
+    /** Rethrows the chunk's own exception so a parallel failure looks the same as a serial one. */
+    private static RuntimeException unwrapFollowUpChunkFailure(CompletionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof RuntimeException runtimeException) {
+            return runtimeException;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return e;
     }
 
     /**
@@ -8646,6 +8808,11 @@ public class PatientServiceImpl implements PatientService {
             boolean isTeleSupportFollowUp, int limit, int skip, boolean useOptimized) {
         int pageSize = Math.max(limit, Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE);
         int neededEligible = skip + limit;
+        // The scan walks FHIR pages of a fixed size via Bundle.link("next") until enough members are
+        // eligible. Sizing a page to the caller's (possibly retried, doubled) limit made one huge
+        // ServiceRequest-first page whose _include of RelatedPersons came back incomplete, so members were
+        // dropped and the scan ended early. Only the searchText path needs one larger page.
+        int scanPageSize = Constants.FOLLOW_UP_BACKFILL_PAGE_SIZE;
         FollowUpPrimaryMode primaryMode = resolveFollowUpPrimaryMode(patientRequestDTO, useOptimized);
         FollowUpQueryMetrics metrics = FOLLOW_UP_QUERY_METRICS.get();
         if (Objects.nonNull(metrics)) {
@@ -8658,7 +8825,7 @@ public class PatientServiceImpl implements PatientService {
                     neededEligible, metrics);
         }
 
-        return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, pageSize, neededEligible,
+        return scanEligibleFollowUpPages(patientRequestDTO, isTeleSupportFollowUp, scanPageSize, neededEligible,
                 primaryMode);
     }
 
@@ -8848,6 +9015,9 @@ public class PatientServiceImpl implements PatientService {
             throw new BadRequestException(1010);
         }
         String url = String.format(Constants.FOLLOW_UP_SERVICE_REQUEST_FIRST_PARAMS, pageSize);
+        if (FhirConstants.SCREENED.equalsIgnoreCase(patientRequestDTO.getFollowUpType())) {
+            url = StringUtil.concatString(url, ncdEncounterTypeFilter());
+        }
         List<String> unionIdentifiers = patientRequestDTO.getUnionId().stream()
                 .map(unionId -> StringUtil.concatString(FhirIdentifierConstants.UNION_SYSTEM_URL,
                         Constants.VERTICAL_BAR, String.valueOf(unionId)))
@@ -8897,7 +9067,40 @@ public class PatientServiceImpl implements PatientService {
             url = StringUtil.concatString(url, String.format(Constants.ACTOR_RELATED_PERSON_IDENTIFIER,
                     villageIdentifier));
         }
-        return url;
+        return appendAppointmentDateBounds(url, patientRequestDTO);
+    }
+
+    /**
+     * Narrows the Appointment-first search on {@code Appointment.start}, which becomes
+     * {@code nextMedicalReviewDate}. Always {@code lt now}: a future appointment never passes
+     * {@link #isEligibleForTeleSupportFollowUp}. With a dateRange / customDate window, also
+     * {@code ge start - 1 day} and {@code le end + 1 day}. Every bound is a superset of the Java
+     * checks, which stay in place, so the list is unchanged; FHIR just returns fewer candidates.
+     */
+    private String appendAppointmentDateBounds(String url, PatientRequestDTO patientRequestDTO) {
+        String result = appendAppointmentDateBound(url, Constants.FHIR_DATE_PREFIX_LT, Instant.now());
+        Map<String, Date> dateFilter = resolveFollowUpDateFilter(patientRequestDTO);
+        Date startDate = dateFilter.get(Constants.START_DATE);
+        Date endDate = dateFilter.get(Constants.END_DATE);
+        if (Objects.nonNull(startDate)) {
+            result = appendAppointmentDateBound(result, Constants.FHIR_DATE_PREFIX_GE, startDate.toInstant()
+                    .minus(Constants.FOLLOW_UP_APPOINTMENT_DATE_WINDOW_MARGIN_DAYS, ChronoUnit.DAYS));
+        }
+        if (Objects.nonNull(endDate)) {
+            result = appendAppointmentDateBound(result, Constants.FHIR_DATE_PREFIX_LE, endDate.toInstant()
+                    .plus(Constants.FOLLOW_UP_APPOINTMENT_DATE_WINDOW_MARGIN_DAYS, ChronoUnit.DAYS));
+        }
+        return result;
+    }
+
+    /**
+     * Formats the bound as UTC ISO-8601 ({@code ...Z}). A {@code +hh:mm} offset can't be sent: the
+     * RestTemplate URI template leaves {@code +} raw (decoded as a space by the server) and re-encodes
+     * a pre-encoded {@code %2B} to {@code %252B}. {@code Z} needs no encoding and is the same instant.
+     */
+    private String appendAppointmentDateBound(String url, String prefix, Instant value) {
+        return StringUtil.concatString(url, String.format(Constants.FOLLOW_UP_APPOINTMENT_DATE_PARAM, prefix,
+                DateTimeFormatter.ISO_INSTANT.format(value.truncatedTo(ChronoUnit.SECONDS))));
     }
 
     /**
@@ -8917,6 +9120,9 @@ public class PatientServiceImpl implements PatientService {
                 .filter(ServiceRequest.class::isInstance)
                 .map(ServiceRequest.class::cast)
                 .forEach(serviceRequest -> {
+                    if (isIgnoredForScreenedFollowUp(serviceRequest, followUpType)) {
+                        return;
+                    }
                     String memberId = extractMemberIdFromServiceRequest(serviceRequest);
                     if (StringUtils.isBlank(memberId) || !relatedPersonById.containsKey(memberId)) {
                         return;
@@ -9323,20 +9529,16 @@ public class PatientServiceImpl implements PatientService {
 
     private void enrichFollowUpListWithAppointments(Map<String, FollowUpListDTO> followUpByMemberId) {
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            Map<String, Map<String, Date>> appointmentDatesByMember = fetchAppointmentDatesByMemberId(chunk);
-            chunk.forEach(memberId -> {
-                FollowUpListDTO followUp = followUpByMemberId.get(memberId);
-                Map<String, Date> datesByType = appointmentDatesByMember.get(memberId);
-                if (Objects.isNull(followUp) || Objects.isNull(datesByType)) {
-                    return;
-                }
-                followUp.setNextMedicalReviewDate(
-                        datesByType.get(Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE));
-            });
-        }
+        fetchChunksThenApply(memberIds, this::fetchAppointmentDatesByMemberId,
+                (chunk, appointmentDatesByMember) -> chunk.forEach(memberId -> {
+                    FollowUpListDTO followUp = followUpByMemberId.get(memberId);
+                    Map<String, Date> datesByType = appointmentDatesByMember.get(memberId);
+                    if (Objects.isNull(followUp) || Objects.isNull(datesByType)) {
+                        return;
+                    }
+                    followUp.setNextMedicalReviewDate(
+                            datesByType.get(Constants.MEDICAL_REVIEW_APPOINTMENT_TYPE));
+                }));
     }
 
     private Map<String, Map<String, Date>> fetchAppointmentDatesByMemberId(List<String> memberIds) {
@@ -9464,42 +9666,62 @@ public class PatientServiceImpl implements PatientService {
     private void enrichFollowUpListWithServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,
             String followUpType) {
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            String performers = chunk.stream()
-                    .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                            Constants.FORWARD_SLASH, memberId))
-                    .collect(Collectors.joining(Constants.COMMA));
-            String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
-                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
-            Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
-            if (Objects.isNull(serviceRequestBundle.getEntry())) {
-                continue;
-            }
-
-            Map<String, ServiceRequest> bestServiceRequestByMember = new HashMap<>();
-            serviceRequestBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource)
-                    .filter(ServiceRequest.class::isInstance)
-                    .map(ServiceRequest.class::cast)
-                    .forEach(serviceRequest -> {
-                        String memberId = extractMemberIdFromServiceRequest(serviceRequest);
-                        if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
-                            return;
-                        }
-                        ServiceRequest existing = bestServiceRequestByMember.get(memberId);
-                        if (Objects.isNull(existing)
-                                || isPreferredServiceRequest(serviceRequest, existing, followUpType)) {
-                            bestServiceRequestByMember.put(memberId, serviceRequest);
-                        }
-                    });
-
-            bestServiceRequestByMember.forEach((memberId, serviceRequest) ->
-                    applyServiceRequestToFollowUp(serviceRequest, followUpByMemberId.get(memberId)));
-        }
+        fetchChunksThenApply(memberIds,
+                chunk -> fetchServiceRequestsByPerformers(chunk, "[getFollowUpListByUnionIds] ServiceRequest FHIR GET -> ",
+                        FhirConstants.SCREENED.equalsIgnoreCase(followUpType)),
+                (chunk, serviceRequestBundle) -> applyPreferredServiceRequests(followUpByMemberId,
+                        serviceRequestBundle, followUpType));
         enrichReferralSiteNames(followUpByMemberId);
+    }
+
+    /** One {@code ServiceRequest?performer=} search (all pages) for a chunk of members. */
+    private Bundle fetchServiceRequestsByPerformers(List<String> memberIds, String logPrefix) {
+        return fetchServiceRequestsByPerformers(memberIds, logPrefix, false);
+    }
+
+    /**
+     * Same search, optionally limited to NCD requests so FHIR does not return ANC, childhood-visit, family
+     * planning, ... requests that the SCREENED follow-up list discards anyway.
+     */
+    private Bundle fetchServiceRequestsByPerformers(List<String> memberIds, String logPrefix, boolean ncdOnly) {
+        String performers = memberIds.stream()
+                .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
+                        Constants.FORWARD_SLASH, memberId))
+                .collect(Collectors.joining(Constants.COMMA));
+        String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
+        if (ncdOnly) {
+            serviceRequestUrl = StringUtil.concatString(serviceRequestUrl, ncdEncounterTypeFilter());
+        }
+        Logger.logDebug(StringUtil.concatString(logPrefix, RestApiUtil.redactQueryValues(serviceRequestUrl)));
+        return followUpFhirGetAllPages(serviceRequestUrl);
+    }
+
+    private void applyPreferredServiceRequests(Map<String, FollowUpListDTO> followUpByMemberId,
+            Bundle serviceRequestBundle, String followUpType) {
+        if (Objects.isNull(serviceRequestBundle) || Objects.isNull(serviceRequestBundle.getEntry())) {
+            return;
+        }
+        Map<String, ServiceRequest> bestServiceRequestByMember = new HashMap<>();
+        serviceRequestBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(ServiceRequest.class::isInstance)
+                .map(ServiceRequest.class::cast)
+                .forEach(serviceRequest -> {
+                    if (isIgnoredForScreenedFollowUp(serviceRequest, followUpType)) {
+                        return;
+                    }
+                    String memberId = extractMemberIdFromServiceRequest(serviceRequest);
+                    if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
+                        return;
+                    }
+                    ServiceRequest existing = bestServiceRequestByMember.get(memberId);
+                    if (Objects.isNull(existing)
+                            || isPreferredServiceRequest(serviceRequest, existing, followUpType)) {
+                        bestServiceRequestByMember.put(memberId, serviceRequest);
+                    }
+                });
+        bestServiceRequestByMember.forEach((memberId, serviceRequest) ->
+                applyServiceRequestToFollowUp(serviceRequest, followUpByMemberId.get(memberId)));
     }
 
     private void enrichReferralSiteNames(Map<String, FollowUpListDTO> followUpByMemberId) {
@@ -9618,30 +9840,35 @@ public class PatientServiceImpl implements PatientService {
     }
 
     private void enrichFollowUpListWithPatients(Map<String, FollowUpListDTO> followUpByMemberId) {
-        List<FollowUpListDTO> withPatientId = followUpByMemberId.values().stream()
+        // patientId is read here on the request thread, so the parallel fetch never touches a DTO.
+        List<FollowUpPatientLookup> withPatientId = followUpByMemberId.values().stream()
                 .filter(dto -> StringUtils.isNotBlank(dto.getPatientId()))
+                .map(dto -> new FollowUpPatientLookup(dto.getPatientId(), dto))
                 .toList();
-        int chunkSize = 25;
-        for (int index = 0; index < withPatientId.size(); index += chunkSize) {
-            List<FollowUpListDTO> chunk = withPatientId.subList(index,
-                    Math.min(index + chunkSize, withPatientId.size()));
-            applyPatientDetailsFromChunk(chunk);
-        }
+        fetchChunksThenApply(withPatientId, this::fetchPatientsForChunk, this::applyPatientDetailsFromChunk);
+    }
+
+    /** A follow-up row and its patient id, captured before the parallel Patient fetch. */
+    private record FollowUpPatientLookup(String patientId, FollowUpListDTO followUp) {
     }
 
     /**
      * Batches the per-member Patient lookup into a single FHIR identifier-OR search per chunk
      * instead of one HTTP round-trip per member (previously an N+1 call pattern).
      */
-    private void applyPatientDetailsFromChunk(List<FollowUpListDTO> chunk) {
-        Map<String, FollowUpListDTO> followUpByPatientId = new HashMap<>();
-        chunk.forEach(dto -> followUpByPatientId.putIfAbsent(dto.getPatientId(), dto));
-        String identifiers = followUpByPatientId.keySet().stream()
+    private Bundle fetchPatientsForChunk(List<FollowUpPatientLookup> chunk) {
+        Set<String> patientIds = new HashSet<>();
+        chunk.forEach(lookup -> patientIds.add(lookup.patientId()));
+        String identifiers = patientIds.stream()
                 .map(patientId -> StringUtil.concatString(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL,
                         Constants.VERTICAL_BAR, patientId))
                 .collect(Collectors.joining(Constants.COMMA));
-        Bundle patientBundle = followUpFhirGetAllPages(
-                String.format(Constants.GET_PATIENTS_BY_IDENTIFIERS, identifiers));
+        return followUpFhirGetAllPages(String.format(Constants.GET_PATIENTS_BY_IDENTIFIERS, identifiers));
+    }
+
+    private void applyPatientDetailsFromChunk(List<FollowUpPatientLookup> chunk, Bundle patientBundle) {
+        Map<String, FollowUpListDTO> followUpByPatientId = new HashMap<>();
+        chunk.forEach(lookup -> followUpByPatientId.putIfAbsent(lookup.patientId(), lookup.followUp()));
         if (Objects.isNull(patientBundle) || Objects.isNull(patientBundle.getEntry())) {
             return;
         }
@@ -9745,7 +9972,8 @@ public class PatientServiceImpl implements PatientService {
             Logger.logInfo(StringUtil.concatString("[getFollowUpListByUnionIds] patientStatus=", patientStatus,
                     " screened=", String.valueOf(FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)),
                     " referred=", String.valueOf(Constants.REFERRED.equalsIgnoreCase(patientStatus))));
-            return StringUtils.isNotBlank(patientStatus)
+            return isNcdEncounterType(serviceRequest)
+                    && StringUtils.isNotBlank(patientStatus)
                     && (FhirConstants.SCREENED.equalsIgnoreCase(patientStatus)
                     || Constants.REFERRED.equalsIgnoreCase(patientStatus));
         }
@@ -9755,6 +9983,39 @@ public class PatientServiceImpl implements PatientService {
                     && ServiceRequest.ServiceRequestStatus.ACTIVE.equals(serviceRequest.getStatus());
         }
         return StringUtils.isNotBlank(patientStatus) && followUpType.equalsIgnoreCase(patientStatus);
+    }
+
+    /**
+     * True when the ServiceRequest belongs to the NCD programme. Other programmes (ANC, childhood visit,
+     * family planning, PNC, cataract, ...) stamp their own {@code encounter-type} and must not appear in
+     * the NCD SCREENED follow-up list. A request with no {@code encounter-type} is treated as NCD
+     * (legacy tickets), matching the report ETL's {@code is_ncd_service_request}.
+     */
+    private boolean isNcdEncounterType(ServiceRequest serviceRequest) {
+        if (Objects.isNull(serviceRequest.getIdentifier())) {
+            return true;
+        }
+        String encounterType = serviceRequest.getIdentifier().stream()
+                .filter(identifier -> FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL.equals(identifier.getSystem()))
+                .map(Identifier::getValue)
+                .findFirst()
+                .orElse(null);
+        return StringUtils.isBlank(encounterType) || Constants.NCD.equalsIgnoreCase(encounterType.trim());
+    }
+
+    /**
+     * SCREENED lists NCD screenings only: a non-NCD ServiceRequest (ANC, childhood visit, family planning,
+     * cataract, ...) is dropped before the per-member pick, so a member whose only requests are non-NCD
+     * has no screening request and is removed by {@link #isEligibleForScreenedFollowUp}.
+     */
+    private boolean isIgnoredForScreenedFollowUp(ServiceRequest serviceRequest, String followUpType) {
+        return FhirConstants.SCREENED.equalsIgnoreCase(followUpType) && !isNcdEncounterType(serviceRequest);
+    }
+
+    /** {@code &identifier=<encounter-type system>|NCD}: the FHIR-side twin of {@link #isNcdEncounterType}. */
+    private String ncdEncounterTypeFilter() {
+        return String.format(Constants.IDENTIFIER_QUERY, StringUtil.concatString(
+                FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL, Constants.VERTICAL_BAR, Constants.NCD));
     }
 
     private boolean isNcdTicketCategory(ServiceRequest serviceRequest) {
@@ -9859,13 +10120,9 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            Map<String, Encounter> latestVitalsByMemberId = fetchLatestVitalsCandidateEncountersByMemberId(chunk);
-            chunk.forEach(memberId -> putResolvedVitalsEncounterId(
-                    vitalsEncounterIdByMemberId, followUpByMemberId, latestVitalsByMemberId, memberId));
-        }
+        fetchChunksThenApply(memberIds, this::fetchLatestVitalsCandidateEncountersByMemberId,
+                (chunk, latestVitalsByMemberId) -> chunk.forEach(memberId -> putResolvedVitalsEncounterId(
+                        vitalsEncounterIdByMemberId, followUpByMemberId, latestVitalsByMemberId, memberId)));
     }
 
     /**
@@ -9917,21 +10174,22 @@ public class PatientServiceImpl implements PatientService {
 
     private void applyCvdRiskFromEncounterChunks(Map<String, FollowUpListDTO> followUpByMemberId,
             Map<String, String> vitalsEncounterIdByMemberId, List<String> encounterIds) {
-        int chunkSize = 25;
-        for (int index = 0; index < encounterIds.size(); index += chunkSize) {
-            List<String> chunk = encounterIds.subList(index, Math.min(index + chunkSize, encounterIds.size()));
-            String encounterRefs = chunk.stream()
-                    .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
-                            Constants.FORWARD_SLASH, id))
-                    .collect(Collectors.joining(Constants.COMMA));
-            Bundle observationBundle = followUpFhirGetAllPages(
-                    String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
-            Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
-            mergeObservationsFromBundle(observationBundle, observationsByEncounter);
-            followUpByMemberId.forEach((memberId, followUp) ->
-                    applyCvdRiskForEncounterObservations(followUp, observationsByEncounter,
-                            vitalsEncounterIdByMemberId.get(memberId)));
-        }
+        fetchChunksThenApply(encounterIds, this::fetchObservationsByEncounterIds,
+                (chunk, observationsByEncounter) -> followUpByMemberId.forEach((memberId, followUp) ->
+                        applyCvdRiskForEncounterObservations(followUp, observationsByEncounter,
+                                vitalsEncounterIdByMemberId.get(memberId))));
+    }
+
+    private Map<String, List<Observation>> fetchObservationsByEncounterIds(List<String> encounterIds) {
+        String encounterRefs = encounterIds.stream()
+                .map(id -> StringUtil.concatString(String.valueOf(ResourceType.Encounter),
+                        Constants.FORWARD_SLASH, id))
+                .collect(Collectors.joining(Constants.COMMA));
+        Bundle observationBundle = followUpFhirGetAllPages(
+                String.format(Constants.GET_OBSERVATION_BY_ENCOUNTER_REFS, encounterRefs));
+        Map<String, List<Observation>> observationsByEncounter = new HashMap<>();
+        mergeObservationsFromBundle(observationBundle, observationsByEncounter);
+        return observationsByEncounter;
     }
 
     private void applyCvdRiskForEncounterObservations(FollowUpListDTO followUp,
@@ -9993,18 +10251,11 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            applyRedRiskEncounterMetadataFromChunk(followUpByMemberId, chunk);
-        }
+        fetchChunksThenApply(memberIds, this::fetchRedRiskNcdReviewEncounters,
+                (chunk, bundle) -> applyRedRiskEncounterMetadataFromChunk(followUpByMemberId, chunk, bundle));
     }
 
-    private void applyRedRiskEncounterMetadataFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
-            List<String> memberIds) {
-        if (memberIds.isEmpty()) {
-            return;
-        }
+    private Bundle fetchRedRiskNcdReviewEncounters(List<String> memberIds) {
         String participantRefs = memberIds.stream()
                 .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                         Constants.FORWARD_SLASH, memberId))
@@ -10015,7 +10266,11 @@ public class PatientServiceImpl implements PatientService {
                 Constants.NCD_MEDICAL_REVIEW_ENCOUNTER_TYPE, Math.max(memberIds.size() * 20, 50));
         Logger.logDebug(StringUtil.concatString(
                 "[getFollowUpListByUnionIds] Red Risk NCD Encounter FHIR GET -> ", RestApiUtil.redactQueryValues(url)));
-        Bundle bundle = followUpFhirGet(url);
+        return followUpFhirGet(url);
+    }
+
+    private void applyRedRiskEncounterMetadataFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
+            List<String> memberIds, Bundle bundle) {
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
         }
@@ -10107,16 +10362,11 @@ public class PatientServiceImpl implements PatientService {
         if (memberIdsNeedingCvd.isEmpty()) {
             return;
         }
-        int chunkSize = 25;
-        for (int index = 0; index < memberIdsNeedingCvd.size(); index += chunkSize) {
-            List<String> chunk = memberIdsNeedingCvd.subList(index,
-                    Math.min(index + chunkSize, memberIdsNeedingCvd.size()));
-            applyLatestAssessmentCvdFromChunk(followUpByMemberId, chunk);
-        }
+        fetchChunksThenApply(memberIdsNeedingCvd, this::fetchLatestAssessmentCvdObservations,
+                (chunk, bundle) -> applyLatestAssessmentCvdFromChunk(followUpByMemberId, bundle));
     }
 
-    private void applyLatestAssessmentCvdFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
-            List<String> memberIds) {
+    private Bundle fetchLatestAssessmentCvdObservations(List<String> memberIds) {
         String performerRefs = memberIds.stream()
                 .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
                         Constants.FORWARD_SLASH, memberId))
@@ -10126,7 +10376,11 @@ public class PatientServiceImpl implements PatientService {
                 performerRefs, Math.max(memberIds.size() * 5, 25));
         Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] CVD Observation FHIR GET -> ",
                 RestApiUtil.redactQueryValues(url)));
-        Bundle bundle = followUpFhirGet(url);
+        return followUpFhirGet(url);
+    }
+
+    private void applyLatestAssessmentCvdFromChunk(Map<String, FollowUpListDTO> followUpByMemberId,
+            Bundle bundle) {
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
         }
@@ -10194,12 +10448,8 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         Map<String, Set<String>> diagnosisTypesByPatientRef = new HashMap<>();
-        int chunkSize = 25;
-        for (int index = 0; index < patientReferences.size(); index += chunkSize) {
-            List<String> chunk = patientReferences.subList(index,
-                    Math.min(index + chunkSize, patientReferences.size()));
-            mergeActiveNcdDiagnosisTypesFromChunk(chunk, diagnosisTypesByPatientRef);
-        }
+        fetchChunksThenApply(patientReferences, this::fetchActiveNcdDiagnosisConditions,
+                (chunk, bundle) -> mergeActiveNcdDiagnosisTypesFromChunk(bundle, diagnosisTypesByPatientRef));
         followUpByMemberId.values().forEach(followUp -> {
             if (Objects.isNull(followUp) || StringUtils.isBlank(followUp.getPatientReference())) {
                 return;
@@ -10210,14 +10460,17 @@ public class PatientServiceImpl implements PatientService {
         });
     }
 
-    private void mergeActiveNcdDiagnosisTypesFromChunk(List<String> patientReferences,
-            Map<String, Set<String>> diagnosisTypesByPatientRef) {
+    private Bundle fetchActiveNcdDiagnosisConditions(List<String> patientReferences) {
         String patientRefs = buildPatientRefs(patientReferences);
         String url = String.format(Constants.GET_ACTIVE_NCD_DIAGNOSIS_CONDITIONS_BY_PATIENT_REFS, patientRefs,
                 Constants.DIABETES, Constants.HYPERTENSION);
         Logger.logDebug(StringUtil.concatString("[getFollowUpListByUnionIds] Diagnosis Condition FHIR GET -> ",
                 RestApiUtil.redactQueryValues(url)));
-        Bundle bundle = followUpFhirGetAllPages(url);
+        return followUpFhirGetAllPages(url);
+    }
+
+    private void mergeActiveNcdDiagnosisTypesFromChunk(Bundle bundle,
+            Map<String, Set<String>> diagnosisTypesByPatientRef) {
         if (Objects.isNull(bundle) || Objects.isNull(bundle.getEntry())) {
             return;
         }
@@ -10279,28 +10532,25 @@ public class PatientServiceImpl implements PatientService {
             return;
         }
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            Map<String, Encounter> latestEncounterByMemberId = fetchLatestNcdMedicalReviewEncountersByMemberId(chunk);
-            chunk.forEach(memberId -> {
-                FollowUpListDTO followUp = followUpByMemberId.get(memberId);
-                Encounter encounter = latestEncounterByMemberId.get(memberId);
-                if (Objects.isNull(followUp) || Objects.isNull(encounter) || Objects.isNull(encounter.getIdElement())) {
-                    return;
-                }
-                String encounterId = encounter.getIdElement().getIdPart();
-                if (StringUtils.isNotBlank(encounterId)) {
-                    followUp.setEncounterId(encounterId);
-                }
-                if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
-                    followUp.setLastReviewDate(encounter.getPeriod().getStart());
-                }
-                extractNcdHasSymptoms(encounter)
-                        .map(Boolean::parseBoolean)
-                        .ifPresent(followUp::setHasSymptoms);
-            });
+        fetchChunksThenApply(memberIds, this::fetchLatestNcdMedicalReviewEncountersByMemberId,
+                (chunk, latestEncounterByMemberId) -> chunk.forEach(memberId -> applyLatestNcdMedicalReview(
+                        followUpByMemberId.get(memberId), latestEncounterByMemberId.get(memberId))));
+    }
+
+    private void applyLatestNcdMedicalReview(FollowUpListDTO followUp, Encounter encounter) {
+        if (Objects.isNull(followUp) || Objects.isNull(encounter) || Objects.isNull(encounter.getIdElement())) {
+            return;
         }
+        String encounterId = encounter.getIdElement().getIdPart();
+        if (StringUtils.isNotBlank(encounterId)) {
+            followUp.setEncounterId(encounterId);
+        }
+        if (encounter.hasPeriod() && encounter.getPeriod().hasStart()) {
+            followUp.setLastReviewDate(encounter.getPeriod().getStart());
+        }
+        extractNcdHasSymptoms(encounter)
+                .map(Boolean::parseBoolean)
+                .ifPresent(followUp::setHasSymptoms);
     }
 
     private Map<String, Encounter> fetchLatestNcdMedicalReviewEncountersByMemberId(List<String> memberIds) {
@@ -10366,40 +10616,37 @@ public class PatientServiceImpl implements PatientService {
     private void enrichFollowUpListWithPrescribedFacilityReferral(Map<String, FollowUpListDTO> followUpByMemberId) {
         followUpByMemberId.values().forEach(followUp -> followUp.setReferredSite(Constants.REFERRED_SITE_UHC));
         List<String> memberIds = new ArrayList<>(followUpByMemberId.keySet());
-        int chunkSize = 25;
         Map<String, ServiceRequest> firstPrescribedFacilityRequestByMember = new HashMap<>();
-        for (int index = 0; index < memberIds.size(); index += chunkSize) {
-            List<String> chunk = memberIds.subList(index, Math.min(index + chunkSize, memberIds.size()));
-            String performers = chunk.stream()
-                    .map(memberId -> StringUtil.concatString(String.valueOf(ResourceType.RelatedPerson),
-                            Constants.FORWARD_SLASH, memberId))
-                    .collect(Collectors.joining(Constants.COMMA));
-            String serviceRequestUrl = String.format(Constants.SERVICE_REQUEST_PERFORMER_QUERY, performers);
-            Logger.logDebug(StringUtil.concatString(
-                    "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> ",
-                    RestApiUtil.redactQueryValues(serviceRequestUrl)));
-            Bundle serviceRequestBundle = followUpFhirGetAllPages(serviceRequestUrl);
-            if (Objects.isNull(serviceRequestBundle.getEntry())) {
-                continue;
-            }
-            serviceRequestBundle.getEntry().stream()
-                    .map(Bundle.BundleEntryComponent::getResource)
-                    .filter(ServiceRequest.class::isInstance)
-                    .map(ServiceRequest.class::cast)
-                    .filter(this::isPrescribedFacilityUpdateRequest)
-                    .forEach(serviceRequest -> {
-                        String memberId = extractMemberIdFromServiceRequest(serviceRequest);
-                        if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
-                            return;
-                        }
-                        ServiceRequest existing = firstPrescribedFacilityRequestByMember.get(memberId);
-                        if (Objects.isNull(existing) || isEarlierServiceRequest(serviceRequest, existing)) {
-                            firstPrescribedFacilityRequestByMember.put(memberId, serviceRequest);
-                        }
-                    });
-        }
+        fetchChunksThenApply(memberIds,
+                chunk -> fetchServiceRequestsByPerformers(chunk,
+                        "[getFollowUpListByUnionIds] PrescribedFacility ServiceRequest FHIR GET -> "),
+                (chunk, serviceRequestBundle) -> collectFirstPrescribedFacilityRequests(serviceRequestBundle,
+                        followUpByMemberId, firstPrescribedFacilityRequestByMember));
         firstPrescribedFacilityRequestByMember.forEach((memberId, serviceRequest) ->
                 markCcIfAfterLastReviewDate(serviceRequest, followUpByMemberId.get(memberId)));
+    }
+
+    private void collectFirstPrescribedFacilityRequests(Bundle serviceRequestBundle,
+            Map<String, FollowUpListDTO> followUpByMemberId,
+            Map<String, ServiceRequest> firstPrescribedFacilityRequestByMember) {
+        if (Objects.isNull(serviceRequestBundle) || Objects.isNull(serviceRequestBundle.getEntry())) {
+            return;
+        }
+        serviceRequestBundle.getEntry().stream()
+                .map(Bundle.BundleEntryComponent::getResource)
+                .filter(ServiceRequest.class::isInstance)
+                .map(ServiceRequest.class::cast)
+                .filter(this::isPrescribedFacilityUpdateRequest)
+                .forEach(serviceRequest -> {
+                    String memberId = extractMemberIdFromServiceRequest(serviceRequest);
+                    if (Objects.isNull(memberId) || !followUpByMemberId.containsKey(memberId)) {
+                        return;
+                    }
+                    ServiceRequest existing = firstPrescribedFacilityRequestByMember.get(memberId);
+                    if (Objects.isNull(existing) || isEarlierServiceRequest(serviceRequest, existing)) {
+                        firstPrescribedFacilityRequestByMember.put(memberId, serviceRequest);
+                    }
+                });
     }
 
     private boolean isPrescribedFacilityUpdateRequest(ServiceRequest serviceRequest) {

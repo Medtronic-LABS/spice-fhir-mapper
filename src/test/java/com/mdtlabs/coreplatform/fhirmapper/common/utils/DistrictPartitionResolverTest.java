@@ -22,6 +22,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.ChiefdomDist
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.DistrictCodeRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.HealthFacilityDistrictRepository;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.UserDistrictRepository;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.VillageDistrictRepository;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -49,6 +50,9 @@ class DistrictPartitionResolverTest {
 
     @Mock
     private ChiefdomDistrictRepository chiefdomDistrictRepository;
+
+    @Mock
+    private VillageDistrictRepository villageDistrictRepository;
 
     @Mock
     private RedisTemplate<String, String> districtPartitionRedisTemplate;
@@ -104,7 +108,7 @@ class DistrictPartitionResolverTest {
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
         Assertions.assertEquals(DISTRICT_CODE, result);
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
@@ -117,14 +121,14 @@ class DistrictPartitionResolverTest {
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
         Assertions.assertNull(result);
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
     void resolveDistrictCodeForUser_telecounselor_resolvesToNullAndCachesUnresolved() {
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(true);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(true);
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
 
@@ -137,7 +141,7 @@ class DistrictPartitionResolverTest {
     void resolveDistrictCodeForUser_singleVillageDistrict_resolvesAndCaches() {
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of(DISTRICT_CODE));
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
@@ -153,7 +157,7 @@ class DistrictPartitionResolverTest {
         // Villages spanning more than one district must not guess a single partition.
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of("27", "52"));
 
         String result = districtPartitionResolver.resolveDistrictCodeForUser(USER_ID);
@@ -167,7 +171,7 @@ class DistrictPartitionResolverTest {
         // Facility-scoped roles (Nurse, CHCP) have no user_village row.
         when(districtPartitionRedisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(USER_CACHE_KEY)).thenReturn(null);
-        when(userDistrictRepository.isTelecounselor(USER_ID, Constants.TELECOUNSELOR_ROLES)).thenReturn(false);
+        when(userDistrictRepository.isTelecounselor(USER_ID)).thenReturn(false);
         when(userDistrictRepository.findDistrictCodesByUserVillages(USER_ID)).thenReturn(Set.of());
         when(userDistrictRepository.findDistrictCodesByUserOrganizations(USER_ID)).thenReturn(Set.of(DISTRICT_CODE));
 
@@ -182,7 +186,7 @@ class DistrictPartitionResolverTest {
 
         Assertions.assertNull(result);
         verify(districtPartitionRedisTemplate, never()).opsForValue();
-        verify(userDistrictRepository, never()).isTelecounselor(any(), any());
+        verify(userDistrictRepository, never()).isTelecounselor(any());
     }
 
     @Test
@@ -287,6 +291,8 @@ class DistrictPartitionResolverTest {
         com.mdtlabs.coreplatform.commonservice.common.model.entity.Role role =
                 new com.mdtlabs.coreplatform.commonservice.common.model.entity.Role();
         role.setName(roleName);
+        role.setTelecounselor(Constants.ROLE_TECHNICAL_TELECOUNSELOR.equals(roleName)
+                || Constants.ROLE_NON_TECHNICAL_TELECOUNSELOR.equals(roleName));
         user.setRoles(new java.util.ArrayList<>(java.util.List.of(role)));
         user.setDistrictCode(districtCode);
         com.mdtlabs.coreplatform.commonservice.common.contexts.UserContextHolder.setUserDto(user);
@@ -437,5 +443,48 @@ class DistrictPartitionResolverTest {
     @Test
     void scope_noUserContext_isNoOp() {
         Assertions.assertDoesNotThrow(() -> districtPartitionResolver.scopeTelecounselorToUpazila(null));
+    }
+
+    @Test
+    void village_resolvesToDistrictCodeAndSecondLookupIsServedFromCache() {
+        java.util.Map<String, String> cache = useInMemoryCache();
+        when(villageDistrictRepository.findDistrictIdByVillageId(7L)).thenReturn(Optional.of(45L));
+        when(districtCodeRepository.findCodeById(45L)).thenReturn(Optional.of("73"));
+
+        Assertions.assertEquals("73", districtPartitionResolver.resolveDistrictCodeByVillageId(7L));
+        Assertions.assertEquals("73", districtPartitionResolver.resolveDistrictCodeByVillageId(7L));
+
+        Assertions.assertEquals("73", cache.get("village-district:7"));
+        verify(villageDistrictRepository, org.mockito.Mockito.times(1)).findDistrictIdByVillageId(7L);
+    }
+
+    @Test
+    void unknownVillage_returnsNullAndCachesNegativeResult() {
+        java.util.Map<String, String> cache = useInMemoryCache();
+        when(villageDistrictRepository.findDistrictIdByVillageId(8L)).thenReturn(Optional.empty());
+
+        Assertions.assertNull(districtPartitionResolver.resolveDistrictCodeByVillageId(8L));
+        Assertions.assertNull(districtPartitionResolver.resolveDistrictCodeByVillageId(8L));
+
+        Assertions.assertEquals("", cache.get("village-district:8"));
+        verify(villageDistrictRepository, org.mockito.Mockito.times(1)).findDistrictIdByVillageId(8L);
+    }
+
+    @Test
+    void patientPartition_cacheRoundTripAndEvict() {
+        java.util.Map<String, String> cache = useInMemoryCache();
+        org.mockito.Mockito.doAnswer(invocation -> {
+            cache.remove(invocation.<String>getArgument(0));
+            return true;
+        }).when(districtPartitionRedisTemplate).delete(any(String.class));
+
+        Assertions.assertNull(districtPartitionResolver.getCachedPatientPartition("m1"));
+        districtPartitionResolver.cachePatientPartition("m1", "73");
+        Assertions.assertEquals("73", districtPartitionResolver.getCachedPatientPartition("m1"));
+        Assertions.assertEquals("73", cache.get("patient-partition:m1"));
+        verify(districtPartitionRedisTemplate).expire("patient-partition:m1", 1L, java.util.concurrent.TimeUnit.HOURS);
+
+        districtPartitionResolver.evictPatientPartition("m1");
+        Assertions.assertNull(districtPartitionResolver.getCachedPatientPartition("m1"));
     }
 }

@@ -78,6 +78,16 @@ app:
   # effect where fhir-server enables its UserRequestRetryVersionConflictsInterceptor. Set to 0
   # to ask for no server-side retry at all.
   fhir-version-conflict-max-retries: ${FHIR_VERSION_CONFLICT_MAX_RETRIES:3}
+  # UHIS-3461: how many 25-id SPICE patient searches (/spice-link/patients-by-base-entity-id) run at once.
+  spice-link-lookup-max-concurrent-chunks: ${SPICE_LINK_LOOKUP_MAX_CONCURRENT_CHUNKS:4}
+  # SimpleApp synchronisation (/simpleapp-sync, job user only): the types it may read, the types a Subscription may watch,
+  # and simple-integration-service's hook URL (the same value as its SIMPLEAPP_HOOK_BASE_URL). A Subscription must point at
+  # <hook-base-url>/<partition>; blank refuses every Subscription (capture then relies on the sweep).
+  simpleapp-sync:
+    # Encounter and Medication are read only (an Observation's facility, a MedicationRequest's medication), never sent.
+    resource-types: ${SIMPLEAPP_SYNC_RESOURCE_TYPES:Patient,Observation,Condition,Appointment,MedicationRequest,Encounter,Medication}
+    subscription-resource-types: ${SIMPLEAPP_SUBSCRIPTION_RESOURCE_TYPES:Patient,Observation,Condition,Appointment,MedicationRequest}
+    hook-base-url: ${SIMPLEAPP_HOOK_BASE_URL:}
   auth-service: ${AUTH_SERVICE}
   admin-service: ${ADMIN_SERVICE}
   user-service: ${USER_SERVICE}
@@ -99,6 +109,14 @@ app:
     # When true with optimized-query-enabled, also runs the legacy collector and logs memberId
     # set size / symmetric-diff counts (no PII). Doubles FHIR load — use only for validation.
     compare-optimized-query: ${FOLLOWUP_COMPARE_OPTIMIZED_QUERY:false}
+  follow-up:
+    # Follow-up list enrichment: chunks within one step are fetched in parallel on virtual threads,
+    # with at most this many chunks in flight PER REQUEST (requests never queue behind each other).
+    # The pod-wide FHIR limit is fhir.client.max-concurrent-requests (80). Set to 1 to run each
+    # request's chunks serially.
+    enrichment-parallelism: ${FOLLOWUP_ENRICHMENT_PARALLELISM:6}
+    # Members / ids per participant= / performer= / encounter= / identifier= GET.
+    enrichment-chunk-size: ${FOLLOWUP_ENRICHMENT_CHUNK_SIZE:50}
   jobUserPassword: ${JOB_USER_PASSWORD}
   jobUserName: ${JOB_USER_NAME}
   # SearchParameter bootstrap retries while fhirserver/auth-service finish starting
@@ -129,14 +147,6 @@ fhir:
     retry:
       max-attempts: ${FHIR_CLIENT_RETRY_MAX_ATTEMPTS:6}
       initial-backoff-ms: ${FHIR_CLIENT_RETRY_INITIAL_BACKOFF_MS:500}
-
-spicelog:
-  fileName: './log/SpiceApplicationLog.log'
-  fileNamePattern: './log/SpiceApplicationLog.%d{yyyy-MM-dd}.log.gz'
-  consolePattern: '%white(%d{ISO8601}) %highlight(%-5level) [%yellow(%t)] :  %msg%n%throwable'
-  filePattern: ' %d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n'
-  maxHistory: 30
-  totalSizeCap: 3GB
 
 management:
   endpoints:

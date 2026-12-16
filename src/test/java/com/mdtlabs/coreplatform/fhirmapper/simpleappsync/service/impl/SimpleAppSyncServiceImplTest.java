@@ -57,6 +57,8 @@ import static org.mockito.Mockito.when;
  */
 class SimpleAppSyncServiceImplTest {
 
+    private static final String CLINICAL_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-clinical";
+    private static final String VERIFICATION_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-ver-status";
     private static final Instant SINCE = Instant.parse("2026-12-03T08:00:00Z");
     private static final FhirContext FHIR = FhirContext.forR4();
 
@@ -99,6 +101,29 @@ class SimpleAppSyncServiceImplTest {
         return condition;
     }
 
+    /** The clinical status as {@code FhirUtils.buildClinicalStatus} writes it: code and text. */
+    private static Condition clinical(Condition condition, String status) {
+        condition.getClinicalStatus().setText(status).addCoding().setSystem(CLINICAL_SYSTEM).setCode(status);
+        return condition;
+    }
+
+    private static Condition verification(Condition condition, String system, String code) {
+        condition.getVerificationStatus().addCoding().setSystem(system).setCode(code);
+        return condition;
+    }
+
+    /** The {@code coded} flag the change search gives each Condition, in order. */
+    private List<Boolean> codedFlags(Condition... conditions) {
+        Resource[] found = new Resource[conditions.length];
+        for (int i = 0; i < conditions.length; i++) {
+            found[i] = withMeta(conditions[i], String.valueOf(i + 1), 1, SINCE.plusSeconds(i + 1L));
+        }
+        when(restApiUtil.getBatchRequestWithoutSearchCache(anyString(), eq("49"))).thenReturn(bundle(found));
+        SimpleAppChangesRequestDTO request = changes(49, "Condition", 10);
+        request.setRequireCode(true);
+        return service.changes(request).getChanges().stream().map(SimpleAppChangeDTO::isCoded).toList();
+    }
+
     private static SimpleAppChangesRequestDTO changes(Integer partition, String type, Integer limit) {
         return new SimpleAppChangesRequestDTO(partition, type, SINCE, null, null, null, false, limit);
     }
@@ -125,7 +150,7 @@ class SimpleAppSyncServiceImplTest {
         assertTrue(first.startsWith("Observation?_lastUpdated=ge2026-12-03T08:00:00Z&_lastUpdated=lt2026-12-03T08:01:00Z"));
         assertTrue(first.contains("&code=http://loinc.org|85354-9,http://snomed.info/sct|405176005"));
         assertFalse(first.contains(":missing"), "fhir-server builds invalid SQL for code:missing with partitioning");
-        assertTrue(first.contains("_sort=_lastUpdated,_id&_elements=id,meta,code&_count=201"), "the limit and one more, in one page");
+        assertTrue(first.contains("_sort=_lastUpdated,_id&_elements=id,meta,code,clinicalStatus,verificationStatus&_count=201"), "the limit and one more, in one page");
         assertTrue(result.getChanges().get(0).isCoded(), "only Conditions can be uncoded");
         assertTrue(first.endsWith("&_getpagesoffset=0"));
     }
@@ -145,7 +170,7 @@ class SimpleAppSyncServiceImplTest {
         ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
         verify(restApiUtil, times(1)).getBatchRequestWithoutSearchCache(url.capture(), eq("49"));
         assertFalse(url.getAllValues().get(0).contains(":missing"));
-        assertTrue(url.getAllValues().get(0).contains("&_elements=id,meta,code&"));
+        assertTrue(url.getAllValues().get(0).contains("&_elements=id,meta,code,clinicalStatus,verificationStatus&"));
     }
 
     @Test
@@ -158,6 +183,36 @@ class SimpleAppSyncServiceImplTest {
         SimpleAppChangesDTO result = service.changes(request);
 
         assertEquals(List.of(true), result.getChanges().stream().map(SimpleAppChangeDTO::isCoded).toList());
+    }
+
+    @Test
+    void enrolment_queuesOnlyTheSelectedDiagnosis() {
+        assertEquals(List.of(false, false), codedFlags(clinical(uhisHypertension(new Condition()), "inactive"),
+                clinical(coded(new Condition()), "inactive")), "no diagnosis selected");
+        assertEquals(List.of(true, false), codedFlags(clinical(uhisHypertension(new Condition()), "active"),
+                clinical(coded(new Condition()), "inactive")), "hypertension only");
+        assertEquals(List.of(true, true), codedFlags(clinical(uhisHypertension(new Condition()), "active"),
+                clinical(coded(new Condition()), "active")), "both selected");
+    }
+
+    @Test
+    void aDiagnosisThatIsNoLongerCurrentOrIsNegated_isNotQueued() {
+        Condition retired = coded(new Condition());
+        retired.getClinicalStatus().setText("inactive");
+
+        assertEquals(List.of(false, false, false, false), codedFlags(retired, clinical(coded(new Condition()), "resolved"),
+                verification(clinical(coded(new Condition()), "active"), VERIFICATION_SYSTEM, "refuted"),
+                verification(coded(new Condition()), VERIFICATION_SYSTEM, "entered-in-error")));
+    }
+
+    @Test
+    void aDiagnosisWithoutAClinicalStatusCode_orWithOtherCodings_isQueued() {
+        Condition activeText = coded(new Condition());
+        activeText.getClinicalStatus().setText("active").addCoding().setSystem("http://snomed.info/sct").setCode("55561003");
+
+        assertEquals(List.of(true, true, true, true), codedFlags(coded(new Condition()), activeText,
+                clinical(coded(new Condition()), "recurrence"),
+                verification(clinical(coded(new Condition()), "active"), "http://snomed.info/sct", "38341003")));
     }
 
     @Test
@@ -336,10 +391,11 @@ class SimpleAppSyncServiceImplTest {
 
     @Test
     void aPatientsRecords_arePerType_withOnlyCodedConditions_sorted() {
-        when(restApiUtil.getAllPagesWithoutSearchCache("Condition?subject=Patient/600&_elements=id,meta,code&_count=200", "49"))
+        when(restApiUtil.getAllPagesWithoutSearchCache("Condition?subject=Patient/600&_elements=id,meta,code,clinicalStatus,verificationStatus&_count=200", "49"))
                 .thenReturn(bundle(withMeta(coded(new Condition()), "902", 1, SINCE), withMeta(coded(new Condition()), "901", 2, SINCE),
                         withMeta(new Condition(), "903", 1, SINCE), withMeta(textOnly(new Condition()), "904", 1, SINCE),
-                        withMeta(uhisHypertension(new Condition()), "905", 1, SINCE)));
+                        withMeta(uhisHypertension(new Condition()), "905", 1, SINCE),
+                        withMeta(clinical(coded(new Condition()), "inactive"), "906", 1, SINCE)));
         when(restApiUtil.getAllPagesWithoutSearchCache(startsWith("MedicationRequest?subject=Patient/600&_elements"), eq("49")))
                 .thenReturn(bundle(withMeta(new MedicationRequest(), "950", 1, SINCE)));
         when(restApiUtil.getAllPagesWithoutSearchCache(startsWith("Appointment?actor=Patient/600&_elements"), eq("49")))

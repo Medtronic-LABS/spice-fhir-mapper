@@ -25,6 +25,6 @@ public class SimpleAppPatientRecordsRequestDTO {
 
     private List<String> resourceTypes;
 
-    /** Leave out Conditions without a diagnosis code. */
+    /** Leave out Conditions that are not a current, coded diagnosis. */
     private boolean requireCodedConditions;
 }

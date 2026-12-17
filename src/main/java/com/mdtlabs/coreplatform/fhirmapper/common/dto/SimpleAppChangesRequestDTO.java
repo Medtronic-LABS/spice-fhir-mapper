@@ -35,7 +35,7 @@ public class SimpleAppChangesRequestDTO {
     /** {@code system|code} filters (an Observation is kept when it has one of them); null for none. */
     private List<String> codes;
 
-    /** Keep only resources that have a code (a Condition without a diagnosis code is never sent). */
+    /** Flag Conditions that are not a current, coded diagnosis (they are never sent). */
     private boolean requireCode;
 
     private Integer limit;

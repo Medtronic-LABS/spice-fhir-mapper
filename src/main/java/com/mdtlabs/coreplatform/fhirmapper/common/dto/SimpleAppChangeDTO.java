@@ -27,6 +27,9 @@ public class SimpleAppChangeDTO {
 
     private Instant lastUpdated;
 
-    /** False for a Condition without a diagnosis code when the caller asked for coded Conditions only; it is never sent. */
+    /**
+     * False for a Condition that is not a current, coded diagnosis (no diagnosis code, or inactive / refuted) when the caller
+     * asked for coded Conditions only; it is never queued.
+     */
     private boolean coded = true;
 }

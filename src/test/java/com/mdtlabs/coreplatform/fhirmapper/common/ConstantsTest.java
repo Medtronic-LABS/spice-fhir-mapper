@@ -57,7 +57,7 @@ class ConstantsTest {
         Assertions.assertFalse(Constants.SIMPLEAPP_SYNC_CODE.matcher("85354-9").matches());
         Assertions.assertEquals("actor", Constants.SIMPLEAPP_SYNC_PATIENT_PARAMS.get("Appointment"));
         Assertions.assertEquals("id,meta", Constants.SIMPLEAPP_SYNC_ELEMENTS);
-        Assertions.assertEquals("id,meta,code", Constants.SIMPLEAPP_SYNC_CODED_ELEMENTS);
+        Assertions.assertEquals("id,meta,code,clinicalStatus,verificationStatus", Constants.SIMPLEAPP_SYNC_CODED_ELEMENTS);
         Assertions.assertFalse(Constants.SIMPLEAPP_SYNC_CHANGES_SEARCH.contains(":missing"));
         Assertions.assertFalse(Constants.SIMPLEAPP_SYNC_PATIENT_RECORDS_SEARCH.contains(":missing"));
     }

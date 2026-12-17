@@ -1175,10 +1175,17 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     /** Elements a change or record search returns. */
     public static final String SIMPLEAPP_SYNC_ELEMENTS = "id,meta";
     /**
-     * Elements when only coded Conditions count: the code is read and checked here, because fhir-server (HAPI 8.10 with
-     * database partition mode) builds invalid SQL for {@code code:missing=false}.
+     * Elements when only Conditions that are a current, coded diagnosis count: code and statuses are read and checked here,
+     * because fhir-server (HAPI 8.10 with database partition mode) builds invalid SQL for {@code code:missing=false}.
      */
-    public static final String SIMPLEAPP_SYNC_CODED_ELEMENTS = "id,meta,code";
+    public static final String SIMPLEAPP_SYNC_CODED_ELEMENTS = "id,meta,code,clinicalStatus,verificationStatus";
+    /** {@code Condition.clinicalStatus} codes of a current diagnosis (same set simple-integration-service accepts). */
+    public static final java.util.Set<String> SIMPLEAPP_SYNC_CURRENT_CLINICAL_STATUSES = java.util.Set.of(
+            Constants.CLINCAL_STATUS_CODE_ACTIVE, "recurrence", "relapse");
+    public static final String SIMPLEAPP_SYNC_VERIFICATION_STATUS_SYSTEM = "http://terminology.hl7.org/CodeSystem/condition-ver-status";
+    /** {@code Condition.verificationStatus} codes that mean the diagnosis does not hold. */
+    public static final java.util.Set<String> SIMPLEAPP_SYNC_NEGATED_VERIFICATION_STATUSES = java.util.Set.of(
+            "refuted", "entered-in-error");
     /**
      * {@code Condition.code.text} values that count as a code: UHIS writes a hypertension diagnosis with this text and no
      * coding. Same set as simple-integration-service's {@code CodedConditions}, which converts exactly these texts.

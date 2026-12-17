@@ -16,6 +16,7 @@ import ca.uhn.fhir.context.FhirContext;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.instance.model.api.IBaseBundle;
 import org.hl7.fhir.r4.model.Bundle;
+import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.Condition;
 import org.hl7.fhir.r4.model.Identifier;
@@ -172,7 +173,7 @@ public class SimpleAppSyncServiceImpl implements SimpleAppSyncService {
                 return true;
             }
             changes.add(new SimpleAppChangeDTO(query.type(), id, version(resource), updated,
-                    !query.requireCode() || isCoded(resource)));
+                    !query.requireCode() || isCurrentCodedDiagnosis(resource)));
         }
         return false;
     }
@@ -232,7 +233,7 @@ public class SimpleAppSyncServiceImpl implements SimpleAppSyncService {
                     Constants.SIMPLEAPP_SYNC_PAGE_SIZE);
             Bundle bundle = fhir(url, () -> restApiUtil.getAllPagesWithoutSearchCache(url, tenant));
             for (Resource resource : resources(bundle)) {
-                if (type.equals(resource.fhirType()) && (!codedOnly || isCoded(resource))) {
+                if (type.equals(resource.fhirType()) && (!codedOnly || isCurrentCodedDiagnosis(resource))) {
                     records.add(new SimpleAppRecordDTO(type, resource.getIdElement().getIdPart(), version(resource)));
                 }
             }
@@ -399,13 +400,40 @@ public class SimpleAppSyncServiceImpl implements SimpleAppSyncService {
     }
 
     /**
-     * A Condition counts only with at least one coding that has a code, or a UHIS diagnosis key as {@code code.text}
+     * True for every non-Condition, and for a Condition SimpleApp can record: a coded diagnosis the patient has now.
+     * Enrolment stores a diabetes and a hypertension Condition for every patient, inactive when the diagnosis was not
+     * selected; such a Condition is not queued. Once the diagnosis is made the same Condition becomes active, and that
+     * version is found as a new change.
+     */
+    private static boolean isCurrentCodedDiagnosis(Resource resource) {
+        return !(resource instanceof Condition condition) || (isCoded(condition) && isCurrent(condition));
+    }
+
+    /**
+     * Not current: a clinical status other than active / recurrence / relapse, the plain text {@code inactive} without a
+     * clinical status code (how a retired diagnosis is stored), or a verification status that negates the diagnosis. A
+     * Condition without a clinical status is current, as in simple-integration-service's {@code ConditionConverter}.
+     */
+    private static boolean isCurrent(Condition condition) {
+        List<String> clinical = codesOf(condition.getClinicalStatus(), Constants.CONDITION_CLINCAL_STATUS_SYSTEM);
+        boolean current = clinical.isEmpty()
+                ? !Constants.CLINCAL_STATUS_CODE_INACTIVE.equalsIgnoreCase(condition.getClinicalStatus().getText())
+                : Constants.SIMPLEAPP_SYNC_CURRENT_CLINICAL_STATUSES.containsAll(clinical);
+        return current && codesOf(condition.getVerificationStatus(), Constants.SIMPLEAPP_SYNC_VERIFICATION_STATUS_SYSTEM).stream()
+                .noneMatch(Constants.SIMPLEAPP_SYNC_NEGATED_VERIFICATION_STATUSES::contains);
+    }
+
+    /** The codes of {@code system} in a status; UHIS also puts codings of other systems there (e.g. SNOMED). */
+    private static List<String> codesOf(CodeableConcept status, String system) {
+        return status.getCoding().stream().filter(coding -> system.equals(coding.getSystem()) && coding.hasCode())
+                .map(Coding::getCode).toList();
+    }
+
+    /**
+     * A Condition is coded with at least one coding that has a code, or a UHIS diagnosis key as {@code code.text}
      * (a UHIS hypertension diagnosis has no coding); simple-integration-service applies the same rule.
      */
-    private static boolean isCoded(Resource resource) {
-        if (!(resource instanceof Condition condition)) {
-            return true;
-        }
+    private static boolean isCoded(Condition condition) {
         String text = condition.getCode().getText();
         return condition.getCode().getCoding().stream().anyMatch(Coding::hasCode)
                 || (Objects.nonNull(text) && Constants.SIMPLEAPP_SYNC_TEXT_CODED_CONDITIONS.contains(text));

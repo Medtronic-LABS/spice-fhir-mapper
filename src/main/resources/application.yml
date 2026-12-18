@@ -37,6 +37,10 @@ spring:
     # fhir-mapper's repositories serialize lazy associations in an HTTP response, so turning
     # this off is safe and lets each JPA/JDBC call release its connection as soon as it commits.
     open-in-view: ${JPA_OPEN_IN_VIEW:false}
+  # Jackson 3 rejects JSON null into primitive fields by default; Boot 3 accepted it (UHIS-3924).
+  jackson:
+    deserialization:
+      FAIL_ON_NULL_FOR_PRIMITIVES: false
   data:
     redis:
       host: ${REDIS_HOST}

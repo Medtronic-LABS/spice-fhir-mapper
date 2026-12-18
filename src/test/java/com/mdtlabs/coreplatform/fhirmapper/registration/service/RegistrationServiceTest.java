@@ -335,6 +335,81 @@ public class RegistrationServiceTest {
     }
 
     @Test
+    void registerPatientAndMember_responseCarriesServerAssignedIdsNotBundlePlaceholders() {
+        //given: HAPI 9 leaves the bundle fullUrl (urn:uuid) as the new Patient's id, so the converter
+        //copies that placeholder into response.id; the ids resolved from the POST response must win.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            doAnswer(invocation -> {
+                EnrollmentResponseDTO dto = invocation.getArgument(1);
+                dto.setId("urn:uuid:placeholder");
+                dto.setMemberReference("urn:uuid:member-placeholder");
+                return null;
+            }).when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class), any(EnrollmentResponseDTO.class));
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            HashMap<String, List<String>> created = new HashMap<>();
+            created.put("Patient", List.of("558745"));
+            created.put("RelatedPerson", List.of("559341"));
+            when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(created);
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then
+            org.junit.Assert.assertEquals("558745", response.getId());
+            org.junit.Assert.assertEquals("558745", response.getPatientId());
+            org.junit.Assert.assertEquals("559341", response.getMemberReference());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_responseKeepsBusinessPatientIdFromConverter() {
+        //given: HAPI 9 leaves the bundle fullUrl (urn:uuid) as the new Patient's id, so the converter
+        //copies that placeholder into response.id; the ids resolved from the POST response must win.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            doAnswer(invocation -> {
+                EnrollmentResponseDTO dto = invocation.getArgument(1);
+                dto.setPatientId("070000180005");
+                dto.setId("urn:uuid:placeholder");
+                dto.setMemberReference("urn:uuid:member-placeholder");
+                return null;
+            }).when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class), any(EnrollmentResponseDTO.class));
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            HashMap<String, List<String>> created = new HashMap<>();
+            created.put("Patient", List.of("558745"));
+            created.put("RelatedPerson", List.of("559341"));
+            when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(created);
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then
+            org.junit.Assert.assertEquals("558745", response.getId());
+            org.junit.Assert.assertEquals("070000180005", response.getPatientId());
+            org.junit.Assert.assertEquals("559341", response.getMemberReference());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
     void registerPatientAndMember_enrollingNamedMemberStillReusesNotEnrolledPatient() {
         //given: the caller names the referred member explicitly (id), so it is the same person and
         //their existing Member and Patient are enrolled in place, as before.

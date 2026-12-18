@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.hl7.fhir.r4.model.CarePlan;
@@ -265,7 +265,7 @@ public class AssessmentServiceImpl implements AssessmentService {
             assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
                     cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
                             CommonUtil.getClient(), fhirBundlePoster.resolveDistrictCode(bundle)).getBody()));
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             throw new ServicesException(1005);
         }
     }
@@ -2683,7 +2683,7 @@ public class AssessmentServiceImpl implements AssessmentService {
         }
         try {
             return new ObjectMapper().writeValueAsString(value);
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
@@ -3000,7 +3000,7 @@ public class AssessmentServiceImpl implements AssessmentService {
                         mapper.writeValueAsString(pnc.getPncGaps()),
                         Constants.PNC_COMPONENT_PNC_GAPS, componentComponents);
             }
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             throw new ServicesException(1005);
         }
         return componentComponents;

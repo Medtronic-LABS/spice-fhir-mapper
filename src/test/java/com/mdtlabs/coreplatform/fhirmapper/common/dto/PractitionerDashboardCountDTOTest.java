@@ -3,8 +3,8 @@ package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 import java.util.Set;
 import java.util.TreeSet;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +19,7 @@ class PractitionerDashboardCountDTOTest {
         JsonNode json = new ObjectMapper().valueToTree(new PractitionerDashboardCountDTO());
 
         Set<String> fieldNames = new TreeSet<>();
-        json.fieldNames().forEachRemaining(fieldNames::add);
+        json.propertyNames().forEach(fieldNames::add);
 
         Assertions.assertEquals(new TreeSet<>(Set.of(
                 "ncdScreening", "ncdReferred", "ncdFollowUpAssessment", "totalNcdServices", "linkedToCare",

@@ -238,6 +238,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             setObservationDetails(bundle, vitalSignsObservation, request, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
                     pregnancyDetailsDTO.getProvenance());
         }
+        // UHIS-3826 (PRD UC-07): the enrollment keeps the form version it was captured on; the Patient keeps the first
+        FhirAssessmentMapper.tagFormVersions(encounter, request.getFormVersions());
+        FhirAssessmentMapper.tagFormVersions(patient, request.getFormVersions());
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, request.getProvenance());
 

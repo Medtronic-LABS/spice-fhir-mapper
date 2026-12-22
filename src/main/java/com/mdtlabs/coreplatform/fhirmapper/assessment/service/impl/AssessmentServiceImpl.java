@@ -390,6 +390,10 @@ public class AssessmentServiceImpl implements AssessmentService {
                         ? new Reference(String.format(FhirConstants.PATIENT_ID, patient.getIdPart()))
                         : new Reference(FhirConstants.PATIENT_IDENTIFIER_URL));
             }
+            if (resolvedEncounter.isNew()) {
+                // UHIS-3826: a new NCD visit keeps the form versions it was captured on
+                FhirAssessmentMapper.addFormVersionTags(encounter, assessmentDTO.getEncounter());
+            }
             // Existing encounter with an advanced Last Visit Date must be PUT, not POSTed.
             if (resolvedEncounter.needsUpdate() && !resolvedEncounter.isNew()) {
                 fhirUtils.setBundle(StringUtil.concatString(String.valueOf(ResourceType.Encounter),
@@ -419,6 +423,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(Constants.ASSESSMENT);
                 assessmentDTO.setType(Constants.ASSESSMENT);
             }
+            // UHIS-3826: the NCD visit keeps the form versions it was captured on
+            FhirAssessmentMapper.addFormVersionTags(encounter, assessmentDTO.getEncounter());
             encounterNeedsPersisting = true;
         }
 

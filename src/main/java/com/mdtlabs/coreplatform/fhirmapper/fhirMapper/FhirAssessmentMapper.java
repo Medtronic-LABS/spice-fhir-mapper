@@ -69,6 +69,7 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncServicesBirthPreparednessDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DangerSignsRiskIdentificationDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EncounterDetailsDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.FormVersionRefDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.EyeCareDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.HIVScreeningDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.MedicalHistoryPhysicalExaminationDTO;
@@ -782,6 +783,46 @@ public class FhirAssessmentMapper {
     }
 
     /**
+     * UHIS-3826 (WB1-B8, PRD use case 7): a record keeps the form versions it was captured on. Each form version the
+     * phone sent becomes a meta tag on the Encounter: system {@link FhirIdentifierConstants#FORM_VERSION_SYSTEM_URL},
+     * code = form type, version = version number, display = {@code definition <id>}. Nothing else in the Encounter
+     * changes. A record without versions (saved before versioning, or from an older app) gets no tag; an incomplete
+     * entry is skipped. A form the Encounter is already tagged with keeps its tag, so a later update or a late sync
+     * never replaces the version the record was first captured on.
+     */
+    public static void addFormVersionTags(Encounter encounter, EncounterDetailsDTO encounterDetails) {
+        if (Objects.nonNull(encounterDetails)) {
+            tagFormVersions(encounter, encounterDetails.getFormVersions());
+        }
+    }
+
+    /**
+     * As {@link #addFormVersionTags(Encounter, EncounterDetailsDTO)}, on any resource: household registrations tag the
+     * household Group, member registrations the member's RelatedPerson (PRD UC-07: every record keeps its version).
+     */
+    public static void tagFormVersions(Resource resource, List<FormVersionRefDTO> formVersions) {
+        if (Objects.isNull(resource) || Objects.isNull(formVersions)) {
+            return;
+        }
+        for (FormVersionRefDTO ref : formVersions) {
+            if (Objects.isNull(ref) || Objects.isNull(ref.getFormType()) || ref.getFormType().isBlank()
+                    || Objects.isNull(ref.getVersion()) || ref.getVersion() < 1) {
+                continue;
+            }
+            String formType = ref.getFormType().trim();
+            boolean tagged = resource.getMeta().getTag().stream().anyMatch(tag ->
+                    FhirIdentifierConstants.FORM_VERSION_SYSTEM_URL.equals(tag.getSystem()) && formType.equals(tag.getCode()));
+            if (!tagged) {
+                resource.getMeta().addTag()
+                        .setSystem(FhirIdentifierConstants.FORM_VERSION_SYSTEM_URL)
+                        .setCode(formType)
+                        .setVersion(String.valueOf(ref.getVersion()))
+                        .setDisplay(Objects.isNull(ref.getDefinitionId()) ? null : "definition " + ref.getDefinitionId());
+            }
+        }
+    }
+
+    /**
      * Set Encounter using AssessmentDTO
      *
      * @param encounter        FHIR Encounter object
@@ -804,6 +845,7 @@ public class FhirAssessmentMapper {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.ENCOUNTER_TYPE_SYSTEM_URL).setValue(encounterType);
             }
         }
+        addFormVersionTags(encounter, encounterDetails);
         if (encounterDetails.isPrescribed() && !encounterDetails.isDispensed()) {
             if (!encounter.getIdentifier().stream().anyMatch(identifier -> identifier.getSystem().equals(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL))) {
                 encounter.addIdentifier().setSystem(FhirIdentifierConstants.PRESCRIPTION_STATUS_SYSTEM_URL).setValue(Constants.PRESCRIBED);

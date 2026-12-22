@@ -1,6 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.dto;
 
 import java.util.Date;
+import java.util.List;
 
 import lombok.Data;
 
@@ -54,4 +55,11 @@ public class EnrollmentRequestDTO {
     private HealthFacility healthFacility;
 
     private Boolean isDuplicateNudge = false;
+
+    /**
+     * UHIS-3826 (WB1-B8, PRD UC-07): the enrollment form and version this record was captured on, checked by
+     * spice-service; optional (null from older apps). Stored as a form-version meta tag on the enrollment Encounter and
+     * the Patient.
+     */
+    private List<FormVersionRefDTO> formVersions;
 }

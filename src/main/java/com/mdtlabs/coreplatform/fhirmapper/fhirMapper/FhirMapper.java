@@ -188,6 +188,7 @@ public class FhirMapper {
             setOrAddGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
         }
         FhirAttributes.migrate(group, GROUP_ATTRIBUTES);
+        FhirAssessmentMapper.tagFormVersions(group, householdDTO.getFormVersions());
         return group;
     }
 
@@ -272,6 +273,7 @@ public class FhirMapper {
 
         setGeoLocation(member, relatedPerson);
         FhirAttributes.migrate(relatedPerson, MEMBER_ATTRIBUTES);
+        FhirAssessmentMapper.tagFormVersions(relatedPerson, member.getFormVersions());
         return relatedPerson;
     }
 

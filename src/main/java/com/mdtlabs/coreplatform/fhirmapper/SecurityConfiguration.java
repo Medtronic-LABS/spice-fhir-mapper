@@ -50,12 +50,11 @@ public class SecurityConfiguration {
      * @param http                 The {@link HttpSecurity} object to be configured.
      * @param authenticationFilter The custom authentication filter to be applied to incoming requests.
      * @return The configured {@link SecurityFilterChain} object.
-     * @throws Exception if an error occurs during the configuration.
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, AuthenticationFilter authenticationFilter,
             JobUserDistrictOverrideFilter jobUserDistrictOverrideFilter,
-            TelecounselorUpazilaScopeFilter telecounselorUpazilaScopeFilter) throws Exception {
+            TelecounselorUpazilaScopeFilter telecounselorUpazilaScopeFilter) {
         authenticationFilter.setServiceName(Constants.FHIR_MAPPER_SERVICE);
         http.cors(cors -> cors.configurationSource(r -> {
                     CorsConfiguration configuration = new CorsConfiguration();

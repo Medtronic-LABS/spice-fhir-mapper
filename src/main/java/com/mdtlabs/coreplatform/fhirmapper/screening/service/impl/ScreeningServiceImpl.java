@@ -99,6 +99,8 @@ import com.mdtlabs.coreplatform.fhirmapper.converter.LocationConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PatientConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.PregnancyConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.QuestionnaireResponseConverter;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttribute;
+import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirAttributes;
 import com.mdtlabs.coreplatform.fhirmapper.converter.RelatedPersonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.SymptomConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.VitalSignsConverter;
@@ -2053,7 +2055,7 @@ public class ScreeningServiceImpl implements ScreeningService {
      * <p>
      * Fetches every Group for the sub-villages (see {@link Constants#GROUP_BY_VILLAGE_QUERY} for why
      * this is unfiltered by date server-side) and filters client-side by each Group's own {@code
-     * created-at} identifier — the same value {@code FhirMapper.setGroup}/{@code getHousehold} write
+     * created-at} attribute (identifier or extension) — the same value {@code FhirMapper.setGroup}/{@code getHousehold} write
      * and read for {@code HouseholdDTO.createdAt}, an epoch-millis {@code Long} mirroring the mobile
      * {@code Household.created_at} column. A Group with no parseable {@code created-at} predates that
      * tagging and is excluded, matching the conservative behavior of a SQL {@code WHERE} clause that
@@ -2084,19 +2086,8 @@ public class ScreeningServiceImpl implements ScreeningService {
     }
 
     private static Date extractGroupCreatedAt(Group group) {
-        return group.getIdentifier().stream()
-                .filter(id -> FhirIdentifierConstants.CREATED_AT_SYSTEM_URL.equals(id.getSystem()))
-                .map(Identifier::getValue)
-                .filter(StringUtils::isNotBlank)
-                .findFirst()
-                .map(value -> {
-                    try {
-                        return new Date(Long.parseLong(value));
-                    } catch (NumberFormatException _) {
-                        return null;
-                    }
-                })
-                .orElse(null);
+        Long createdAt = FhirAttributes.getLong(group, FhirAttribute.CREATED_AT);
+        return createdAt == null ? null : new Date(createdAt);
     }
 
     private static boolean isNcdTypeRecord(SkAssessmentRecord assessmentRecord) {

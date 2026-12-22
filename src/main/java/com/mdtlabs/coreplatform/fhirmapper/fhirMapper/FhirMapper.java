@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
@@ -72,11 +73,75 @@ public class FhirMapper {
 
     /** UHIS-2960 attributes stored on a household Group; converted to extensions on every write. */
     private static final FhirAttribute[] GROUP_ATTRIBUTES = {
-            FhirAttribute.UPDATED_AT, FhirAttribute.DISABILITY_PERSONS_COUNT};
+            FhirAttribute.UPDATED_AT, FhirAttribute.DISABILITY_PERSONS_COUNT, FhirAttribute.CREATED_AT,
+            FhirAttribute.MODIFIED_TIME, FhirAttribute.HOUSEHOLD_TYPE, FhirAttribute.MONTHLY_INCOME,
+            FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION};
 
     /** UHIS-2960 attributes stored on a member RelatedPerson; converted to extensions on every write. */
     private static final FhirAttribute[] MEMBER_ATTRIBUTES = {
-            FhirAttribute.VILLAGE_NAME, FhirAttribute.UPDATED_AT, FhirAttribute.MARITAL_STATUS, FhirAttribute.DISABILITY};
+            FhirAttribute.VILLAGE_NAME, FhirAttribute.UPDATED_AT, FhirAttribute.MARITAL_STATUS, FhirAttribute.DISABILITY,
+            FhirAttribute.CREATED_AT, FhirAttribute.MODIFIED_TIME, FhirAttribute.IS_HOUSEHOLD_HEAD,
+            FhirAttribute.HOUSEHOLD_REFERENCE_ID};
+
+    private static final Map<String, BiConsumer<HouseholdMemberDTO, String>> MEMBER_IDENTIFIER_SETTERS = Map.ofEntries(
+            Map.entry(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL,
+                    HouseholdMemberDTO::setPatientId),
+            Map.entry(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setSubVillageId)),
+            Map.entry(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setVillageId)),
+            Map.entry(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL,
+                    HouseholdMemberDTO::setHouseholdId),
+            Map.entry(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL,
+                    HouseholdMemberDTO::setHouseNumber),
+            Map.entry(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL,
+                    HouseholdMemberDTO::setMotherPatientId),
+            Map.entry(FhirIdentifierConstants.DECEASED_REASON_URL,
+                    HouseholdMemberDTO::setDeceasedReason),
+            Map.entry(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL,
+                    HouseholdMemberDTO::setIdType),
+            Map.entry(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
+                    HouseholdMemberDTO::setNationalId),
+            Map.entry(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL,
+                    HouseholdMemberDTO::setMaritalStatus),
+            Map.entry(FhirIdentifierConstants.DISABILITY_SYSTEM_URL,
+                    HouseholdMemberDTO::setDisability),
+            Map.entry(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setShasthyaShebikaId)),
+            Map.entry(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setShasthyaKormiId)),
+            Map.entry(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setCreatedBySpiceUserId)),
+            Map.entry(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL,
+                    HouseholdMemberDTO::setCreatedByRoleName),
+            Map.entry(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL,
+                    HouseholdMemberDTO::setQrCode),
+            Map.entry(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL,
+                    HouseholdMemberDTO::setBaseEntityId),
+            Map.entry(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
+                    (member, value) -> parseLongSafely(value).ifPresent(member::setCreatedAt)),
+            Map.entry(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL,
+                    HouseholdMemberDTO::setHouseholdReferenceId),
+            Map.entry(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL,
+                    (member, value) -> member.setIsHouseholdHead(Boolean.parseBoolean(value))));
+
+    private static final Map<String, BiConsumer<PatientDTO, String>> PATIENT_IDENTIFIER_SETTERS = Map.ofEntries(
+            Map.entry(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL,
+                    PatientDTO::setPatientId),
+            Map.entry(FhirIdentifierConstants.UNION_SYSTEM_URL,
+                    PatientDTO::setVillageId),
+            Map.entry(FhirIdentifierConstants.VILLAGE_SYSTEM_URL,
+                    PatientDTO::setSubVillageId),
+            Map.entry(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL,
+                    PatientDTO::setHouseholdId),
+            Map.entry(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL,
+                    PatientDTO::setMotherPatientId),
+            Map.entry(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID,
+                    PatientDTO::setIdentityValue),
+            Map.entry(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL,
+                    PatientDTO::setIdentityType),
+            Map.entry(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL,
+                    (patient, value) -> patient.setIsConfirmDiagnosis(Boolean.valueOf(value))));
 
     /**
      * Adds a Group identifier with the given system and value only if value is not null and not blank.
@@ -139,57 +204,64 @@ public class FhirMapper {
         group.setActual(Boolean.TRUE);
         group.setQuantity(householdDTO.getNoOfPeople());
         if (group.getIdentifier().isEmpty()) {
-            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
-            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
-                    householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
-            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
-            addGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
-            addGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
-            addGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
-            addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
-                    String.valueOf(new Date().getTime()));
-            addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
-            addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
-                    householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
-            addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
-            addGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
-                    householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
-            addGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
-                    householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
-            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
-                    householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
-            addGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
+            addNewGroupAttributes(householdDTO, group);
         } else {
-            if (group.getIdentifier().stream().noneMatch(i -> FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL.equals(i.getSystem()))) {
-                addGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
-            }
-            // UHIS-3362: a saved household number never changes - an update only fills it in when
-            // the household has none yet.
-            if (StringUtils.isBlank(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL))) {
-                setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
-            }
-            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
-                    householdDTO.getDisabilityPersonsCount() != null ? String.valueOf(householdDTO.getDisabilityPersonsCount()) : null);
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL, householdDTO.getHouseholdHeadOccupation());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL, String.valueOf(new Date().getTime()));
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL, householdDTO.getHouseholdType());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
-                    householdDTO.getMonthlyIncome() != null ? String.valueOf(householdDTO.getMonthlyIncome()) : null);
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
-                    householdDTO.getShasthyaShebikaId() != null ? String.valueOf(householdDTO.getShasthyaShebikaId()) : null);
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
-                    householdDTO.getCreatedAt() != null ? String.valueOf(householdDTO.getCreatedAt()) : null);
-            FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
-                    householdDTO.getUpdatedAt() != null ? String.valueOf(householdDTO.getUpdatedAt()) : null);
-            setOrAddGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
+            updateGroupAttributes(householdDTO, group);
         }
         FhirAttributes.migrate(group, GROUP_ATTRIBUTES);
         FhirAssessmentMapper.tagFormVersions(group, householdDTO.getFormVersions());
         return group;
+    }
+
+    private void addNewGroupAttributes(HouseholdDTO householdDTO, Group group) {
+        addGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
+                Objects.toString(householdDTO.getDisabilityPersonsCount(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION,
+                householdDTO.getHouseholdHeadOccupation());
+        addGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
+        addGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
+        addGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.MODIFIED_TIME, String.valueOf(new Date().getTime()));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.HOUSEHOLD_TYPE, householdDTO.getHouseholdType());
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.MONTHLY_INCOME,
+                Objects.toString(householdDTO.getMonthlyIncome(), null));
+        addGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
+        addGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                Objects.toString(householdDTO.getShasthyaShebikaId(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.CREATED_AT,
+                Objects.toString(householdDTO.getCreatedAt(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
+                Objects.toString(householdDTO.getUpdatedAt(), null));
+        addGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
+    }
+
+    private void updateGroupAttributes(HouseholdDTO householdDTO, Group group) {
+        // Written first so that a household without a modified time gets it in the same position as before.
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.MODIFIED_TIME, String.valueOf(new Date().getTime()));
+        // UHIS-3362: a saved household number never changes - an update only fills it in when
+        // the household has none yet.
+        if (StringUtils.isBlank(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL))) {
+            setOrAddGroupIdentifier(group, FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL, householdDTO.getHouseholdNo());
+        }
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.DISABILITY_PERSONS_COUNT,
+                Objects.toString(householdDTO.getDisabilityPersonsCount(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION,
+                householdDTO.getHouseholdHeadOccupation());
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL, householdDTO.getOtherOccupation());
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL, householdDTO.getSubVillageId());
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.UNION_SYSTEM_URL , householdDTO.getVillageId());
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.HOUSEHOLD_TYPE, householdDTO.getHouseholdType());
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.MONTHLY_INCOME,
+                Objects.toString(householdDTO.getMonthlyIncome(), null));
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.MONTHLY_INCOME_RANGE_SYSTEM_URL, householdDTO.getMonthlyIncomeRange());
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL,
+                Objects.toString(householdDTO.getShasthyaShebikaId(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.CREATED_AT,
+                Objects.toString(householdDTO.getCreatedAt(), null));
+        FhirAttributes.setOrAddClearOnNull(group, FhirAttribute.UPDATED_AT,
+                Objects.toString(householdDTO.getUpdatedAt(), null));
+        setOrAddGroupIdentifier(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL, householdDTO.getBaseEntityId());
     }
 
     /**
@@ -334,18 +406,16 @@ public class FhirMapper {
     }
 
     private void touchModifiedDate(RelatedPerson relatedPerson) {
-        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.MODIFIED_TIME,
                 String.valueOf(new Date().getTime()));
     }
 
     private void applyCommunityMemberIdentifiers(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
         FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.VILLAGE_NAME, member.getVillage());
-        RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL,
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.HOUSEHOLD_REFERENCE_ID,
                 member.getHouseholdReferenceId());
-        if (member.getIsHouseholdHead() != null) {
-            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL,
-                    String.valueOf(member.getIsHouseholdHead()));
-        }
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.IS_HOUSEHOLD_HEAD,
+                Objects.toString(member.getIsHouseholdHead(), null));
         // marital-status / disability are also written as extensions in setRelatedPerson; the legacy
         // identifier copy is only kept while phase 1 is off (UHIS-3089).
         if (!FhirAttributes.isWriteEnabled(FhirAttribute.MARITAL_STATUS)) {
@@ -361,14 +431,10 @@ public class FhirMapper {
         }
         RelatedPersonIdentifiers.applyShasthyaKormiIdIfAbsent(relatedPerson, member.getShasthyaKormiId(),
                 member.getCreatedBySpiceUserId(), member.getCreatedByRoleName());
-        if (member.getCreatedAt() != null) {
-            RelatedPersonIdentifiers.setOrAdd(relatedPerson, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
-                    String.valueOf(member.getCreatedAt()));
-        }
-        if (member.getUpdatedAt() != null) {
-            FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.UPDATED_AT,
-                    String.valueOf(member.getUpdatedAt()));
-        }
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.CREATED_AT,
+                Objects.toString(member.getCreatedAt(), null));
+        FhirAttributes.setOrAddKeepOnNull(relatedPerson, FhirAttribute.UPDATED_AT,
+                Objects.toString(member.getUpdatedAt(), null));
     }
 
     /**
@@ -637,14 +703,16 @@ public class FhirMapper {
         group.getIdentifier().forEach(identifier -> {
             if (FhirIdentifierConstants.HOUSEHOLD_NO_SYSTEM_URL.equals(identifier.getSystem())) {
                 householdDTO.setHouseholdNo(identifier.getValue());
-            } else if (FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
-                householdDTO.setHouseholdHeadOccupation(identifier.getValue());
             } else if (FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL.equals(identifier.getSystem())) {
                 householdDTO.setOtherOccupation(identifier.getValue());
             }
         });
+        if (FhirAttributes.isPresent(group, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION)) {
+            householdDTO.setHouseholdHeadOccupation(
+                    FhirAttributes.getString(group, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION));
+        }
         householdDTO.setDisabilityPersonsCount(FhirAttributes.getInteger(group, FhirAttribute.DISABILITY_PERSONS_COUNT));
-        householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
+        householdDTO.setCreatedAt(FhirAttributes.getLong(group, FhirAttribute.CREATED_AT));
         householdDTO.setUpdatedAt(FhirAttributes.getLong(group, FhirAttribute.UPDATED_AT));
         householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
         householdDTO.setNoOfPeople(group.getQuantity());
@@ -784,27 +852,7 @@ public class FhirMapper {
             patientDTO.setAge(((Number) DateUtil.yearsSincePast(relatedPerson.getBirthDate())).longValue());
         }
         if (null != relatedPerson.getIdentifier()) {
-            relatedPerson.getIdentifier().forEach(identifier -> {
-                if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
-                    patientDTO.setPatientId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-                    patientDTO.setVillageId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-                    patientDTO.setSubVillageId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
-                    patientDTO.setHouseholdId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
-                    patientDTO.setMotherPatientId(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-                    patientDTO.setIdentityValue(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
-                    patientDTO.setIdentityType(identifier.getValue());
-                } else if (identifier.getSystem().equals(FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)) {
-                    patientDTO.setIsConfirmDiagnosis(Boolean.valueOf(identifier.getValue()));
-                } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
-                    patientDTO.setQrCode(identifier.getValue());
-                }
-            });
+            relatedPerson.getIdentifier().forEach(identifier -> applyIdentifierToPatient(patientDTO, identifier));
         }
         if (!CollectionUtils.isEmpty(relatedPerson.getAddress()) && null != relatedPerson.getAddress().getFirst()
                 && null != relatedPerson.getAddress().getFirst().getCity()) {
@@ -816,6 +864,15 @@ public class FhirMapper {
 
         setPregnancyExtension(relatedPerson, patientDTO);
         return patientDTO;
+    }
+
+    private void applyIdentifierToPatient(PatientDTO patientDTO, Identifier identifier) {
+        BiConsumer<PatientDTO, String> setter = PATIENT_IDENTIFIER_SETTERS.get(identifier.getSystem());
+        if (setter != null) {
+            setter.accept(patientDTO, identifier.getValue());
+        } else if (identifier.getSystem().contains(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
+            patientDTO.setQrCode(identifier.getValue());
+        }
     }
 
     /**
@@ -915,79 +972,9 @@ public class FhirMapper {
      * @param identifier - FHIR Identifier
      */
     private void applyIdentifierToMember(HouseholdMemberDTO member, Identifier identifier) {
-        String system = identifier.getSystem();
-        String value = identifier.getValue();
-        if (!applyMemberIdentifierPatientLocationAndHousehold(member, system, value)) {
-            applyMemberIdentifierIdentityProfileAndCreator(member, system, value);
-        }
-    }
-
-    /** @return true if the identifier system was handled here */
-    private boolean applyMemberIdentifierPatientLocationAndHousehold(HouseholdMemberDTO member, String system,
-            String value) {
-        if (system.equals(FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL)) {
-            member.setPatientId(value);
-        } else if (system.equals(FhirIdentifierConstants.VILLAGE_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setSubVillageId);
-        } else if (system.equals(FhirIdentifierConstants.UNION_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setVillageId);
-        } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL)) {
-            member.setHouseholdReferenceId(value);
-        } else if (system.equals(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL)) {
-            member.setHouseholdId(value);
-        } else if (system.equals(FhirIdentifierConstants.HOUSE_NUMBER_SYSTEM_URL)) {
-            member.setHouseNumber(value);
-        } else if (system.equals(FhirIdentifierConstants.MOTHER_PATIENT_ID_SYSTEM_URL)) {
-            member.setMotherPatientId(value);
-        } else if (system.equals(FhirIdentifierConstants.DECEASED_REASON_URL)) {
-            member.setDeceasedReason(value);
-        } else {
-            return false;
-        }
-        return true;
-    }
-
-
-    /** Handle identity profile and creator identifiers */
-    private void applyMemberIdentifierIdentityProfileAndCreator(HouseholdMemberDTO member, String system,
-            String value) {
-        if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_SYSTEM_URL)) {
-            member.setIdType(value);
-        } else if (system.equals(FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID)) {
-            member.setNationalId(value);
-        } else if (system.equals(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL)) {
-            member.setIsHouseholdHead(Boolean.parseBoolean(value));
-        } else if (system.equals(FhirIdentifierConstants.MARITAL_STATUS_SYSTEM_URL)) {
-            member.setMaritalStatus(value);
-        } else if (system.equals(FhirIdentifierConstants.DISABILITY_SYSTEM_URL)) {
-            member.setDisability(value);
-        } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_SHEBIKA_ID_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setShasthyaShebikaId);
-        } else if (system.equals(FhirIdentifierConstants.MEMBER_SHASTHYA_KORMI_ID_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setShasthyaKormiId);
-        } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_SPICE_USER_ID_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setCreatedBySpiceUserId);
-        } else if (system.equals(FhirIdentifierConstants.MEMBER_CREATED_BY_ROLE_NAME_SYSTEM_URL)) {
-            member.setCreatedByRoleName(value);
-        } else if (system.equals(FhirIdentifierConstants.PATIENT_QR_CODE_SYSTEM_URL)) {
-            member.setQrCode(value);
-        } else {
-            applyRemainingIdentifiers(member, system, value);
-        }
-    }
-
-    /**
-     * Apply BASE_ENTITY_ID, CREATED_AT, and UPDATED_AT identifiers to a HouseholdMemberDTO.
-     *
-     * @param member - target DTO
-     * @param system - identifier system URL
-     * @param value  - identifier value
-     */
-    private void applyRemainingIdentifiers(HouseholdMemberDTO member, String system, String value) {
-        if (system.equals(FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL)) {
-            member.setBaseEntityId(value);
-        } else if (system.equals(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL)) {
-            parseLongSafely(value).ifPresent(member::setCreatedAt);
+        BiConsumer<HouseholdMemberDTO, String> setter = MEMBER_IDENTIFIER_SETTERS.get(identifier.getSystem());
+        if (setter != null) {
+            setter.accept(member, identifier.getValue());
         }
     }
 
@@ -1002,6 +989,25 @@ public class FhirMapper {
         Long updatedAt = FhirAttributes.getLong(relatedPerson, FhirAttribute.UPDATED_AT);
         if (updatedAt != null) {
             member.setUpdatedAt(updatedAt);
+        }
+        applyConvertedMemberAttributes(relatedPerson, member);
+    }
+
+    /**
+     * Phase 2 attributes (UHIS-2964), read from either shape. This overrides what the identifier setters applied,
+     * so a system that occurs twice resolves to its last non-blank value on a member.
+     */
+    private void applyConvertedMemberAttributes(RelatedPerson relatedPerson, HouseholdMemberDTO member) {
+        if (FhirAttributes.isPresent(relatedPerson, FhirAttribute.CREATED_AT)) {
+            member.setCreatedAt(FhirAttributes.getLong(relatedPerson, FhirAttribute.CREATED_AT));
+        }
+        if (FhirAttributes.isPresent(relatedPerson, FhirAttribute.HOUSEHOLD_REFERENCE_ID)) {
+            member.setHouseholdReferenceId(
+                    FhirAttributes.getString(relatedPerson, FhirAttribute.HOUSEHOLD_REFERENCE_ID));
+        }
+        if (FhirAttributes.isPresent(relatedPerson, FhirAttribute.IS_HOUSEHOLD_HEAD)) {
+            member.setIsHouseholdHead(Boolean.parseBoolean(
+                    FhirAttributes.getString(relatedPerson, FhirAttribute.IS_HOUSEHOLD_HEAD)));
         }
     }
 
@@ -1155,15 +1161,15 @@ public class FhirMapper {
         if (disabilityPersonsCount != null) {
             householdDTO.setDisabilityPersonsCount(disabilityPersonsCount);
         }
-        householdDTO.setHouseholdHeadOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL));
+        householdDTO.setHouseholdHeadOccupation(FhirAttributes.getString(group, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION));
         householdDTO.setOtherOccupation(getGroupIdentifierValue(group, FhirIdentifierConstants.OTHER_OCCUPATION_SYSTEM_URL));
         householdDTO.setSubVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.VILLAGE_SYSTEM_URL));
         householdDTO.setVillageId(getGroupIdentifierValue(group, FhirIdentifierConstants.UNION_SYSTEM_URL));
-        String householdTypeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL);
+        String householdTypeValue = FhirAttributes.getString(group, FhirAttribute.HOUSEHOLD_TYPE);
         if (StringUtils.isNotBlank(householdTypeValue)) {
             householdDTO.setHouseholdType(householdTypeValue);
         }
-        String monthlyIncomeValue = getGroupIdentifierValue(group, FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL);
+        String monthlyIncomeValue = FhirAttributes.getString(group, FhirAttribute.MONTHLY_INCOME);
         if (StringUtils.isNotBlank(monthlyIncomeValue)) {
             try {
                 householdDTO.setMonthlyIncome(Double.parseDouble(monthlyIncomeValue));
@@ -1176,7 +1182,7 @@ public class FhirMapper {
             householdDTO.setMonthlyIncomeRange(monthlyIncomeRangeValue);
         }
         householdDTO.setShasthyaShebikaId(parseLongIdentifier(group, FhirIdentifierConstants.SHASTHYA_SHEBIKA_ID_SYSTEM_URL));
-        householdDTO.setCreatedAt(parseLongIdentifier(group, FhirIdentifierConstants.CREATED_AT_SYSTEM_URL));
+        householdDTO.setCreatedAt(FhirAttributes.getLong(group, FhirAttribute.CREATED_AT));
         householdDTO.setUpdatedAt(FhirAttributes.getLong(group, FhirAttribute.UPDATED_AT));
         householdDTO.setBaseEntityId(getGroupIdentifierValue(group, FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL));
     }

@@ -14,8 +14,11 @@ public class FhirAttributesConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FhirAttributesConfig.class);
 
-    FhirAttributesConfig(@Value("${app.fhir-attributes.phase1-enabled:false}") boolean phase1Enabled) {
+    FhirAttributesConfig(@Value("${app.fhir-attributes.phase1-enabled:false}") boolean phase1Enabled,
+            @Value("${app.fhir-attributes.phase2-enabled:false}") boolean phase2Enabled) {
         FhirAttributes.setPhase1Enabled(phase1Enabled);
-        LOGGER.info("FHIR attributes: phase1 extension writes enabled = {}", phase1Enabled);
+        FhirAttributes.setPhase2Enabled(phase2Enabled);
+        LOGGER.info("FHIR attributes: extension writes enabled phase1 = {}, phase2 = {}", phase1Enabled,
+                phase2Enabled);
     }
 }

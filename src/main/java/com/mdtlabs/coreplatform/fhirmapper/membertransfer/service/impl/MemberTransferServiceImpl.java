@@ -203,7 +203,9 @@ public class MemberTransferServiceImpl implements MemberTransferService {
     }
 
     /**
-     * One batched query per {@value #HOUSEHOLD_ID_CHUNK_SIZE} households instead of one per member.
+     * One batched query per {@value #HOUSEHOLD_ID_CHUNK_SIZE} households instead of one per member. The head is
+     * picked here rather than in the query: the head flag is moving to an extension (UHIS-2964), which FHIR
+     * cannot search.
      */
     private Map<String, String> getHouseholdHeadNames(List<HouseholdMemberDTO> members, String districtCode) {
         List<String> householdIds = members.stream().map(HouseholdMemberDTO::getHouseholdId)
@@ -215,8 +217,7 @@ public class MemberTransferServiceImpl implements MemberTransferService {
             String householdIdentifiers = chunk.stream()
                     .map(id -> identifier(FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL, id))
                     .collect(Collectors.joining(Constants.COMMA));
-            String url = String.format(Constants.MEMBER_TRANSFER_HOUSEHOLD_HEAD_PARAMS, householdIdentifiers,
-                    identifier(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL, Constants.STRING_TRUE));
+            String url = String.format(Constants.MEMBER_TRANSFER_HOUSEHOLD_HEAD_PARAMS, householdIdentifiers);
             Bundle bundle = restApiUtil.getAllPages(url, districtCode);
             if (Objects.isNull(bundle)) {
                 continue;
@@ -224,7 +225,7 @@ public class MemberTransferServiceImpl implements MemberTransferService {
             for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
                 if (entry.getResource() instanceof RelatedPerson relatedPerson) {
                     HouseholdMemberDTO head = fhirMapper.toHouseholdMember(relatedPerson);
-                    if (StringUtils.isNotBlank(head.getHouseholdId())) {
+                    if (Boolean.TRUE.equals(head.getIsHouseholdHead()) && StringUtils.isNotBlank(head.getHouseholdId())) {
                         headNames.putIfAbsent(head.getHouseholdId(), head.getName());
                     }
                 }

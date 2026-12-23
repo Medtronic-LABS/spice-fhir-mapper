@@ -13,6 +13,7 @@ import org.hl7.fhir.r4.model.Coding;
 import org.hl7.fhir.r4.model.ContactPoint;
 import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Device;
+import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Dosage;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -663,6 +664,7 @@ class FhirMapperTest {
     @AfterEach
     void resetPhaseFlags() {
         FhirAttributes.setPhase1Enabled(false);
+        FhirAttributes.setPhase2Enabled(false);
     }
 
     private static boolean hasIdentifier(List<Identifier> identifiers, String system) {
@@ -765,5 +767,226 @@ class FhirMapperTest {
         underTest.mapHousehold(mapped, converted);
         Assertions.assertEquals(3, mapped.getDisabilityPersonsCount());
         Assertions.assertEquals(1745346600000L, mapped.getUpdatedAt());
+    }
+
+    // ---------------------------------------------------------------- UHIS-2964 phase 2
+
+    private static final FhirAttribute[] PHASE2_GROUP = {FhirAttribute.CREATED_AT, FhirAttribute.MODIFIED_TIME,
+            FhirAttribute.HOUSEHOLD_TYPE, FhirAttribute.MONTHLY_INCOME, FhirAttribute.HOUSEHOLD_HEAD_OCCUPATION};
+    private static final FhirAttribute[] PHASE2_MEMBER = {FhirAttribute.CREATED_AT, FhirAttribute.MODIFIED_TIME,
+            FhirAttribute.IS_HOUSEHOLD_HEAD, FhirAttribute.HOUSEHOLD_REFERENCE_ID};
+
+    private static HouseholdDTO phase2Household() {
+        HouseholdDTO household = TestDataProvider.getHouseholdData();
+        household.setHouseholdType("BRACVO");
+        household.setMonthlyIncome(8000.0);
+        household.setHouseholdHeadOccupation("Farmer");
+        household.setCreatedAt(1745346600000L);
+        return household;
+    }
+
+    private static HouseholdMemberDTO phase2Member() {
+        HouseholdMemberDTO member = phase1Member();
+        member.setCreatedAt(1745346600000L);
+        member.setIsHouseholdHead(Boolean.TRUE);
+        member.setHouseholdReferenceId("3");
+        return member;
+    }
+
+    private static void assertStoredAsIdentifiers(DomainResource resource, List<Identifier> identifiers,
+            FhirAttribute[] attributes) {
+        for (FhirAttribute attribute : attributes) {
+            Assertions.assertTrue(hasIdentifier(identifiers, attribute.getLegacySystem()), attribute.name());
+            Assertions.assertNull(resource.getExtensionByUrl(attribute.getExtensionUrl()), attribute.name());
+        }
+    }
+
+    private static void assertStoredAsExtensions(DomainResource resource, List<Identifier> identifiers,
+            FhirAttribute[] attributes) {
+        for (FhirAttribute attribute : attributes) {
+            Assertions.assertFalse(hasIdentifier(identifiers, attribute.getLegacySystem()), attribute.name());
+            Assertions.assertNotNull(resource.getExtensionByUrl(attribute.getExtensionUrl()), attribute.name());
+        }
+    }
+
+    private void assertHouseholdValues(Group group) {
+        HouseholdDTO mapped = new HouseholdDTO();
+        underTest.mapHousehold(mapped, group);
+        Assertions.assertEquals("BRACVO", mapped.getHouseholdType());
+        Assertions.assertEquals(8000.0, mapped.getMonthlyIncome());
+        Assertions.assertEquals("Farmer", mapped.getHouseholdHeadOccupation());
+        Assertions.assertEquals(1745346600000L, mapped.getCreatedAt());
+        HouseholdDTO other = underTest.toHousehold(group, new HouseholdDTO());
+        Assertions.assertEquals("Farmer", other.getHouseholdHeadOccupation());
+        Assertions.assertEquals(1745346600000L, other.getCreatedAt());
+    }
+
+    private void assertMemberValues(RelatedPerson relatedPerson) {
+        HouseholdMemberDTO mapped = underTest.toHouseholdMember(relatedPerson);
+        Assertions.assertEquals(1745346600000L, mapped.getCreatedAt());
+        Assertions.assertEquals(Boolean.TRUE, mapped.getIsHouseholdHead());
+        Assertions.assertEquals("3", mapped.getHouseholdReferenceId());
+    }
+
+    @Test
+    void setGroup_phase2Off_keepsLegacyIdentifiers() {
+        Group group = underTest.setGroup(phase2Household(), new Group());
+        underTest.setGroup(phase2Household(), group);
+
+        assertStoredAsIdentifiers(group, group.getIdentifier(), PHASE2_GROUP);
+        assertHouseholdValues(group);
+    }
+
+    @Test
+    void setGroup_phase2On_writesExtensions_andRoundTrips() {
+        FhirAttributes.setPhase2Enabled(true);
+        Group group = underTest.setGroup(phase2Household(), new Group());
+
+        assertStoredAsExtensions(group, group.getIdentifier(), PHASE2_GROUP);
+        assertHouseholdValues(group);
+    }
+
+    @Test
+    void setGroup_phase2On_convertsExistingLegacyGroup() {
+        Group legacy = underTest.setGroup(phase2Household(), new Group());
+        FhirAttributes.setPhase2Enabled(true);
+
+        Group converted = underTest.setGroup(phase2Household(), legacy);
+
+        assertStoredAsExtensions(converted, converted.getIdentifier(), PHASE2_GROUP);
+        assertHouseholdValues(converted);
+    }
+
+    @Test
+    void setGroup_flagTurnedOffAgain_keepsWritingTheExtensions() {
+        FhirAttributes.setPhase2Enabled(true);
+        Group group = underTest.setGroup(phase2Household(), new Group());
+        FhirAttributes.setPhase2Enabled(false);
+
+        underTest.setGroup(phase2Household(), group);
+
+        assertStoredAsExtensions(group, group.getIdentifier(), PHASE2_GROUP);
+        assertHouseholdValues(group);
+    }
+
+    @Test
+    void setRelatedPerson_phase2Off_keepsLegacyIdentifiers() {
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(phase2Member(), new RelatedPerson());
+
+        assertStoredAsIdentifiers(relatedPerson, relatedPerson.getIdentifier(), PHASE2_MEMBER);
+        assertMemberValues(relatedPerson);
+    }
+
+    @Test
+    void setRelatedPerson_phase2On_writesExtensions_andRoundTrips() {
+        FhirAttributes.setPhase2Enabled(true);
+        RelatedPerson relatedPerson = underTest.setRelatedPerson(phase2Member(), new RelatedPerson());
+
+        assertStoredAsExtensions(relatedPerson, relatedPerson.getIdentifier(), PHASE2_MEMBER);
+        assertMemberValues(relatedPerson);
+    }
+
+    @Test
+    void setRelatedPerson_phase2On_convertsLegacyMember_evenWhenUpdateOmitsValues() {
+        RelatedPerson legacy = underTest.setRelatedPerson(phase2Member(), new RelatedPerson());
+        FhirAttributes.setPhase2Enabled(true);
+        HouseholdMemberDTO update = phase2Member();
+        update.setCreatedAt(null);
+        update.setIsHouseholdHead(null);
+        update.setHouseholdReferenceId(null);
+
+        RelatedPerson converted = underTest.setRelatedPerson(update, legacy);
+
+        assertStoredAsExtensions(converted, converted.getIdentifier(), PHASE2_MEMBER);
+        assertMemberValues(converted);
+    }
+
+    @Test
+    void toHouseholdMember_duplicateLegacyIdentifiers_lastOneStillWins() {
+        RelatedPerson legacy = underTest.setRelatedPerson(phase2Member(), new RelatedPerson());
+        legacy.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL).setValue("208");
+
+        Assertions.assertEquals("208", underTest.toHouseholdMember(legacy).getHouseholdReferenceId());
+    }
+
+    /** A legacy member carrying the household reference id as "3", "208" and then a blank. */
+    private RelatedPerson memberWithRepeatedReferenceId() {
+        RelatedPerson legacy = underTest.setRelatedPerson(phase2Member(), new RelatedPerson());
+        String system = FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL;
+        legacy.getIdentifier().removeIf(identifier -> system.equals(identifier.getSystem()));
+        legacy.addIdentifier().setSystem(system).setValue("3");
+        legacy.addIdentifier().setSystem(system).setValue("208");
+        legacy.addIdentifier().setSystem(system).setValue(" ");
+        return legacy;
+    }
+
+    @Test
+    void toHouseholdMember_duplicateLegacyIdentifiers_blankCopyIsIgnored() {
+        Assertions.assertEquals("208",
+                underTest.toHouseholdMember(memberWithRepeatedReferenceId()).getHouseholdReferenceId());
+    }
+
+    @Test
+    void setRelatedPerson_phase2On_duplicateLegacyIdentifiers_keepTheValueShownBeforeConversion() {
+        RelatedPerson legacy = memberWithRepeatedReferenceId();
+        FhirAttributes.setPhase2Enabled(true);
+        HouseholdMemberDTO update = phase2Member();
+        update.setHouseholdReferenceId(null);
+
+        RelatedPerson converted = underTest.setRelatedPerson(update, legacy);
+
+        Assertions.assertFalse(hasIdentifier(converted.getIdentifier(),
+                FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL));
+        Assertions.assertEquals("208", underTest.toHouseholdMember(converted).getHouseholdReferenceId());
+    }
+
+    /** A legacy household whose type occurs twice: the value the app wrote, then "OLD". */
+    private Group groupWithRepeatedType() {
+        Group group = underTest.setGroup(phase2Household(), new Group());
+        group.addIdentifier().setSystem(FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL).setValue("OLD");
+        return group;
+    }
+
+    private String mappedHouseholdType(Group group) {
+        HouseholdDTO mapped = new HouseholdDTO();
+        underTest.mapHousehold(mapped, group);
+        return mapped.getHouseholdType();
+    }
+
+    @Test
+    void setGroup_phase2Off_duplicateLegacyIdentifiers_updateReachesEveryCopy() {
+        Group group = groupWithRepeatedType();
+        HouseholdDTO update = phase2Household();
+        update.setHouseholdType("NEW");
+
+        underTest.setGroup(update, group);
+
+        Assertions.assertEquals("NEW", mappedHouseholdType(group));
+        Assertions.assertEquals(List.of("NEW", "NEW"), group.getIdentifier().stream()
+                .filter(id -> FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL.equals(id.getSystem()))
+                .map(Identifier::getValue)
+                .toList());
+    }
+
+    @Test
+    void mapHousehold_duplicateLegacyIdentifiers_firstOneWins_beforeAndAfterConversion() {
+        Group group = groupWithRepeatedType();
+        Assertions.assertEquals("BRACVO", mappedHouseholdType(group));
+
+        FhirAttributes.setPhase2Enabled(true);
+        FhirAttributes.migrate(group, FhirAttribute.HOUSEHOLD_TYPE);
+
+        Assertions.assertEquals("BRACVO", mappedHouseholdType(group));
+    }
+
+    @Test
+    void setRelatedPerson_phase2Off_duplicateLegacyIdentifiers_updateIsVisible() {
+        RelatedPerson legacy = memberWithRepeatedReferenceId();
+        HouseholdMemberDTO update = phase2Member();
+        update.setHouseholdReferenceId("999");
+
+        RelatedPerson updated = underTest.setRelatedPerson(update, legacy);
+
+        Assertions.assertEquals("999", underTest.toHouseholdMember(updated).getHouseholdReferenceId());
     }
 }

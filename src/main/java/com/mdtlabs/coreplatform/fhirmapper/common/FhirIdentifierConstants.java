@@ -27,6 +27,8 @@ public class FhirIdentifierConstants {
     public static final String OBSERVATION_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "observation-type");
     public static final String VISIT_NUMBER_SYSTEM_URL = StringUtil.concatString(BASE_URL, "visit-count");
     public static final String ENCOUNTER_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "encounter-type");
+    /** UHIS-3826 (WB1-B8): Encounter meta tag naming a form (code) and the version (version) a record was captured on. */
+    public static final String FORM_VERSION_SYSTEM_URL = StringUtil.concatString(BASE_URL, "form-version");
     public static final String VITALS_TYPE_SYSTEM_URL = StringUtil.concatString(BASE_URL, "vitals-type");
     public static final String TYPE_SYSTEM_URL =  StringUtil.concatString(BASE_URL, "type");
     public static final String PRESCRIPTION_STATUS_SYSTEM_URL = StringUtil.concatString(BASE_URL, "prescription-status");

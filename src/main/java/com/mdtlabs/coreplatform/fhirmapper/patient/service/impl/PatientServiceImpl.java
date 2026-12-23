@@ -45,8 +45,8 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.ResponseListDTO;
@@ -55,6 +55,7 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.VillageDTO;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.AdminServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.hl7.fhir.r4.model.Annotation;
 import org.hl7.fhir.r4.model.Appointment;
 import org.hl7.fhir.r4.model.BooleanType;
@@ -1423,7 +1424,7 @@ public class PatientServiceImpl implements PatientService {
                         CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody();
                 pregnancyDetailsDTO.setSmartAncContactDetails(Objects.isNull(results) || results.isEmpty()
                         ? null : new ObjectMapper().writeValueAsString(results));
-            } catch (JsonProcessingException _) {
+            } catch (JacksonException _) {
                 throw new ServicesException(1005);
             }
         }
@@ -1526,13 +1527,13 @@ public class PatientServiceImpl implements PatientService {
             return false;
         }
         if (StringUtils.isNotBlank(currentMemberId)
-                && StringUtils.equals(relatedPerson.getIdElement().getIdPart(), currentMemberId)) {
+                && Objects.equals(relatedPerson.getIdElement().getIdPart(), currentMemberId)) {
             return false;
         }
         return relatedPerson.getIdentifier().stream()
                 .filter(identifier -> Objects.nonNull(identifier.getSystem()) && Objects.nonNull(identifier.getValue()))
                 .anyMatch(identifier -> isNationalIdSystem(identifier.getSystem())
-                        && StringUtils.equals(StringUtils.trim(identifier.getValue()), nationalId));
+                        && Objects.equals(StringUtils.trim(identifier.getValue()), nationalId));
     }
 
     /**
@@ -1542,7 +1543,7 @@ public class PatientServiceImpl implements PatientService {
      * @return true if the system is a national id system, otherwise false
      */
     private boolean isNationalIdSystem(String system) {
-        return StringUtils.equals(system, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID);
+        return Objects.equals(system, FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID);
     }
 
     /**
@@ -1559,7 +1560,7 @@ public class PatientServiceImpl implements PatientService {
         if (registeredValue.isEmpty()) {
             return true;
         }
-        return !StringUtils.equalsIgnoreCase(StringUtils.trimToEmpty(registeredValue.get()), Constants.STRING_TRUE);
+        return !Strings.CI.equals(StringUtils.trimToEmpty(registeredValue.get()), Constants.STRING_TRUE);
     }
 
     /**
@@ -1569,9 +1570,9 @@ public class PatientServiceImpl implements PatientService {
      * @return true if the system is a patient registered system, otherwise false
      */
     private boolean isPatientRegisteredSystem(String system) {
-        return StringUtils.equals(system, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
-                || StringUtils.equals(system, Constants.SP_PATIENT_REGISTERED)
-                || StringUtils.endsWith(system, StringUtil.concatString(Constants.FORWARD_SLASH, Constants.SP_PATIENT_REGISTERED));
+        return Objects.equals(system, FhirIdentifierConstants.PATIENT_REGISTERED_SYSTEM_URL)
+                || Objects.equals(system, Constants.SP_PATIENT_REGISTERED)
+                || Strings.CS.endsWith(system, StringUtil.concatString(Constants.FORWARD_SLASH, Constants.SP_PATIENT_REGISTERED));
     }
 
     /**
@@ -3890,7 +3891,7 @@ public class PatientServiceImpl implements PatientService {
     private String codingsToJson(List<Coding> codings) {
         try {
             return new ObjectMapper().writeValueAsString(codingsToDisplayOrCode(codings));
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             throw new ServicesException(1005);
         }
     }

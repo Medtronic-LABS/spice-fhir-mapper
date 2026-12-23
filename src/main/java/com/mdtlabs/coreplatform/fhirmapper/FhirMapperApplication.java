@@ -3,7 +3,6 @@ package com.mdtlabs.coreplatform.fhirmapper;
 import com.mdtlabs.coreplatform.commonservice.common.Constants;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.ComponentScan;
 

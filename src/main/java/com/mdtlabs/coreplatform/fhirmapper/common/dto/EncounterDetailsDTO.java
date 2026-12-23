@@ -73,4 +73,9 @@ public class EncounterDetailsDTO {
     private List<String> customStatus;
 
     private Boolean isPatientCreationNeeded = true;
+
+    /**
+     * UHIS-3826 (WB1-B8): the forms and versions this record was captured on; optional (null from older apps).
+     */
+    private List<FormVersionRefDTO> formVersions;
 }

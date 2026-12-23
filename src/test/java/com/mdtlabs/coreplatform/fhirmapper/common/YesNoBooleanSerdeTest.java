@@ -1,12 +1,9 @@
 package com.mdtlabs.coreplatform.fhirmapper.common;
 
-import java.io.StringWriter;
 import java.util.stream.Stream;
 
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.module.SimpleModule;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,8 +26,11 @@ import com.mdtlabs.coreplatform.fhirmapper.common.dto.PncChildDTO;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class YesNoBooleanSerdeTest {
 
-    private final JsonFactory jsonFactory = new JsonFactory();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final JsonMapper objectMapper = JsonMapper.builder().build();
+    // Boolean-wide mapper, so the (de)serializers can be exercised directly
+    private final JsonMapper boolMapper = JsonMapper.builder().addModule(new SimpleModule()
+            .addSerializer(Boolean.class, new YesNoBooleanSerializer())
+            .addDeserializer(Boolean.class, new YesNoBooleanDeserializer())).build();
 
     // ─── Deserializer – parameterized ────────────────────────────────────────────
 
@@ -48,11 +48,7 @@ class YesNoBooleanSerdeTest {
     @ParameterizedTest(name = "deserialize \"{0}\" → {1}")
     @MethodSource("deserializeInputs")
     void deserialize_variousInputs_returnsExpected(String input, Boolean expected) throws Exception {
-        YesNoBooleanDeserializer deserializer = new YesNoBooleanDeserializer();
-        try (JsonParser parser = jsonFactory.createParser("\"" + input + "\"")) {
-            parser.nextToken();
-            Assertions.assertEquals(expected, deserializer.deserialize(parser, null));
-        }
+        Assertions.assertEquals(expected, boolMapper.readValue("\"" + input + "\"", Boolean.class));
     }
 
     // ─── Serializer – parameterized ──────────────────────────────────────────────
@@ -68,12 +64,7 @@ class YesNoBooleanSerdeTest {
     @ParameterizedTest(name = "serialize {0} → {1}")
     @MethodSource("serializeInputs")
     void serialize_variousValues_writesExpected(Boolean input, String expected) throws Exception {
-        YesNoBooleanSerializer serializer = new YesNoBooleanSerializer();
-        StringWriter writer = new StringWriter();
-        try (JsonGenerator gen = jsonFactory.createGenerator(writer)) {
-            serializer.serialize(input, gen, null);
-        }
-        Assertions.assertEquals(expected, writer.toString());
+        Assertions.assertEquals(expected, boolMapper.writeValueAsString(input));
     }
 
     // ─── Integration tests via PncChildDTO + ObjectMapper ───────────────────────

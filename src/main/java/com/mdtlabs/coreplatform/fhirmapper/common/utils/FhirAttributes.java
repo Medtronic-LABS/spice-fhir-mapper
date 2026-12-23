@@ -1,10 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
+import org.hl7.fhir.r4.model.BooleanType;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.DomainResource;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -22,7 +25,9 @@ import org.hl7.fhir.r4.model.Type;
  * (UHIS-2960).
  *
  * <ul>
- *   <li><b>Reads</b> always handle both shapes: extension first, legacy identifier as fallback.</li>
+ *   <li><b>Reads</b> always handle both shapes: extension first, legacy identifier as fallback. When a
+ *       phase 2 system occurs more than once, a Group takes the first non-blank value and any other
+ *       resource the last one.</li>
  *   <li><b>Writes</b> go to the extension (and drop the legacy identifier) when the attribute's phase
  *       is enabled. When it is disabled, a value already living in an extension is kept there
  *       (safe rollback); otherwise the legacy identifier behaviour is reproduced exactly.</li>
@@ -32,6 +37,7 @@ import org.hl7.fhir.r4.model.Type;
 public final class FhirAttributes {
 
     private static volatile boolean phase1Enabled;
+    private static volatile boolean phase2Enabled;
 
     private FhirAttributes() {
     }
@@ -40,9 +46,17 @@ public final class FhirAttributes {
         phase1Enabled = enabled;
     }
 
+    public static void setPhase2Enabled(boolean enabled) {
+        phase2Enabled = enabled;
+    }
+
     /** @return true when writes for this attribute go to the extension. */
     public static boolean isWriteEnabled(FhirAttribute attribute) {
-        return attribute.getPhase() == 1 && phase1Enabled;
+        return switch (attribute.getPhase()) {
+            case 1 -> phase1Enabled;
+            case 2 -> phase2Enabled;
+            default -> false;
+        };
     }
 
     // ---------------------------------------------------------------- reads
@@ -56,7 +70,18 @@ public final class FhirAttributes {
         if (extension != null && extension.getValue() != null) {
             return extension.getValue().primitiveValue();
         }
-        return findIdentifier(resource, attribute).map(Identifier::getValue).orElse(null);
+        return legacyValue(resource, attribute);
+    }
+
+    /** @return true when the attribute is stored in either shape, even without a value. */
+    public static boolean isPresent(DomainResource resource, FhirAttribute attribute) {
+        return resource != null
+                && (hasExtension(resource, attribute) || findIdentifier(resource, attribute).isPresent());
+    }
+
+    /** @return true when the value already lives in the extension. */
+    public static boolean hasExtension(DomainResource resource, FhirAttribute attribute) {
+        return resource != null && findExtension(resource, attribute) != null;
     }
 
     /** Integer value, or null when absent or not a valid integer. */
@@ -135,7 +160,7 @@ public final class FhirAttributes {
         }
         for (FhirAttribute attribute : attributes) {
             if (isWriteEnabled(attribute)) {
-                String legacyValue = findIdentifier(resource, attribute).map(Identifier::getValue).orElse(null);
+                String legacyValue = legacyValue(resource, attribute);
                 if (findExtension(resource, attribute) == null && StringUtils.isNotBlank(legacyValue)) {
                     resource.addExtension(new Extension(attribute.getExtensionUrl(), toType(attribute, legacyValue)));
                 }
@@ -151,11 +176,17 @@ public final class FhirAttributes {
             writeExtension(resource, attribute, value);
             return;
         }
-        Optional<Identifier> existing = findIdentifier(resource, attribute);
-        if (existing.isPresent()) {
-            existing.get().setValue(keepOnBlank ? value : Objects.toString(value, ""));
-        } else if (StringUtils.isNotBlank(value)) {
-            addLegacyIdentifier(resource, attribute, value);
+        String valueToSet = keepOnBlank ? value : Objects.toString(value, "");
+        List<Identifier> existing = findIdentifiers(resource, attribute);
+        if (existing.isEmpty()) {
+            if (StringUtils.isNotBlank(value)) {
+                addLegacyIdentifier(resource, attribute, value);
+            }
+        } else if (attribute.getPhase() == 2) {
+            // Every copy gets the new value, so it is read back whichever copy legacyValue picks.
+            existing.forEach(identifier -> identifier.setValue(valueToSet));
+        } else {
+            existing.getFirst().setValue(valueToSet);
         }
     }
 
@@ -170,13 +201,36 @@ public final class FhirAttributes {
         }
     }
 
+    /** Typed value of the extension; a value that does not parse for its type is kept as a string. */
     private static Type toType(FhirAttribute attribute, String value) {
-        if (attribute.getKind() == FhirAttribute.ValueKind.INTEGER) {
-            try {
-                return new IntegerType(Integer.parseInt(value.trim()));
-            } catch (NumberFormatException _) {
-                return new StringType(value);
-            }
+        return switch (attribute.getKind()) {
+            case INTEGER -> toIntegerType(value);
+            case DECIMAL -> toDecimalType(value);
+            case BOOLEAN -> toBooleanType(value);
+            case STRING -> new StringType(value);
+        };
+    }
+
+    private static Type toIntegerType(String value) {
+        try {
+            return new IntegerType(Integer.parseInt(value.trim()));
+        } catch (NumberFormatException _) {
+            return new StringType(value);
+        }
+    }
+
+    private static Type toDecimalType(String value) {
+        try {
+            return new DecimalType(new BigDecimal(value.trim()));
+        } catch (NumberFormatException _) {
+            return new StringType(value);
+        }
+    }
+
+    private static Type toBooleanType(String value) {
+        String trimmed = value.trim();
+        if ("true".equalsIgnoreCase(trimmed) || "false".equalsIgnoreCase(trimmed)) {
+            return new BooleanType(Boolean.parseBoolean(trimmed));
         }
         return new StringType(value);
     }
@@ -192,6 +246,32 @@ public final class FhirAttributes {
         return identifiers(resource).stream()
                 .filter(identifier -> attribute.getLegacySystem().equals(identifier.getSystem()))
                 .findFirst();
+    }
+
+    /**
+     * Value held by the legacy identifier. For a phase 2 system that occurs more than once, this keeps what the
+     * app has been showing: the first non-blank value on a Group, the last one on a household member
+     * (UHIS-2964). The report ETL and the backfill script apply the same rule. Phase 1 takes the first value.
+     */
+    private static String legacyValue(DomainResource resource, FhirAttribute attribute) {
+        List<Identifier> matches = findIdentifiers(resource, attribute);
+        if (matches.isEmpty()) {
+            return null;
+        }
+        if (attribute.getPhase() != 2) {
+            return matches.getFirst().getValue();
+        }
+        return (resource instanceof Group ? matches : matches.reversed()).stream()
+                .map(Identifier::getValue)
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .orElseGet(() -> matches.getFirst().getValue());
+    }
+
+    private static List<Identifier> findIdentifiers(DomainResource resource, FhirAttribute attribute) {
+        return identifiers(resource).stream()
+                .filter(identifier -> attribute.getLegacySystem().equals(identifier.getSystem()))
+                .toList();
     }
 
     private static void addLegacyIdentifier(DomainResource resource, FhirAttribute attribute, String value) {

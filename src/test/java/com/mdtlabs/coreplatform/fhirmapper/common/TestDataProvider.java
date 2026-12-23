@@ -10,9 +10,9 @@ import java.util.Map;
 import java.util.Set;
 
 import ca.uhn.fhir.context.FhirContext;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import com.mdtlabs.coreplatform.commonservice.common.contexts.SelectedAppTypeContextHolder;
 import com.mdtlabs.coreplatform.commonservice.common.model.dto.*;
@@ -46,7 +46,6 @@ import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.Timing;
-import org.jetbrains.annotations.NotNull;
 import org.mockito.MockedStatic;
 import org.modelmapper.ModelMapper;
 
@@ -1394,16 +1393,16 @@ public class TestDataProvider {
 
     public static GlucoseLogDTO getGlucoseLogRequest() {
         try {
-            return new ObjectMapper().readValue(getGlucoseLogJsonString(), GlucoseLogDTO.class);
-        } catch (JsonProcessingException _) {
+            return JsonMapper.builder().build().readValue(getGlucoseLogJsonString(), GlucoseLogDTO.class);
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static BpLogDTO getBpLogRequest() {
         try {
-            return new ObjectMapper().readValue(getBpLogJsonString(), BpLogDTO.class);
-        } catch (JsonProcessingException _) {
+            return JsonMapper.builder().build().readValue(getBpLogJsonString(), BpLogDTO.class);
+        } catch (JacksonException _) {
             return null;
         }
     }
@@ -1421,54 +1420,54 @@ public class TestDataProvider {
 
     public static List<ComplianceDTO> getComplianceList() {
         try {
-            return new ObjectMapper().readValue(getComplianceListJsonString(),
+            return JsonMapper.builder().build().readValue(getComplianceListJsonString(),
                     new TypeReference<List<ComplianceDTO>>() {});
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static List<SymptomDTO> getSymptomList() {
         try {
-            return new ObjectMapper().readValue(getSymptomsJsonString(),
+            return JsonMapper.builder().build().readValue(getSymptomsJsonString(),
                     new TypeReference<List<SymptomDTO>>() {});
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static PregnancyDetailsDTO getPregnancyAncRequest() {
         try {
-            return new ObjectMapper().readValue(getPregnancyAncJsonString(),
+            return JsonMapper.builder().build().readValue(getPregnancyAncJsonString(),
                     PregnancyDetailsDTO.class);
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static MentalHealthDTO getPhq4Request() {
         try {
-            return new ObjectMapper().readValue(getPhq4JsonString(),
+            return JsonMapper.builder().build().readValue(getPhq4JsonString(),
                     MentalHealthDTO.class);
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static Map<String, String> getSuicideScreenerDetails() {
         try {
-            return new ObjectMapper().readValue(getSuicideScreenerJsonString(),
+            return JsonMapper.builder().build().readValue(getSuicideScreenerJsonString(),
                     new TypeReference<Map<String, String>>() {});
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
 
     public static Map<String, String> getSubstanceAbuseDetails() {
         try {
-            return new ObjectMapper().readValue(getSusbtanceAbuseJsonString(),
+            return JsonMapper.builder().build().readValue(getSusbtanceAbuseJsonString(),
                     new TypeReference<Map<String, String>>() {});
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
@@ -1481,9 +1480,9 @@ public class TestDataProvider {
 
     public static MetaCodeDetails getMetaCodeDetails() {
         try {
-            return new ObjectMapper().readValue(getMetaCodeJsonString(),
+            return JsonMapper.builder().build().readValue(getMetaCodeJsonString(),
                     MetaCodeDetails.class);
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
@@ -1503,9 +1502,9 @@ public class TestDataProvider {
 
     public static PregnancyDetailsDTO getPregnancyDetailsDTO() {
         try {
-            return new ObjectMapper().readValue(getPregnancyDetailsJsonString(),
+            return JsonMapper.builder().build().readValue(getPregnancyDetailsJsonString(),
                     PregnancyDetailsDTO.class);
-        } catch (JsonProcessingException _) {
+        } catch (JacksonException _) {
             return null;
         }
     }
@@ -1791,7 +1790,6 @@ public class TestDataProvider {
         return bundle;
     }
 
-    @NotNull
     private static Timing getTiming() {
         Timing timing = new Timing();
         Timing.TimingRepeatComponent repeatComponent = new Timing.TimingRepeatComponent();
@@ -2539,8 +2537,8 @@ public class TestDataProvider {
 
     public static NCDMedicalReviewDTO getNCDMedicalReviewDTO() {
         try {
-            return new ObjectMapper().readValue(getNCDMedicalReviewDTOjsonString(), NCDMedicalReviewDTO.class);
-        } catch (JsonProcessingException _) {
+            return JsonMapper.builder().build().readValue(getNCDMedicalReviewDTOjsonString(), NCDMedicalReviewDTO.class);
+        } catch (JacksonException _) {
             return null;
         }
     }

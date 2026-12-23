@@ -163,6 +163,26 @@ class MemberTransferServiceImplTest {
     }
 
     @Test
+    void picksTheHeadFromAllHouseholdMembersWithoutSearchingByTheHeadFlag() {
+        RelatedPerson memberRp = new RelatedPerson();
+        RelatedPerson siblingRp = new RelatedPerson();
+        RelatedPerson headRp = new RelatedPerson();
+        when(fhirMapper.toHouseholdMember(memberRp)).thenReturn(member("Amina", "H1", false));
+        when(fhirMapper.toHouseholdMember(siblingRp)).thenReturn(member("Sumi", "H1", null));
+        when(fhirMapper.toHouseholdMember(headRp)).thenReturn(member("Rahim", "H1", true));
+        when(restApiUtil.getBatchRequest(anyString(), eq("D1"))).thenReturn(bundleOf(memberRp));
+        when(restApiUtil.getAllPages(anyString(), eq("D1"))).thenReturn(bundleOf(siblingRp, memberRp, headRp));
+
+        MemberTransferPageDTO result = search(30L, 40L, 0, 20, null);
+
+        assertEquals("Rahim", members(result).get(0).getHouseholdHeadName());
+        ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
+        verify(restApiUtil).getAllPages(url.capture(), eq("D1"));
+        assertTrue(url.getValue().contains("identifier=" + FhirIdentifierConstants.HOUSEHOLD_ID_SYSTEM_URL + "|H1"));
+        assertFalse(url.getValue().contains("is-household-head"));
+    }
+
+    @Test
     void onlyExternalMembersDoesNotQueryHouseholdHeads() {
         RelatedPerson externalRp = new RelatedPerson();
         when(fhirMapper.toHouseholdMember(externalRp)).thenReturn(member("Karim", null, null));

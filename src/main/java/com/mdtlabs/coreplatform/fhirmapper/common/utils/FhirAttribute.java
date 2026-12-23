@@ -23,10 +23,24 @@ public enum FhirAttribute {
     CLOSED_REASON(FhirIdentifierConstants.PATIENT_CURRENT_STATUS_CLOSED_REASON,
             FhirExtensionConstants.CLOSED_REASON_EXTENSION_URL, ValueKind.STRING, 1),
     DISABILITY_PERSONS_COUNT(FhirIdentifierConstants.DISABILITY_PERSONS_COUNT_SYSTEM_URL,
-            FhirExtensionConstants.DISABILITY_PERSONS_COUNT_EXTENSION_URL, ValueKind.INTEGER, 1);
+            FhirExtensionConstants.DISABILITY_PERSONS_COUNT_EXTENSION_URL, ValueKind.INTEGER, 1),
+    CREATED_AT(FhirIdentifierConstants.CREATED_AT_SYSTEM_URL,
+            FhirExtensionConstants.CREATED_AT_EXTENSION_URL, ValueKind.STRING, 2),
+    MODIFIED_TIME(FhirIdentifierConstants.MODIFIED_DATE_SYSTEM_URL,
+            FhirExtensionConstants.MODIFIED_TIME_EXTENSION_URL, ValueKind.STRING, 2),
+    IS_HOUSEHOLD_HEAD(FhirIdentifierConstants.IS_HOUSEHOLD_HEAD_SYSTEM_URL,
+            FhirExtensionConstants.IS_HOUSEHOLD_HEAD_EXTENSION_URL, ValueKind.BOOLEAN, 2),
+    HOUSEHOLD_REFERENCE_ID(FhirIdentifierConstants.HOUSEHOLD_REFERENCE_ID_SYSTEM_URL,
+            FhirExtensionConstants.HOUSEHOLD_REFERENCE_ID_EXTENSION_URL, ValueKind.STRING, 2),
+    HOUSEHOLD_TYPE(FhirIdentifierConstants.HOUSEHOLD_TYPE_SYSTEM_URL,
+            FhirExtensionConstants.HOUSEHOLD_TYPE_EXTENSION_URL, ValueKind.STRING, 2),
+    MONTHLY_INCOME(FhirIdentifierConstants.MONTHLY_INCOME_SYSTEM_URL,
+            FhirExtensionConstants.MONTHLY_INCOME_EXTENSION_URL, ValueKind.DECIMAL, 2),
+    HOUSEHOLD_HEAD_OCCUPATION(FhirIdentifierConstants.HOUSEHOLD_HEAD_OCCUPATION_SYSTEM_URL,
+            FhirExtensionConstants.HOUSEHOLD_HEAD_OCCUPATION_EXTENSION_URL, ValueKind.STRING, 2);
 
     /** FHIR value[x] type used for the extension. */
-    public enum ValueKind { STRING, INTEGER }
+    public enum ValueKind { STRING, INTEGER, DECIMAL, BOOLEAN }
 
     private final String legacySystem;
     private final String extensionUrl;

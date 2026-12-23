@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -76,7 +77,7 @@ public class SimpleAppSyncPolicy {
         if (hookBaseUrl.isEmpty()) {
             throw refused("no hook URL is configured for fhir-mapper (SIMPLEAPP_HOOK_BASE_URL)");
         }
-        String type = StringUtils.removeEnd(criteria, Constants.SIMPLEAPP_SYNC_SUBSCRIPTION_CRITERIA_SUFFIX);
+        String type = Strings.CS.removeEnd(criteria, Constants.SIMPLEAPP_SYNC_SUBSCRIPTION_CRITERIA_SUFFIX);
         if (Objects.isNull(criteria) || !criteria.endsWith(Constants.SIMPLEAPP_SYNC_SUBSCRIPTION_CRITERIA_SUFFIX)
                 || Objects.isNull(type) || !subscriptionTypes.contains(type)) {
             throw refused("the criteria must be <Type>? for one of " + subscriptionTypes);

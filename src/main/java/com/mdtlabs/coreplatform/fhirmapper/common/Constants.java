@@ -1032,7 +1032,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String MEMBER_TRANSFER_BIRTHDATE_PARAM = "&birthdate=%s%s";
     /** Household heads for a set of household ids ({@code %s} = comma separated {@code household-id|X}). */
     public static final String MEMBER_TRANSFER_HOUSEHOLD_HEAD_PARAMS =
-            "RelatedPerson?active=true&identifier=%s&identifier=%s&_count=200";
+            "RelatedPerson?active=true&identifier=%s&_count=200";
     public static final String HOUSEHOLD_MEMBER_LIST_PARAMS = "RelatedPerson?identifier=%s&_getpagesoffset=%s&_count=%s&_sort=-_lastUpdated";
     /**
      * V2 variant of {@link #HOUSEHOLD_MEMBER_LIST_PARAMS}, same reasoning as

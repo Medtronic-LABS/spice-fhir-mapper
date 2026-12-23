@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.utils;
 
+import org.hl7.fhir.r4.model.BooleanType;
+import org.hl7.fhir.r4.model.DecimalType;
 import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Extension;
 import org.hl7.fhir.r4.model.Group;
@@ -8,6 +10,7 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ServiceRequest;
 import org.hl7.fhir.r4.model.StringType;
+import org.hl7.fhir.r4.model.Type;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Nested;
@@ -23,6 +26,7 @@ class FhirAttributesTest {
     @AfterEach
     void resetFlag() {
         FhirAttributes.setPhase1Enabled(false);
+        FhirAttributes.setPhase2Enabled(false);
     }
 
     private static RelatedPerson memberWithIdentifier(FhirAttribute attribute, String value) {
@@ -239,6 +243,75 @@ class FhirAttributesTest {
             Assertions.assertFalse(FhirAttributes.isWriteEnabled(VILLAGE));
             FhirAttributes.setPhase1Enabled(true);
             Assertions.assertTrue(FhirAttributes.isWriteEnabled(VILLAGE));
+        }
+    }
+
+    @Nested
+    class Phase2 {
+
+        private Group legacyGroup(FhirAttribute attribute, String value) {
+            Group group = new Group();
+            group.addIdentifier().setSystem(attribute.getLegacySystem()).setValue(value);
+            return group;
+        }
+
+        private Type convert(FhirAttribute attribute, String value) {
+            Group group = legacyGroup(attribute, value);
+            FhirAttributes.setPhase2Enabled(true);
+            FhirAttributes.migrate(group, attribute);
+            Assertions.assertTrue(group.getIdentifier().isEmpty());
+            Assertions.assertEquals(attribute.getExtensionUrl(), group.getExtension().getFirst().getUrl());
+            return group.getExtension().getFirst().getValue();
+        }
+
+        @Test
+        void phaseFlagsAreIndependent() {
+            FhirAttributes.setPhase1Enabled(true);
+            Assertions.assertFalse(FhirAttributes.isWriteEnabled(FhirAttribute.MONTHLY_INCOME));
+            FhirAttributes.setPhase1Enabled(false);
+            FhirAttributes.setPhase2Enabled(true);
+            Assertions.assertTrue(FhirAttributes.isWriteEnabled(FhirAttribute.MONTHLY_INCOME));
+            Assertions.assertFalse(FhirAttributes.isWriteEnabled(VILLAGE));
+        }
+
+        @Test
+        void timestampsStayStrings() {
+            Assertions.assertEquals("1796888898016",
+                    Assertions.assertInstanceOf(StringType.class,
+                            convert(FhirAttribute.CREATED_AT, "1796888898016")).getValue());
+            Assertions.assertInstanceOf(StringType.class, convert(FhirAttribute.MODIFIED_TIME, "1796888898016"));
+        }
+
+        @Test
+        void decimalKeepsItsScale() {
+            DecimalType income = Assertions.assertInstanceOf(DecimalType.class,
+                    convert(FhirAttribute.MONTHLY_INCOME, "8000.0"));
+            Assertions.assertEquals("8000.0", income.getValueAsString());
+        }
+
+        @Test
+        void booleanBecomesValueBoolean() {
+            Assertions.assertTrue(Assertions.assertInstanceOf(BooleanType.class,
+                    convert(FhirAttribute.IS_HOUSEHOLD_HEAD, "true")).booleanValue());
+            Assertions.assertFalse(Assertions.assertInstanceOf(BooleanType.class,
+                    convert(FhirAttribute.IS_HOUSEHOLD_HEAD, "FALSE")).booleanValue());
+        }
+
+        @Test
+        void unparsableValuesAreKeptAsStrings() {
+            Assertions.assertInstanceOf(StringType.class, convert(FhirAttribute.MONTHLY_INCOME, "about 5000"));
+            Assertions.assertInstanceOf(StringType.class, convert(FhirAttribute.IS_HOUSEHOLD_HEAD, "yes"));
+        }
+
+        @Test
+        void isPresent_coversBothShapes_andValueLessIdentifier() {
+            Assertions.assertFalse(FhirAttributes.isPresent(new Group(), FhirAttribute.HOUSEHOLD_TYPE));
+            Assertions.assertTrue(FhirAttributes.isPresent(
+                    legacyGroup(FhirAttribute.HOUSEHOLD_TYPE, null), FhirAttribute.HOUSEHOLD_TYPE));
+            Group converted = new Group();
+            converted.addExtension(
+                    new Extension(FhirAttribute.HOUSEHOLD_TYPE.getExtensionUrl(), new StringType("BRACVO")));
+            Assertions.assertTrue(FhirAttributes.isPresent(converted, FhirAttribute.HOUSEHOLD_TYPE));
         }
     }
 }

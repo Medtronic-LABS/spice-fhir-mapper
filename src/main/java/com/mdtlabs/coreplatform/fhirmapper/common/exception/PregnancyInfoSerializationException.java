@@ -1,13 +1,13 @@
 package com.mdtlabs.coreplatform.fhirmapper.common.exception;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 
 /**
  * Thrown when pregnancy info codings cannot be serialized to JSON.
  */
 public class PregnancyInfoSerializationException extends RuntimeException {
 
-    public PregnancyInfoSerializationException(String message, JsonProcessingException cause) {
+    public PregnancyInfoSerializationException(String message, JacksonException cause) {
         super(message, cause);
     }
 }

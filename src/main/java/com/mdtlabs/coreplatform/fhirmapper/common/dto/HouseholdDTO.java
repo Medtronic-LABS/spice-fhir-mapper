@@ -71,4 +71,10 @@ public class HouseholdDTO {
 
     private Long updatedAt;
 
+    /**
+     * UHIS-3826 (WB1-B8, PRD UC-07): the registration form and version this record was captured on, checked by
+     * spice-service; optional (null from older apps). Stored as a form-version meta tag on the resource.
+     */
+    private List<FormVersionRefDTO> formVersions;
+
 }

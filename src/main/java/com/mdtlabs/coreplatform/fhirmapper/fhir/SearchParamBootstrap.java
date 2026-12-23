@@ -282,7 +282,9 @@ public class SearchParamBootstrap {
         try {
             String reindexUrl = StringUtil.concatString(fhirUtils.getFhirBaseUrl(),
                     "$mark-all-resources-for-reindexing");
-            HttpEntity<String> entity = restApiUtil.constructRequestEntityWithoutBundle();
+            // HAPI 9 rejects an empty body sent with a FHIR content type (HAPI-1857); an empty Parameters is valid on every version
+            HttpEntity<String> entity = new HttpEntity<>("{\"resourceType\":\"Parameters\"}",
+                    restApiUtil.constructRequestEntityWithoutBundle().getHeaders());
             restApiUtil.postBatchRequest(reindexUrl, entity);
             Logger.logInfo("Reindexing triggered successfully");
         } catch (Exception e) {

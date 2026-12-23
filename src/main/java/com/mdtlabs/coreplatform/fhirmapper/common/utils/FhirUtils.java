@@ -30,6 +30,7 @@ import org.hl7.fhir.r4.model.ResourceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import static java.util.Objects.nonNull;
@@ -60,6 +61,9 @@ import com.mdtlabs.coreplatform.fhirmapper.common.utils.respository.MetaCodeDeta
 @Component
 public class FhirUtils {
 
+    /** Written by spice-service / admin-service ConfigVersionService (UHIS-3194/3195). */
+    private static final String CONFIG_VERSION_KEY = "config:version";
+
     @Autowired
     private MetaCodeDetailsRepository metaCodeDetailsRepository;
 
@@ -71,6 +75,19 @@ public class FhirUtils {
 
     private Map<String, MetaCodeDetails> codeDetails = new HashMap<>();
 
+    /** UHIS-3196: off by default; off keeps the legacy never-invalidated {@code codeDetails} map. */
+    @Value("${config.version.enabled:false}")
+    private boolean configVersionEnabled;
+
+    @Value("${config.version.memo-ms:2000}")
+    private long configVersionMemoMs;
+
+    private StringRedisTemplate stringRedisTemplate;
+
+    private volatile long codeDetailsVersion = -1;
+    private volatile long versionMemo = -1;
+    private volatile long versionMemoAt;
+
     @Autowired
     private SpiceServiceApiInterface spiceServiceApiInterface;
 
@@ -78,6 +95,12 @@ public class FhirUtils {
 
     public FhirUtils(FhirContext fhirContext) {
         this.fhirContext = fhirContext;
+    }
+
+    /** Set by Spring; reads the shared config version for the builder (UHIS-3196). */
+    @Autowired
+    public void setStringRedisTemplate(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
     }
 
     /** System property / env var backing the FHIR identifier base URL. {@code app.fhir-identifier-url}
@@ -473,7 +496,8 @@ public class FhirUtils {
      * @return A map of {@link MetaCodeDetails} representing the roles, fetched or loaded into Redis.
      */
     public Map<String, MetaCodeDetails> initiateCodesMap() {
-        if (!codeDetails.isEmpty()) {
+        Long version = readConfigVersion();
+        if (!codeDetails.isEmpty() && (version == null || version == codeDetailsVersion)) {
             return codeDetails;
         }
         List<Map<String, MetaCodeDetails>> roleListRedis = new ArrayList<>();
@@ -488,7 +512,34 @@ public class FhirUtils {
             roleListRedis = loadRedisData(roleListRedis);
         }
         codeDetails = roleListRedis.get(Constants.ZERO);
+        if (version != null) {
+            // read BEFORE the load: a bump during the load makes the next call reload again.
+            codeDetailsVersion = version;
+        }
         return roleListRedis.get(Constants.ZERO);
+    }
+
+    /**
+     * Current {@code config:version} (memoized per pod), or null when the flag is off or Redis is unreachable,
+     * in which case the caller keeps the map it has.
+     */
+    private Long readConfigVersion() {
+        if (!configVersionEnabled) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        if (versionMemoAt != 0 && now - versionMemoAt < configVersionMemoMs) {
+            return versionMemo;
+        }
+        try {
+            String value = stringRedisTemplate.opsForValue().get(CONFIG_VERSION_KEY);
+            versionMemo = value == null ? 0 : Long.parseLong(value);
+            versionMemoAt = now;
+            return versionMemo;
+        } catch (Exception exception) {
+            Logger.logError("config:version read failed, serving last good config: " + exception.getMessage(), exception);
+            return null;
+        }
     }
 
     /**
@@ -548,7 +599,10 @@ public class FhirUtils {
      * @return The current map of MetaCodeDetails.
      */
     public Map<String, MetaCodeDetails> getCodeDetails() {
-//         initiateCodesMap();
+        if (configVersionEnabled) {
+            // UHIS-3196: callers that skip initiateCodesMap() still see a version-checked map; legacy path unchanged when off.
+            initiateCodesMap();
+        }
         return codeDetails;
     }
 

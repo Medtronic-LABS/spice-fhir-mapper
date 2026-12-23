@@ -238,6 +238,9 @@ public class RegistrationServiceImpl implements RegistrationService {
             setObservationDetails(bundle, vitalSignsObservation, request, FhirConstants.VITAL_SIGNS_IDENTIFIER_URL,
                     pregnancyDetailsDTO.getProvenance());
         }
+        // UHIS-3826 (PRD UC-07): the enrollment keeps the form version it was captured on; the Patient keeps the first
+        FhirAssessmentMapper.tagFormVersions(encounter, request.getFormVersions());
+        FhirAssessmentMapper.tagFormVersions(patient, request.getFormVersions());
         commonConverter.setEncounterDetailsInBundle(bundle, encounter,
                 FhirConstants.ENCOUNTER_IDENTIFIER_URL, request.getProvenance());
 
@@ -251,8 +254,11 @@ public class RegistrationServiceImpl implements RegistrationService {
         ResponseEntity<FhirResponseDTO> responseEntity = fhirBundlePoster.post(bundle);
 
         request.setPatientReference(null); // Reset the patient reference to set the patient Id.
+        constructResponse(patient, request, response);
+        // Resolved ids go last: HAPI 9 leaves the bundle fullUrl (urn:uuid:..) as the new Patient's id,
+        // and constructResponse would otherwise copy that placeholder into response.id.
         setPatientId(request, responseEntity, response);
-        return constructResponse(patient, request, response);
+        return response;
     }
 
     /**
@@ -1258,18 +1264,26 @@ public class RegistrationServiceImpl implements RegistrationService {
         if (Objects.nonNull(responseEntity) && Objects.nonNull(responseEntity.getBody())) {
             Map<String, List<String>> fhirIdsFromResponse = fhirUtils.getFhirIdsFromResponse(responseEntity.getBody());
 
-            response.setMemberId(
-                    Objects.nonNull(request.getId()) ? request.getId() :
-                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.RelatedPerson), new ArrayList<>())
-                                    .stream().findFirst().orElse(null)
-            );
-            response.setPatientId(
-                    Objects.nonNull(request.getPatientReference()) ? request.getPatientReference() :
-                            fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.Patient),new ArrayList<>())
-                                    .stream().findFirst().orElse(null)
-            );
-            response.setId(response.getPatientId());
-            response.setMemberReference(response.getMemberId());
+            String memberId = Objects.nonNull(request.getId()) ? request.getId() :
+                    fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.RelatedPerson), new ArrayList<>())
+                            .stream().findFirst().orElse(null);
+            String patientId = Objects.nonNull(request.getPatientReference()) ? request.getPatientReference() :
+                    fhirIdsFromResponse.getOrDefault(String.valueOf(ResourceType.Patient), new ArrayList<>())
+                            .stream().findFirst().orElse(null);
+            // Only overwrite when resolved: an updated (PUT, 200) resource is not in the created-ids map,
+            // and the converter already set its real id.
+            if (Objects.nonNull(memberId)) {
+                response.setMemberId(memberId);
+                response.setMemberReference(memberId);
+            }
+            if (Objects.nonNull(patientId)) {
+                // patientId is the business id (patient-id identifier) the converter set; only fall back to the
+                // FHIR id when it is absent, or the follow-up patientDetails lookup by identifier finds nothing.
+                if (Objects.isNull(response.getPatientId())) {
+                    response.setPatientId(patientId);
+                }
+                response.setId(patientId);
+            }
         }
     }
 

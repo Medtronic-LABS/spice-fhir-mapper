@@ -20,6 +20,7 @@ import org.hl7.fhir.r4.model.CodeableConcept;
 import org.hl7.fhir.r4.model.Enumerations;
 import org.hl7.fhir.r4.model.HumanName;
 import org.hl7.fhir.r4.model.Observation;
+import org.hl7.fhir.r4.model.Encounter;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.Reference;
@@ -329,6 +330,143 @@ public class RegistrationServiceTest {
                     any(RelatedPerson.class), any(EnrollmentRequestDTO.class), anyString());
             verify(patientConverter, times(1)).mapPatient(any(Patient.class), any(RelatedPerson.class),
                     any(EnrollmentRequestDTO.class), anyString());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_enrollmentEncounterAndPatientKeepTheEnrollmentFormVersion() {
+        // UHIS-3826 (PRD UC-07): the version spice-service checked is tagged on the enrollment Encounter and Patient
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            com.mdtlabs.coreplatform.fhirmapper.common.dto.FormVersionRefDTO ref =
+                    new com.mdtlabs.coreplatform.fhirmapper.common.dto.FormVersionRefDTO();
+            ref.setFormType("enrollment");
+            ref.setDefinitionId(90L);
+            ref.setVersion(2);
+            request.setFormVersions(List.of(ref));
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            ArgumentCaptor<Encounter> encounter = ArgumentCaptor.forClass(Encounter.class);
+            ArgumentCaptor<Patient> patient = ArgumentCaptor.forClass(Patient.class);
+
+            registrationService.registerPatientAndMember(request);
+
+            verify(commonConverter).setEncounterDetailsInBundle(any(Bundle.class), encounter.capture(), anyString(), any());
+            verify(patientConverter).mapPatient(patient.capture(), any(RelatedPerson.class), any(EnrollmentRequestDTO.class),
+                    anyString());
+            for (org.hl7.fhir.r4.model.Resource resource : List.of(encounter.getValue(), patient.getValue())) {
+                List<org.hl7.fhir.r4.model.Coding> tags = resource.getMeta().getTag();
+                org.junit.Assert.assertEquals(1, tags.size());
+                org.junit.Assert.assertEquals(com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants.FORM_VERSION_SYSTEM_URL, tags.get(0).getSystem());
+                org.junit.Assert.assertEquals("enrollment", tags.get(0).getCode());
+                org.junit.Assert.assertEquals("2", tags.get(0).getVersion());
+            }
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_enrollmentWithoutFormVersionIsSavedWithoutATag() {
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            ArgumentCaptor<Encounter> encounter = ArgumentCaptor.forClass(Encounter.class);
+
+            registrationService.registerPatientAndMember(request);
+
+            verify(commonConverter).setEncounterDetailsInBundle(any(Bundle.class), encounter.capture(), anyString(), any());
+            org.junit.Assert.assertTrue(encounter.getValue().getMeta().getTag().isEmpty());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_responseCarriesServerAssignedIdsNotBundlePlaceholders() {
+        //given: HAPI 9 leaves the bundle fullUrl (urn:uuid) as the new Patient's id, so the converter
+        //copies that placeholder into response.id; the ids resolved from the POST response must win.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            doAnswer(invocation -> {
+                EnrollmentResponseDTO dto = invocation.getArgument(1);
+                dto.setId("urn:uuid:placeholder");
+                dto.setMemberReference("urn:uuid:member-placeholder");
+                return null;
+            }).when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class), any(EnrollmentResponseDTO.class));
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            HashMap<String, List<String>> created = new HashMap<>();
+            created.put("Patient", List.of("558745"));
+            created.put("RelatedPerson", List.of("559341"));
+            when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(created);
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then
+            org.junit.Assert.assertEquals("558745", response.getId());
+            org.junit.Assert.assertEquals("558745", response.getPatientId());
+            org.junit.Assert.assertEquals("559341", response.getMemberReference());
+        } finally {
+            TestDataProvider.cleanUp();
+        }
+    }
+
+    @Test
+    void registerPatientAndMember_responseKeepsBusinessPatientIdFromConverter() {
+        //given: HAPI 9 leaves the bundle fullUrl (urn:uuid) as the new Patient's id, so the converter
+        //copies that placeholder into response.id; the ids resolved from the POST response must win.
+        TestDataProvider.init();
+        TestDataProvider.getStaticMock();
+        try {
+            EnrollmentRequestDTO request = buildEnrollmentRequest();
+            request.setId(null);
+            request.setPatientId(null);
+            RelatedPerson existingMember = TestDataProvider.getRelatedPerson();
+            existingMember.setId("member-1");
+            stubIdentityMatchRegistration(request, bundleOf(existingMember), new Bundle());
+            doAnswer(invocation -> {
+                EnrollmentResponseDTO dto = invocation.getArgument(1);
+                dto.setPatientId("070000180005");
+                dto.setId("urn:uuid:placeholder");
+                dto.setMemberReference("urn:uuid:member-placeholder");
+                return null;
+            }).when(patientConverter).convertToEnrollmentResponseDTO(any(Patient.class), any(EnrollmentResponseDTO.class));
+            when(fhirBundlePoster.post(any(Bundle.class))).thenReturn(ResponseEntity.ok(new FhirResponseDTO()));
+            HashMap<String, List<String>> created = new HashMap<>();
+            created.put("Patient", List.of("558745"));
+            created.put("RelatedPerson", List.of("559341"));
+            when(fhirUtils.getFhirIdsFromResponse(any())).thenReturn(created);
+
+            //when
+            EnrollmentResponseDTO response = registrationService.registerPatientAndMember(request);
+
+            //then
+            org.junit.Assert.assertEquals("558745", response.getId());
+            org.junit.Assert.assertEquals("070000180005", response.getPatientId());
+            org.junit.Assert.assertEquals("559341", response.getMemberReference());
         } finally {
             TestDataProvider.cleanUp();
         }

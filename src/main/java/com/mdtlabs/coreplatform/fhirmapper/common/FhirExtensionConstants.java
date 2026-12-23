@@ -26,6 +26,17 @@ public final class FhirExtensionConstants {
     public static final String CLOSED_REASON_EXTENSION_URL = url("closed-reason");
     public static final String DISABILITY_PERSONS_COUNT_EXTENSION_URL = url("disability-persons-count");
 
+    // Phase 2 (UHIS-2964)
+    /** Client creation time, epoch millis as valueString (household Group and member RelatedPerson). */
+    public static final String CREATED_AT_EXTENSION_URL = url("created-at");
+    /** Server modification time, epoch millis as valueString (household Group and member RelatedPerson). */
+    public static final String MODIFIED_TIME_EXTENSION_URL = url("modified-time");
+    public static final String IS_HOUSEHOLD_HEAD_EXTENSION_URL = url("is-household-head");
+    public static final String HOUSEHOLD_REFERENCE_ID_EXTENSION_URL = url("household-reference-id");
+    public static final String HOUSEHOLD_TYPE_EXTENSION_URL = url("household-type");
+    public static final String MONTHLY_INCOME_EXTENSION_URL = url("monthly-income");
+    public static final String HOUSEHOLD_HEAD_OCCUPATION_EXTENSION_URL = url("household-head-occupation");
+
     private FhirExtensionConstants() {
     }
 

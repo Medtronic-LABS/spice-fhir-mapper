@@ -310,7 +310,7 @@ class FhirAttributesTest {
                     legacyGroup(FhirAttribute.HOUSEHOLD_TYPE, null), FhirAttribute.HOUSEHOLD_TYPE));
             Group converted = new Group();
             converted.addExtension(
-                    new Extension(FhirAttribute.HOUSEHOLD_TYPE.getExtensionUrl(), new StringType("BRACVO")));
+                    new Extension(FhirAttribute.HOUSEHOLD_TYPE.getExtensionUrl(), new StringType("VO")));
             Assertions.assertTrue(FhirAttributes.isPresent(converted, FhirAttribute.HOUSEHOLD_TYPE));
         }
     }

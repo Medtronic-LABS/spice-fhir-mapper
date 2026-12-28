@@ -778,7 +778,7 @@ class FhirMapperTest {
 
     private static HouseholdDTO phase2Household() {
         HouseholdDTO household = TestDataProvider.getHouseholdData();
-        household.setHouseholdType("BRACVO");
+        household.setHouseholdType("VO");
         household.setMonthlyIncome(8000.0);
         household.setHouseholdHeadOccupation("Farmer");
         household.setCreatedAt(1745346600000L);
@@ -812,7 +812,7 @@ class FhirMapperTest {
     private void assertHouseholdValues(Group group) {
         HouseholdDTO mapped = new HouseholdDTO();
         underTest.mapHousehold(mapped, group);
-        Assertions.assertEquals("BRACVO", mapped.getHouseholdType());
+        Assertions.assertEquals("VO", mapped.getHouseholdType());
         Assertions.assertEquals(8000.0, mapped.getMonthlyIncome());
         Assertions.assertEquals("Farmer", mapped.getHouseholdHeadOccupation());
         Assertions.assertEquals(1745346600000L, mapped.getCreatedAt());
@@ -971,12 +971,12 @@ class FhirMapperTest {
     @Test
     void mapHousehold_duplicateLegacyIdentifiers_firstOneWins_beforeAndAfterConversion() {
         Group group = groupWithRepeatedType();
-        Assertions.assertEquals("BRACVO", mappedHouseholdType(group));
+        Assertions.assertEquals("VO", mappedHouseholdType(group));
 
         FhirAttributes.setPhase2Enabled(true);
         FhirAttributes.migrate(group, FhirAttribute.HOUSEHOLD_TYPE);
 
-        Assertions.assertEquals("BRACVO", mappedHouseholdType(group));
+        Assertions.assertEquals("VO", mappedHouseholdType(group));
     }
 
     @Test

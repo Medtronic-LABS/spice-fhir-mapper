@@ -579,6 +579,151 @@ class PatientServiceImplTest {
     }
 
     @Test
+    void getPatientDetails_returnsText_whenTextMatchesNameParts() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName("Md Monzur Alom", "Md", "Monzur", "Alom");
+
+        Assertions.assertEquals(TestConstants.PATIENT_ID, response.getPatientId());
+        Assertions.assertEquals("Md Monzur Alom", response.getFirstName());
+        Assertions.assertNull(response.getMiddleName());
+        Assertions.assertNull(response.getLastName());
+    }
+
+    @Test
+    void getPatientDetails_returnsText_whenTextMatchesNamePartsIgnoringCaseAndSpaces() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName("md  monzur alom ", "MD", null, " MONZUR  ALOM");
+
+        Assertions.assertEquals("md monzur alom", response.getFirstName());
+        Assertions.assertNull(response.getLastName());
+    }
+
+    @Test
+    void getPatientDetails_returnsNameParts_whenTextWasSavedWithoutSpace() {
+        // UHIS-3951 records: text "ROHIMA BEGUMBEGUM", given ["ROHIMA BEGUM", "BEGUM"].
+        PatientDetailsDTO response = getPatientDetailsForMemberName("ROHIMA BEGUMBEGUM", "ROHIMA BEGUM", null, "BEGUM");
+
+        Assertions.assertEquals("ROHIMA BEGUM BEGUM", response.getFirstName());
+        Assertions.assertNull(response.getMiddleName());
+        Assertions.assertNull(response.getLastName());
+    }
+
+    @Test
+    void getPatientDetails_returnsNameParts_whenTextLacksMiddleName() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName("Rahim Uddin", "Rahim", "Karim", "Uddin");
+
+        Assertions.assertEquals("Rahim Karim Uddin", response.getFirstName());
+    }
+
+    @Test
+    void getPatientDetails_returnsNameParts_whenWordsAreInDifferentOrder() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName("Alom Md", "Md", null, "Alom");
+
+        Assertions.assertEquals("Md Alom", response.getFirstName());
+    }
+
+    @Test
+    void getPatientDetails_returnsWholeText_whenNamePartsWereCutFromText() {
+        // A name with only text: FhirMapper keeps the first, second and last words, so "Monzur" is not in the parts.
+        PatientDetailsDTO response = getPatientDetailsForMemberName("Md Abdul Monzur Alom", "Md", "Abdul", "Alom");
+
+        Assertions.assertEquals("Md Abdul Monzur Alom", response.getFirstName());
+        Assertions.assertNull(response.getMiddleName());
+        Assertions.assertNull(response.getLastName());
+    }
+
+    @Test
+    void getPatientDetails_returnsText_whenMemberHasNoNameParts() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName("Md Monzur Alom", null, " ", null);
+
+        Assertions.assertEquals("Md Monzur Alom", response.getFirstName());
+    }
+
+    @Test
+    void getPatientDetails_returnsNameParts_whenMemberHasNoText() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName(null, "Md", null, "Alom");
+
+        Assertions.assertEquals("Md Alom", response.getFirstName());
+    }
+
+    @Test
+    void getPatientDetails_fallsBackToPatientName_whenMemberHasNoName() {
+        PatientDetailsDTO response = getPatientDetailsForMemberName(null, null, null, null);
+
+        Assertions.assertEquals(TestConstants.NAME, response.getFirstName());
+        Assertions.assertNull(response.getMiddleName());
+        Assertions.assertNull(response.getLastName());
+    }
+
+    @Test
+    void getPatientDetails_returnsFullNameInFirstName_whenOnlyHouseholdMemberExists() {
+        //given
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPatientId(TestConstants.TWO_STR);
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.TWO_STR);
+        householdMemberDTO.setGender(Constants.FEMALE);
+        householdMemberDTO.setName("Md Monzur Alom");
+        householdMemberDTO.setFirstName("Md");
+        householdMemberDTO.setMiddleName("Monzur");
+        householdMemberDTO.setLastName("Alom");
+        Bundle emptyBundle = new Bundle();
+
+        //when
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(fhirAssessmentMapper.getPatientBasicDetails(anyString(), any())).thenReturn(emptyBundle);
+        when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
+        when(householdService.getHouseholdList(any(RequestDTO.class))).thenReturn(List.of(TestDataProvider.getHouseholdData()));
+
+        //then
+        PatientDetailsDTO response = patientService.getPatientDetails(requestDTO);
+        Assertions.assertEquals("Md Monzur Alom", response.getFirstName());
+        Assertions.assertNull(response.getMiddleName());
+        Assertions.assertNull(response.getLastName());
+        Assertions.assertEquals("Md Monzur Alom", response.getName());
+    }
+
+    /**
+     * Calls getPatientDetails for a patient that has a FHIR Patient, with the given household member
+     * name text and first, middle and last names, as FhirMapper fills them from the RelatedPerson.
+     * The Patient's own name is {@link TestConstants#NAME}.
+     */
+    private PatientDetailsDTO getPatientDetailsForMemberName(String text, String firstName, String middleName,
+            String lastName) {
+        RequestDTO requestDTO = TestDataProvider.getRequestDTO();
+        requestDTO.setPatientId(TestConstants.TWO_STR);
+        Bundle patientBundle = new Bundle();
+        patientBundle.setTotal(1);
+        patientBundle.addEntry().setResource(new Patient());
+
+        HouseholdMemberDTO householdMemberDTO = TestDataProvider.getHouseHoldMember();
+        householdMemberDTO.setId(TestConstants.STRING_THREE);
+        householdMemberDTO.setHouseholdId(TestConstants.TWO_STR);
+        householdMemberDTO.setName(text);
+        householdMemberDTO.setFirstName(firstName);
+        householdMemberDTO.setMiddleName(middleName);
+        householdMemberDTO.setLastName(lastName);
+        Bundle emptyBundle = new Bundle();
+
+        when(restApiUtil.getBatchRequest(anyString())).thenReturn(emptyBundle);
+        when(restApiUtil.getBatchRequest(String.format(Constants.GET_PATIENT_BY_ID,
+                FhirIdentifierConstants.PATIENT_ID_SYSTEM_URL, requestDTO.getPatientId()))).thenReturn(patientBundle);
+        when(fhirAssessmentMapper.getPatientBasicDetails(anyString(), any())).thenReturn(emptyBundle);
+        when(householdService.getHouseholdMemberByPatientId(requestDTO.getPatientId())).thenReturn(householdMemberDTO);
+        when(householdService.getHouseholdList(any(RequestDTO.class))).thenReturn(List.of(TestDataProvider.getHouseholdData()));
+        doAnswer(invocation -> {
+            PatientDTO dto = invocation.getArgument(1);
+            dto.setPatientId(TestConstants.PATIENT_ID);
+            dto.setName(TestConstants.NAME);
+            dto.setBirthDate(new Date());
+            dto.setAge(TestConstants.ONE);
+            dto.setGender(Constants.FEMALE);
+            dto.setId(TestConstants.STRING_THREE);
+            return null;
+        }).when(fhirMapper).toPatient(any(Patient.class), any(PatientDTO.class));
+
+        return patientService.getPatientDetails(requestDTO);
+    }
+
+    @Test
     void shallShowEMTCTWhenInvalidInput() {
         Boolean response = ReflectionTestUtils.invokeMethod(patientService, "shallShowEMTCT", null, null);
         Assertions.assertEquals(Boolean.FALSE, response);

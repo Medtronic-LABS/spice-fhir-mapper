@@ -827,7 +827,71 @@ public class PatientServiceImpl implements PatientService {
             populatePatientDetailsFromPatient(patientDetailsDTO, requestDTO, householdMemberDTO, bundle);
         }
         applyHouseholdContextToPatientDetails(patientDetailsDTO, householdMemberDTO);
+        applyFullNameAsFirstName(patientDetailsDTO, householdMemberDTO);
         return patientDetailsDTO;
+    }
+
+    /**
+     * Returns the patient's complete name in {@code firstName} and leaves {@code middleName} and
+     * {@code lastName} empty (UHIS-3951, UHIS-4150).
+     * <p>
+     * The mobile patient edit form has one "Full Name" field bound to {@code firstName} and a hidden
+     * {@code lastName} field. Both are prefilled from this response, so a split name showed only the
+     * first part, and saving sent the old last name back and stored it again.
+     * </p>
+     * <p>
+     * The full name comes from the member's RelatedPerson name text and its first, middle and last
+     * name parts. When every word of the parts appears in the text, in the same order (ignoring case
+     * and extra spaces), the text is returned: it is complete, and it also covers a name with no given
+     * parts, whose parts were cut from the text and miss its middle words. Otherwise the parts joined
+     * with a space are returned, because the text is incomplete or damaged (for example saved without
+     * a space, or without the middle name). The patient name is the last fallback.
+     * </p>
+     *
+     * @param patientDetailsDTO  patient details whose name fields are rewritten
+     * @param householdMemberDTO household member mapped from the patient's RelatedPerson
+     */
+    private void applyFullNameAsFirstName(PatientDetailsDTO patientDetailsDTO,
+            HouseholdMemberDTO householdMemberDTO) {
+        String text = StringUtils.normalizeSpace(householdMemberDTO.getName());
+        String nameParts = StringUtils.normalizeSpace(Stream.of(householdMemberDTO.getFirstName(),
+                        householdMemberDTO.getMiddleName(), householdMemberDTO.getLastName())
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.joining(Constants.EMPTY_SPACE)));
+        String fullName = StringUtils.isBlank(nameParts) || containsWordsInOrder(text, nameParts)
+                ? text : nameParts;
+        if (StringUtils.isBlank(fullName)) {
+            fullName = StringUtils.normalizeSpace(patientDetailsDTO.getName());
+        }
+        patientDetailsDTO.setFirstName(StringUtils.defaultIfBlank(fullName, null));
+        patientDetailsDTO.setMiddleName(null);
+        patientDetailsDTO.setLastName(null);
+    }
+
+    /**
+     * Checks whether every word of {@code words} appears in {@code text} as a whole word, in the same
+     * order, ignoring case. Both values must already have single spaces between words.
+     *
+     * @param text  the name text to search
+     * @param words the name parts joined with a space
+     * @return true when all the words are found in order, false otherwise or when the text is blank
+     */
+    private boolean containsWordsInOrder(String text, String words) {
+        if (StringUtils.isBlank(text)) {
+            return false;
+        }
+        String[] textWords = text.split(Constants.EMPTY_SPACE);
+        int index = 0;
+        for (String word : words.split(Constants.EMPTY_SPACE)) {
+            while (index < textWords.length && !Strings.CI.equals(textWords[index], word)) {
+                index++;
+            }
+            if (index == textWords.length) {
+                return false;
+            }
+            index++;
+        }
+        return true;
     }
 
     private void populatePatientDetailsFromHouseholdOnly(PatientDetailsDTO patientDetailsDTO,

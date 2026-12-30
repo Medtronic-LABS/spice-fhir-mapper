@@ -1,7 +1,7 @@
 # FHIR Mapper Service
 
 ## Overview
-The FHIR Mapper Service is a critical component of the MDT Labs Core Platform that handles the transformation and mapping of healthcare data between the platform's internal data model and the FHIR (Fast Healthcare Interoperability Resources) standard. This service ensures seamless integration with other healthcare systems and compliance with healthcare interoperability standards.
+The FHIR Mapper Service is a critical component of the SPICE platform that handles the transformation and mapping of healthcare data between the platform's internal data model and the FHIR (Fast Healthcare Interoperability Resources) standard. This service ensures seamless integration with other healthcare systems and compliance with healthcare interoperability standards.
 
 ## Technologies Used
 - Java 21

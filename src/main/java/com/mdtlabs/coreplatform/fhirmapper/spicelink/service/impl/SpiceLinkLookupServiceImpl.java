@@ -26,6 +26,9 @@ import org.springframework.stereotype.Service;
 import com.mdtlabs.coreplatform.commonservice.common.exception.BadRequestException;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpicePatientLookupDTO;
@@ -40,7 +43,8 @@ import com.mdtlabs.coreplatform.fhirmapper.spicelink.service.SpiceLinkLookupServ
  * {@code base-entity-id} identifier with the linking Patients included, in chunks of
  * {@link Constants#SPICE_LINK_LOOKUP_BATCH_SIZE} that run a few at a time. Unlike that lookup it keeps every Patient per id
  * (two Patients for one SPICE patient is a multiple match, not the first one) and it is scoped to the requested district,
- * not to the caller's.
+ * not to the caller's. Members are also read by their logical id, for the SPICE patients no member carries as
+ * {@code base-entity-id}. None of these lookups writes anything.
  * </p>
  *
  * @author UHIS Team
@@ -73,8 +77,27 @@ public class SpiceLinkLookupServiceImpl implements SpiceLinkLookupService {
         List<String> ids = normalized(request.getBaseEntityIds());
         Map<String, Set<String>> patients = new ConcurrentHashMap<>();
         Map<String, Set<String>> nationalIds = new ConcurrentHashMap<>();
-        inParallel(chunks(ids), chunk -> mergePatients(chunk, districtCode, patients, nationalIds));
-        return new SpicePatientLookupDTO(new HashMap<>(patients), new HashMap<>(nationalIds));
+        Map<String, Set<String>> members = new ConcurrentHashMap<>();
+        inParallel(chunks(ids), chunk -> mergePatients(chunk, districtCode, patients, nationalIds, members));
+        return new SpicePatientLookupDTO(new HashMap<>(patients), new HashMap<>(nationalIds), new HashMap<>(members));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public SpiceMemberLookupDTO membersById(SpiceMemberLookupRequestDTO request) {
+        if (Objects.isNull(request) || StringUtils.isBlank(request.getDistrictCode())) {
+            throw new BadRequestException(ERROR_DISTRICT_REQUIRED);
+        }
+        String districtCode = request.getDistrictCode().trim();
+        // The ids become part of a URL: one that is not a FHIR logical id can name no member and is left out, so it is absent.
+        List<String> ids = normalized(request.getMemberIds()).stream()
+                .filter(id -> Constants.SIMPLEAPP_SYNC_ID.matcher(id).matches()).toList();
+        Map<String, SpiceMemberDTO> members = new ConcurrentHashMap<>();
+        Map<String, Set<String>> nationalIds = new ConcurrentHashMap<>();
+        inParallel(chunks(ids, Constants.SPICE_LINK_MEMBER_BATCH_SIZE), chunk -> mergeMembers(chunk, districtCode, members, nationalIds));
+        return new SpiceMemberLookupDTO(new HashMap<>(members), new HashMap<>(nationalIds));
     }
 
     /**
@@ -106,8 +129,47 @@ public class SpiceLinkLookupServiceImpl implements SpiceLinkLookupService {
         }
     }
 
-    private void mergePatients(List<String> chunk, String districtCode, Map<String, Set<String>> patients,
+    private void mergeMembers(List<String> chunk, String districtCode, Map<String, SpiceMemberDTO> members,
             Map<String, Set<String>> nationalIds) {
+        String url = String.format(Constants.SPICE_LINK_MEMBERS_BY_IDS, String.join(Constants.COMMA, chunk), Constants.SPICE_LINK_LOOKUP_PAGE_SIZE);
+        // Live data, not a cached search: whether the member is active and whom it belongs to decides a link.
+        Bundle bundle = restApiUtil.getAllPagesWithoutSearchCache(url, districtCode);
+        if (Objects.isNull(bundle)) {
+            return;
+        }
+        Set<String> requested = new HashSet<>(chunk);
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof RelatedPerson member && requested.contains(member.getIdElement().getIdPart())) {
+                members.put(member.getIdElement().getIdPart(), new SpiceMemberDTO(member.getActive(),
+                        values(member.getIdentifier(), FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL), new HashSet<>()));
+            }
+        }
+        for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
+            if (entry.getResource() instanceof Patient patient && !isInactive(patient)) {
+                addPatient(patient, requested, members, nationalIds);
+            }
+        }
+    }
+
+    /** Records the patient on each requested member it links to, and its national ids when there is one. */
+    private static void addPatient(Patient patient, Set<String> requested, Map<String, SpiceMemberDTO> members,
+            Map<String, Set<String>> nationalIds) {
+        String patientId = patient.getIdElement().getIdPart();
+        Set<String> linked = linkedMembers(patient);
+        linked.retainAll(requested);
+        linked.stream().map(members::get).filter(Objects::nonNull).forEach(member -> member.getPatientIds().add(patientId));
+        Set<String> national = values(patient.getIdentifier(), FhirIdentifierConstants.IDENTITY_TYPE_NATIONAL_ID);
+        if (!linked.isEmpty() && !national.isEmpty()) {
+            nationalIds.computeIfAbsent(patientId, key -> ConcurrentHashMap.newKeySet()).addAll(national);
+        }
+    }
+
+    private static boolean isInactive(Patient patient) {
+        return patient.hasActive() && !patient.getActive();
+    }
+
+    private void mergePatients(List<String> chunk, String districtCode, Map<String, Set<String>> patients,
+            Map<String, Set<String>> nationalIds, Map<String, Set<String>> members) {
         String tokens = chunk.stream()
                 .map(id -> FhirIdentifierConstants.BASE_ENTITY_ID_SYSTEM_URL + Constants.VERTICAL_BAR + id)
                 .collect(Collectors.joining(Constants.COMMA));
@@ -117,6 +179,8 @@ public class SpiceLinkLookupServiceImpl implements SpiceLinkLookupService {
             return;
         }
         Map<String, Set<String>> idsByMember = idsByMember(bundle, new HashSet<>(chunk));
+        idsByMember.forEach((memberId, carried) -> carried
+                .forEach(id -> members.computeIfAbsent(id, key -> ConcurrentHashMap.newKeySet()).add(memberId)));
         for (Bundle.BundleEntryComponent entry : bundle.getEntry()) {
             if (entry.getResource() instanceof Patient patient) {
                 mergePatient(patient, idsByMember, patients, nationalIds);
@@ -154,12 +218,19 @@ public class SpiceLinkLookupServiceImpl implements SpiceLinkLookupService {
     /** The requested ids carried by the RelatedPersons the patient links to. */
     private static Set<String> linkedIds(Patient patient, Map<String, Set<String>> idsByMember) {
         Set<String> ids = new HashSet<>();
+        linkedMembers(patient).forEach(memberId -> ids.addAll(idsByMember.getOrDefault(memberId, Set.of())));
+        return ids;
+    }
+
+    /** The logical ids of the RelatedPersons the patient links to. */
+    private static Set<String> linkedMembers(Patient patient) {
+        Set<String> members = new HashSet<>();
         for (Patient.PatientLinkComponent link : patient.getLink()) {
             if (link.hasOther() && ResourceType.RelatedPerson.name().equals(link.getOther().getReferenceElement().getResourceType())) {
-                ids.addAll(idsByMember.getOrDefault(link.getOther().getReferenceElement().getIdPart(), Set.of()));
+                members.add(link.getOther().getReferenceElement().getIdPart());
             }
         }
-        return ids;
+        return members;
     }
 
     /** Runs the chunks {@code maxConcurrentChunks} at a time with the caller's user context; a failure fails the lookup. */

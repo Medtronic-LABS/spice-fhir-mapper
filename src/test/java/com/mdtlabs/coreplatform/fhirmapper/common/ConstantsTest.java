@@ -43,6 +43,10 @@ class ConstantsTest {
         Assertions.assertTrue(Constants.SPICE_LINK_MEMBERS_BY_BASE_ENTITY_IDS.contains("_revinclude=Patient:link"));
         Assertions.assertTrue(Constants.SPICE_LINK_MEMBERS_BY_BASE_ENTITY_IDS.contains("_sort=_id"));
         Assertions.assertTrue(Constants.SPICE_LINK_LIVE_ORGANIZATIONS.startsWith("Organization?_id="));
+        Assertions.assertEquals("/members-by-id", Constants.SPICE_LINK_MEMBERS_PATH);
+        Assertions.assertTrue(Constants.SPICE_LINK_MEMBERS_BY_IDS.startsWith("RelatedPerson?_id="));
+        Assertions.assertTrue(Constants.SPICE_LINK_MEMBERS_BY_IDS.contains("_revinclude=Patient:link"));
+        Assertions.assertFalse(Constants.SPICE_LINK_MEMBERS_BY_IDS.contains("active="), "an inactive member is reported, not hidden");
     }
 
     @Test

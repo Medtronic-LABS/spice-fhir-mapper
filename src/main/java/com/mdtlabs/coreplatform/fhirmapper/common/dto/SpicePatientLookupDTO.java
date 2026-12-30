@@ -10,7 +10,8 @@ import lombok.NoArgsConstructor;
 /**
  * <p>
  * The UHIS Patients whose member carries each requested {@code base-entity-id} (every match, so more than one can be
- * told apart from one), and the national ids of those Patients. An id no member carries is absent.
+ * told apart from one), the national ids of those Patients, and the members that carry each id. An id no member carries is
+ * absent.
  * </p>
  *
  * @author UHIS Team
@@ -26,4 +27,7 @@ public class SpicePatientLookupDTO {
 
     /** Patient logical id to its national id values. */
     private Map<String, Set<String>> nationalIdsByPatientId;
+
+    /** base-entity-id to the RelatedPerson logical ids that carry it, also when no Patient links to the member. */
+    private Map<String, Set<String>> memberIdsByBaseEntityId;
 }

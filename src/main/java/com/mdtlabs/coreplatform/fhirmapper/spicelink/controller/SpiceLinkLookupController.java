@@ -6,6 +6,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpicePatientLookupDTO;
@@ -40,6 +42,17 @@ public class SpiceLinkLookupController {
     @PostMapping(Constants.SPICE_LINK_PATIENTS_PATH)
     public SpicePatientLookupDTO patientsByBaseEntityId(@RequestBody SpicePatientLookupRequestDTO request) {
         return spiceLinkLookupService.patientsByBaseEntityId(request);
+    }
+
+    /**
+     * The given UHIS members of a district, with the Patients that link to them.
+     *
+     * @param request the district code and the RelatedPerson ids (at most {@link Constants#SPICE_LINK_LOOKUP_MAX_REQUEST_SIZE})
+     * @return the members that exist in the district
+     */
+    @PostMapping(Constants.SPICE_LINK_MEMBERS_PATH)
+    public SpiceMemberLookupDTO membersById(@RequestBody SpiceMemberLookupRequestDTO request) {
+        return spiceLinkLookupService.membersById(request);
     }
 
     /**

@@ -1119,6 +1119,7 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
     public static final String SPICE_LINK_BASE_PATH = "/spice-link";
     public static final String SPICE_LINK_PATIENTS_PATH = "/patients-by-base-entity-id";
     public static final String SPICE_LINK_ORGANIZATIONS_PATH = "/live-organizations";
+    public static final String SPICE_LINK_MEMBERS_PATH = "/members-by-id";
     /**
      * Members carrying any of the given {@code base-entity-id}s, with the Patients that link them. {@code _id} sorts the
      * pages deterministically for {@code RestApiUtil#getAllPages} (see {@link #GET_MEMBERS_BY_NATIONAL_IDS}). No
@@ -1126,6 +1127,11 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      */
     public static final String SPICE_LINK_MEMBERS_BY_BASE_ENTITY_IDS =
             "RelatedPerson?identifier=%s&_sort=_id&_count=%s&_revinclude=Patient:link";
+    /**
+     * Members with the given logical ids, with the Patients that link them. No {@code active} filter: the caller is told that a
+     * member is inactive, so it can say why the member was refused.
+     */
+    public static final String SPICE_LINK_MEMBERS_BY_IDS = "RelatedPerson?_id=%s&_sort=_id&_count=%s&_revinclude=Patient:link";
     /** Organizations with the given logical ids that the FHIR server still serves (a deleted one is not returned). */
     public static final String SPICE_LINK_LIVE_ORGANIZATIONS = "Organization?_id=%s&_elements=id&_sort=_id&_count=%s";
     /**
@@ -1140,6 +1146,8 @@ public class Constants extends ca.uhn.fhir.rest.api.Constants {
      * below {@link #SPICE_LINK_LOOKUP_PAGE_SIZE} so one page holds the whole answer.
      */
     public static final int SPICE_LINK_ORGANIZATION_BATCH_SIZE = 100;
+    /** Member ids per {@link #SPICE_LINK_MEMBERS_BY_IDS} search: an {@code _id} list, like the Organization one. */
+    public static final int SPICE_LINK_MEMBER_BATCH_SIZE = 100;
     /** Most identifiers one lookup request may carry; admin-service sends a district in several requests. */
     public static final int SPICE_LINK_LOOKUP_MAX_REQUEST_SIZE = 1000;
 

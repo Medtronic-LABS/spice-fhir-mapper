@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import java.util.*;
 
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.*;
 import com.mdtlabs.coreplatform.fhirmapper.labtest.service.InvestigationService;
 import com.mdtlabs.coreplatform.fhirmapper.prescription.service.PrescriptionRequestService;
@@ -84,9 +83,6 @@ class MedicalReviewPregnancyANCServiceImplTest {
 
     @Mock
     private PrescriptionRequestService prescriptionService;
-
-    @Mock
-    private CqlApiInterface cqlApiInterface;
 
     @Mock
     private InvestigationService investigationService;

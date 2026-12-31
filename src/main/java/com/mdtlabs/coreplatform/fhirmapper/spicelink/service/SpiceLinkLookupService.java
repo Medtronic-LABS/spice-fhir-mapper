@@ -1,5 +1,7 @@
 package com.mdtlabs.coreplatform.fhirmapper.spicelink.service;
 
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupDTO;
+import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceMemberLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpiceOrganizationLookupRequestDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.SpicePatientLookupDTO;
@@ -24,6 +26,16 @@ public interface SpiceLinkLookupService {
      * @return the matches; an id no member carries is absent
      */
     SpicePatientLookupDTO patientsByBaseEntityId(SpicePatientLookupRequestDTO request);
+
+    /**
+     * The given members of the district as they are now: active or not, the {@code base-entity-id}s they carry and the
+     * Patients that link to them, with those Patients' national ids. For the SPICE patients no member carries as
+     * {@code base-entity-id}; the caller decides whether a member may be used.
+     *
+     * @param request the district code and the RelatedPerson logical ids
+     * @return the members; one that is deleted or in another district is absent
+     */
+    SpiceMemberLookupDTO membersById(SpiceMemberLookupRequestDTO request);
 
     /**
      * The given Organization ids that the FHIR server still serves.

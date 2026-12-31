@@ -14,14 +14,11 @@ import org.hl7.fhir.r4.model.Observation;
 import org.hl7.fhir.r4.model.Patient;
 import org.hl7.fhir.r4.model.Reference;
 import org.hl7.fhir.r4.model.ResourceType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-import com.mdtlabs.coreplatform.commonservice.common.CommonUtil;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.DiagnosisDTO;
@@ -63,16 +60,11 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
 
     private final PrescriptionRequestService prescriptionService;
 
-    @Value("${app.smart-anc}")
-    private Boolean isSmartAnc;
-
-    private final CqlApiInterface cqlApiInterface;
-
     private final InvestigationService investigationService;
 
     public MedicalReviewPregnancyANCServiceImpl(FhirBundlePoster fhirBundlePoster, FhirAssessmentMapper fhirAssessmentMapper,
                                                 FhirUtils fhirUtils, RestApiUtil restApiUtil, PatientService patientService,
-                                                PrescriptionRequestService prescriptionService, CqlApiInterface cqlApiInterface,
+                                                PrescriptionRequestService prescriptionService,
                                                 InvestigationService investigationService) {
         this.fhirBundlePoster = fhirBundlePoster;
         this.fhirAssessmentMapper = fhirAssessmentMapper;
@@ -80,7 +72,6 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
         this.restApiUtil = restApiUtil;
         this.patientService = patientService;
         this.prescriptionService = prescriptionService;
-        this.cqlApiInterface = cqlApiInterface;
         this.investigationService = investigationService;
     }
 
@@ -311,15 +302,6 @@ public class MedicalReviewPregnancyANCServiceImpl implements MedicalReviewPregna
                         !response.get(String.valueOf(ResourceType.Patient)).isEmpty() ?
                         response.get(String.valueOf(ResourceType.Patient)).getFirst() :
                         fhirUtils.getIdFromReference(medicalReviewDTO.getEncounter().getPatientReference()));
-        if (Boolean.TRUE.equals(isSmartAnc) && Objects.nonNull(medicalReviewDTO.getPregnancyDetails()) &&
-                Objects.nonNull(medicalReviewDTO.getPregnancyDetails().getLastMenstrualPeriod()) &&
-                Objects.nonNull(medicalReviewDTO.getPregnancyDetails().getEstimatedDeliveryDate()) &&
-                medicalReviewDTO.getVisitNumber() == Constants.ONE) {
-            cqlApiInterface.evaluateByEncounterId(responseMap.get(Constants.KEY_ENCOUNTER_ID),
-                    CommonUtil.getAuthToken(),
-                    CommonUtil.getClient(),
-                    fhirBundlePoster.resolveDistrictCode(bundle));
-        }
         return responseMap;
     }
 

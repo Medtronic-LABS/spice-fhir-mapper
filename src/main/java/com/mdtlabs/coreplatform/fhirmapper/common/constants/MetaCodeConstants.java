@@ -67,10 +67,6 @@ public class MetaCodeConstants {
 
     // Substance Abuse questions
     public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE = "Do you take alcohol or any other substance?";
-    public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE = "Have you ever felt you ought to cut down on your drinking or drug use?";
-    public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE = "Have you felt bad or guilty about your drinking or drug use?";
-    public static final String HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE = "Have people annoyed you by criticizing your drinking or drug use?";
-    public static final String HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING = "Have you ever had a drink or used drugs first thing in the morning to steady your nerves or to get rid of a hangover (eye-opener)?";
 
     // Common symptom values
     public static final String NO_SYMPTOMS = "No symptoms";
@@ -133,11 +129,6 @@ public class MetaCodeConstants {
     public static final String SUBSTANCE_ABUSE_KEY = "substanceAbuse";
     public static final String SUICIDE_SCREENER_KEY = "suicideScreener";
     public static final String DO_YOU_TAKE_ALCOHOL_OR_ANY_OTHER_SUBSTANCE_KEY = "doYouTakeAlcoholOrAnyOtherSubstance?";
-    public static final String HAVE_YOU_EVER_FELT_YOU_OUGHT_TO_CUT_DOWN_ON_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouEverFeltYouOughtToCutDownOnYourDrinkingOrDrugUse?";
-    public static final String HAVE_YOU_FELT_BAD_OR_GUILTY_ABOUT_YOUR_DRINKING_OR_DRUG_USE_KEY = "haveYouFeltBadOrGuiltyAboutYourDrinkingOrDrugUse?";
-    public static final String HAVE_PEOPLE_ANNOYED_YOU_BY_CRITICIZING_YOUR_DRINKING_OR_DRUG_USE_KEY = "havePeopleAnnoyedYouByCriticizingYourDrinkingOrDrugUse?";
-    public static final String HAVE_YOU_EVER_HAD_A_DRINK_OR_USED_DRUGS_FIRST_THING_IN_THE_MORNING_KEY
-            = "haveYouEverHadaDrinkOrUsedDrugsFirstThingInTheMorningToSteadyYourNervesOrToGetRidOfaHangover(eye-opener)?";
 
     //Common symptom keys
     public static final String NO_SYMPTOMS_KEY = "noSymptoms";

@@ -139,7 +139,6 @@ import com.mdtlabs.coreplatform.fhirmapper.common.enums.FollowUpType;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirUtils;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.RestApiUtil;
 import com.mdtlabs.coreplatform.fhirmapper.common.utils.FhirBundlePoster;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.converter.CommonConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.ConditionConverter;
 import com.mdtlabs.coreplatform.fhirmapper.converter.EncounterConverter;
@@ -208,9 +207,6 @@ class PatientServiceImplTest {
     private FhirAssessmentMapper fhirAssessmentMapper;
 
     @Mock
-    private CqlApiInterface cqlApiInterface;
-
-    @Mock
     private HttpEntity<?> httpEntity;
 
     @Mock
@@ -249,7 +245,6 @@ class PatientServiceImplTest {
         ReflectionTestUtils.setField(patientService, "fhirMapper", fhirMapper);
         ReflectionTestUtils.setField(patientService, "fhirUtils", fhirUtils);
         ReflectionTestUtils.setField(patientService, "fhirAssessmentMapper", fhirAssessmentMapper);
-        ReflectionTestUtils.setField(patientService, "cqlApiInterface", cqlApiInterface);
         ReflectionTestUtils.setField(patientService, "pregnancyConverter", pregnancyConverter);
         ReflectionTestUtils.setField(patientService, "commonConverter", commonConverter);
         ReflectionTestUtils.setField(patientService, "vitalSignsConverter", vitalSignsConverter);
@@ -912,20 +907,6 @@ class PatientServiceImplTest {
     }
 
     @Test
-    void getPatientPregnancyDetailsSmartAncPath() {
-        TestDataProvider.init();
-        TestDataProvider.getStaticMock();
-        ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.TRUE);
-        ResponseEntity<Map<String, Object>> response = new ResponseEntity<>(Map.of("risk", "high"), HttpStatus.OK);
-        when(cqlApiInterface.getAncResultByPatientId(anyString(), any(), any())).thenReturn(response);
-        when(restApiUtil.getBatchRequest(anyString())).thenReturn(new Bundle());
-
-        PregnancyDetailsDTO dto = patientService.getPatientPregnancyDetails("id-1", "member-1", "patient-1");
-        Assertions.assertNotNull(dto.getSmartAncContactDetails());
-        TestDataProvider.cleanUp();
-    }
-
-    @Test
     void updatePatientTbVitals() {
         //given
                 ReflectionTestUtils.setField(patientService, "tbConfirmationLabTestId", "tb-confirm");
@@ -955,7 +936,6 @@ class PatientServiceImplTest {
     @Test
     void getPatientPregnancyDetailsIfPart() {
         //given
-        ReflectionTestUtils.setField(patientService, "isSmartAnc", Boolean.FALSE);
         // Base pull is now two steps: resolve RMNCH encounters first, then fetch observations
         // scoped to those encounters. Fall back to a matching Encounter for any other lookup.
         Bundle encounterBundle = new Bundle();
@@ -976,7 +956,7 @@ class PatientServiceImplTest {
 
         //when
         PregnancyDetailsDTO response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR,
-                TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+                TestConstants.STRING_THREE);
 
         //then
         Assertions.assertNotNull(response);
@@ -1360,70 +1340,70 @@ class PatientServiceImplTest {
         when(fhirUtils.getIdFromReference(anyString())).thenReturn(TestConstants.STRING_THREE);
 
         //then
-        PregnancyDetailsDTO response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        PregnancyDetailsDTO response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.WEIGHT);
         observation.setValue(new Quantity(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.LAST_MENSTRUAL_PERIOD);
         observation.setValue(new DateTimeType(new Date()));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.ESTIMATED_DELIVERY_DATE);
         observation.setValue(new DateTimeType(new Date()));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.PNC_VISIT_NUMBER);
         observation.setValue(new IntegerType(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.DATE_OF_DELIVERY);
         observation.setValue(new DateTimeType(new Date()));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.NO_OF_NEONATES);
         observation.setValue(new IntegerType(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.CHILDHOOD_VISIT_NUMBER);
         observation.setValue(new IntegerType(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.PREGNANCY_ANC_MEDICAL_REVIEW);
         observation.setValue(new IntegerType(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
 
         //given
         codeableConcept.setText(Constants.PNC_MOTHER_MEDICAL_REVIEW);
         observation.setValue(new IntegerType(TestConstants.TEN));
         //then
-        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE, TestConstants.PATIENT_ID);
+        response = patientService.getPatientPregnancyDetails(TestConstants.TWO_STR, TestConstants.STRING_THREE);
         Assertions.assertNotNull(response);
     }
 

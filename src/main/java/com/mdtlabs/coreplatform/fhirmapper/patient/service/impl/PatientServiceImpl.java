@@ -99,7 +99,6 @@ import com.mdtlabs.coreplatform.commonservice.common.model.dto.UserContextDTO;
 import com.mdtlabs.coreplatform.commonservice.common.model.entity.MetaCodeDetails;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
 import com.mdtlabs.coreplatform.fhirmapper.common.FhirIdentifierConstants;
 import com.mdtlabs.coreplatform.fhirmapper.common.enums.FollowUpType;
@@ -306,9 +305,6 @@ public class PatientServiceImpl implements PatientService {
     private HouseholdService householdService;
 
     @Autowired
-    private CqlApiInterface cqlApiInterface;
-
-    @Autowired
     private SearchPersonDetailsConverter searchPersonDetailsConverter;
 
     private SymptomConverter symptomConverter;
@@ -340,9 +336,6 @@ public class PatientServiceImpl implements PatientService {
 
     @Autowired
     private AdminServiceApiInterface adminServiceApiInterface;
-
-    @Value("${app.smart-anc}")
-    private Boolean isSmartAnc;
 
     @Value("${app.parallel-treatment-sub-bundles:false}")
     private boolean parallelTreatmentSubBundles;
@@ -986,7 +979,7 @@ public class PatientServiceImpl implements PatientService {
             patientDetailsDTO.setHouseHoldNumber(householdMemberDTO.getHouseNumber());
         }
         patientDetailsDTO.setPregnancyDetails(getPatientPregnancyDetails(patientDetailsDTO.getId(),
-                patientDetailsDTO.getMemberId(), patientDetailsDTO.getPatientId()));
+                patientDetailsDTO.getMemberId()));
         patientDetailsDTO.setIsEmtctFlow(shallShowEMTCT(patientDetailsDTO.getPregnancyDetails().getLastMenstrualPeriod(),
                 patientDetailsDTO.getMemberId()));
     }
@@ -1480,18 +1473,8 @@ public class PatientServiceImpl implements PatientService {
      * @param id patient Id
      * @return PregnancyDetailsDTO
      */
-    public PregnancyDetailsDTO getPatientPregnancyDetails(String id, String memberId, String patientId) {
+    public PregnancyDetailsDTO getPatientPregnancyDetails(String id, String memberId) {
         PregnancyDetailsDTO pregnancyDetailsDTO = new PregnancyDetailsDTO();
-        if (Boolean.TRUE.equals(isSmartAnc) && Objects.nonNull(patientId)) {
-            try {
-                Map<String, Object> results = cqlApiInterface.getAncResultByPatientId(patientId,
-                        CommonUtil.getAuthToken(), CommonUtil.getClient()).getBody();
-                pregnancyDetailsDTO.setSmartAncContactDetails(Objects.isNull(results) || results.isEmpty()
-                        ? null : new ObjectMapper().writeValueAsString(results));
-            } catch (JacksonException _) {
-                throw new ServicesException(1005);
-            }
-        }
         Map<String, PregnancyInfo> pregnancyInfo = getPrimaryPregnancyInfoFromPatientVitals(List.of(memberId));
         PregnancyInfo primary = pregnancyInfo.get(memberId);
         if (primary != null) {

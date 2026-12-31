@@ -45,8 +45,8 @@ public class FeignConfig {
 
     /**
      * Attaches {@link Constants#HEADER_INTERNAL_ASSERTION} - when {@link InternalAssertionContextHolder}
-     * has been set for the current thread - onto this outbound Feign call, so fhirserver and
-     * cql-service can authenticate the request via {@code AuthenticationFilter}'s internal-assertion
+     * has been set for the current thread - onto this outbound Feign call, so fhirserver
+     * can authenticate the request via {@code AuthenticationFilter}'s internal-assertion
      * fast path instead of round-tripping to auth-service for a full token validation on every
      * parallel call.
      */

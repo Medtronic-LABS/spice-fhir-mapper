@@ -40,7 +40,6 @@ public class AssessmentDTO {
 
     private EncounterDetailsDTO encounter;
 
-    private String ancContactDetails;
 
     private String villageId;
 

@@ -52,7 +52,6 @@ import static org.mockito.Mockito.when;
 
 import com.mdtlabs.coreplatform.commonservice.common.exception.SpiceValidation;
 import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.AncServicesBirthPreparednessDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeDTO;
 import com.mdtlabs.coreplatform.fhirmapper.common.dto.PregnancyOutcomeAbortionDTO;
@@ -189,9 +188,6 @@ public class AssessmentServiceImplTest {
 
     @Mock
     private PatientTreatmentPlanService patientTreatmentPlanService;
-
-    @Mock
-    private CqlApiInterface cqlApiInterface;
 
     @Mock
     private MedicalReviewPregnancyANCService medicalReviewANCService;

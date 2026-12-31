@@ -68,7 +68,7 @@ public class FhirBundlePoster {
 
     /**
      * Resolves the district partition a just-posted clinical bundle landed in, for a follow-up
-     * read against the same tenant (e.g. cql-service's post-write CQL evaluation) to target that
+     * read against the same tenant to target that
      * district directly instead of falling back to cross-partition search. Returns {@code null}
      * when partition mode is off, so callers can pass it straight through to a read side that
      * already treats a missing district as "use the unscoped default".

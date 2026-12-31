@@ -35,8 +35,6 @@ import org.hl7.fhir.r4.model.RelatedPerson;
 import org.hl7.fhir.r4.model.ResourceType;
 import org.hl7.fhir.r4.model.StringType;
 import org.hl7.fhir.r4.model.codesystems.LocationPhysicalType;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
@@ -47,7 +45,6 @@ import com.mdtlabs.coreplatform.commonservice.common.exception.Validation;
 import com.mdtlabs.coreplatform.commonservice.common.logger.Logger;
 import com.mdtlabs.coreplatform.commonservice.common.util.DateUtil;
 import com.mdtlabs.coreplatform.commonservice.common.util.StringUtil;
-import com.mdtlabs.coreplatform.fhirmapper.apiinterface.CqlApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.apiinterface.SpiceServiceApiInterface;
 import com.mdtlabs.coreplatform.fhirmapper.assessment.service.AssessmentService;
 import com.mdtlabs.coreplatform.fhirmapper.common.Constants;
@@ -151,12 +148,6 @@ public class AssessmentServiceImpl implements AssessmentService {
     private final MedicalReviewPregnancyANCService medicalReviewANCService;
 
 
-    @Value("${app.smart-anc}")
-    private Boolean isSmartAnc;
-
-    @Autowired
-    private CqlApiInterface cqlApiInterface;
-
     private final QuestionnaireResponseConverter questionnaireResponseConverter;
     private final BloodPressureConverter bloodPressureConverter;
     private final BloodGlucoseConverter bloodGlucoseConverter;
@@ -248,26 +239,8 @@ public class AssessmentServiceImpl implements AssessmentService {
                 Logger.logInfo(String.format("Assessment create: type=%s, encounterId=%s, observation FHIR IDs=%s",
                         assessmentDTO.getAssessmentType(), assessmentDTO.getId(), observationIds));
             }
-            applySmartAncContactDetailsIfNeeded(assessmentDTO, bundle);
         }
         return assessmentDTO;
-    }
-
-    private void applySmartAncContactDetailsIfNeeded(AssessmentDTO assessmentDTO, Bundle bundle) {
-        if (!Boolean.TRUE.equals(isSmartAnc) || !Constants.ANC.equals(assessmentDTO.getAssessmentType())) {
-            return;
-        }
-        AncDTO anc = assessmentDTO.getAssessmentDetails() != null ? assessmentDTO.getAssessmentDetails().getAnc() : null;
-        if (anc == null || anc.getVisitNo() == null || anc.getVisitNo() != Constants.ONE) {
-            return;
-        }
-        try {
-            assessmentDTO.setAncContactDetails(new ObjectMapper().writeValueAsString(
-                    cqlApiInterface.evaluateByEncounterId(assessmentDTO.getId(), CommonUtil.getAuthToken(),
-                            CommonUtil.getClient(), fhirBundlePoster.resolveDistrictCode(bundle)).getBody()));
-        } catch (JacksonException _) {
-            throw new ServicesException(1005);
-        }
     }
 
     /**

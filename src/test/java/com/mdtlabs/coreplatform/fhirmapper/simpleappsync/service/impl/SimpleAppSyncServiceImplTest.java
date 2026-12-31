@@ -85,7 +85,7 @@ class SimpleAppSyncServiceImplTest {
 
     /** A Condition with a diagnosis code. */
     private static Condition coded(Condition condition) {
-        condition.getCode().addCoding().setSystem("http://snomed.info/sct").setCode("38341003");
+        condition.getCode().addCoding().setSystem("http://snomed.info/sct").setCode("TEST-44");
         return condition;
     }
 
@@ -135,7 +135,7 @@ class SimpleAppSyncServiceImplTest {
         when(restApiUtil.getBatchRequestWithoutSearchCache(anyString(), eq("49")))
                 .thenReturn(bundle(withMeta(new Observation(), "900", 3, SINCE.plusSeconds(1))));
         SimpleAppChangesRequestDTO request = new SimpleAppChangesRequestDTO(49, "Observation", SINCE, SINCE.plusSeconds(60), null,
-                List.of("http://loinc.org|85354-9", "http://snomed.info/sct|405176005"), true, 200);
+                List.of("http://loinc.org|85354-9", "http://snomed.info/sct|TEST-28"), true, 200);
 
         SimpleAppChangesDTO result = service.changes(request);
 
@@ -148,7 +148,7 @@ class SimpleAppSyncServiceImplTest {
         verify(restApiUtil, times(1)).getBatchRequestWithoutSearchCache(url.capture(), eq("49"));
         String first = url.getAllValues().get(0);
         assertTrue(first.startsWith("Observation?_lastUpdated=ge2026-12-03T08:00:00Z&_lastUpdated=lt2026-12-03T08:01:00Z"));
-        assertTrue(first.contains("&code=http://loinc.org|85354-9,http://snomed.info/sct|405176005"));
+        assertTrue(first.contains("&code=http://loinc.org|85354-9,http://snomed.info/sct|TEST-28"));
         assertFalse(first.contains(":missing"), "fhir-server builds invalid SQL for code:missing with partitioning");
         assertTrue(first.contains("_sort=_lastUpdated,_id&_elements=id,meta,code,clinicalStatus,verificationStatus&_count=201"), "the limit and one more, in one page");
         assertTrue(result.getChanges().get(0).isCoded(), "only Conditions can be uncoded");
@@ -208,11 +208,11 @@ class SimpleAppSyncServiceImplTest {
     @Test
     void aDiagnosisWithoutAClinicalStatusCode_orWithOtherCodings_isQueued() {
         Condition activeText = coded(new Condition());
-        activeText.getClinicalStatus().setText("active").addCoding().setSystem("http://snomed.info/sct").setCode("55561003");
+        activeText.getClinicalStatus().setText("active").addCoding().setSystem("http://snomed.info/sct").setCode("TEST-45");
 
         assertEquals(List.of(true, true, true, true), codedFlags(coded(new Condition()), activeText,
                 clinical(coded(new Condition()), "recurrence"),
-                verification(clinical(coded(new Condition()), "active"), "http://snomed.info/sct", "38341003")));
+                verification(clinical(coded(new Condition()), "active"), "http://snomed.info/sct", "TEST-44")));
     }
 
     @Test
